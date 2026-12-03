@@ -1,148 +1,191 @@
 
-import requests
-import re
+import subprocess
+import shutil
 import json
+import re
 import time
+import tldextract
 
+from pathlib import Path
 from functools import lru_cache
-from services.domain_info import extract_domain
+from threading import BoundedSemaphore
 
 
-CRT_URL = "https://crt.sh/"
+MAX_SUBDOMAINS = 1000
 
-MAX_RESULTS = 1000
-MAX_RESPONSE_BYTES = 10 * 1024 * 1024
+SUBFINDER_PATH = (
+    shutil.which("subfinder")
+    or str(Path.home() / ".local/bin/subfinder")
+)
+
+PROVIDER_CONFIG = str(
+    Path.home()
+    / ".config/subfinder/provider-config.yaml"
+)
+
+extract_domain = tldextract.TLDExtract(
+    suffix_list_urls=()
+)
+
+scan_slots = BoundedSemaphore(2)
+
+DOMAIN_PATTERN = re.compile(
+    r"(?=.{1,253}$)"
+    r"(?:[a-z0-9](?:[a-z0-9-]{0,61}"
+    r"[a-z0-9])?\.)+"
+    r"[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?"
+)
 
 
-def is_valid_hostname(hostname):
+@lru_cache(maxsize=128)
+def run_subfinder(domain, cache_period):
 
-    pattern = (
-        r"(?=.{1,253}$)"
-        r"(?:[a-z0-9](?:[a-z0-9-]{0,61}"
-        r"[a-z0-9])?\.)+"
-        r"[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?"
-    )
+    command = [
+        SUBFINDER_PATH,
+        "-d", domain,
+        "-silent",
+        "-oJ",
+        "-cs",
+        "-duc",
+        "-pc", PROVIDER_CONFIG,
+        "-timeout", "30",
+        "-max-time", "3",
+        "-rls", "virustotal=3/m"
+    ]
 
-    return bool(re.fullmatch(pattern, hostname))
+    if not scan_slots.acquire(blocking=False):
+        raise ValueError(
+            "Discovery service is busy. Try again later."
+        )
 
+    try:
 
-@lru_cache(maxsize=64)
-def query_crt_sh(domain, cache_period):
+        process = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=200,
+            shell=False
+        )
 
-    with requests.get(
-        CRT_URL,
-        params={
-            "q": f"%.{domain}",
-            "output": "json"
-        },
-        timeout=(5, 20),
-        stream=True,
-        allow_redirects=False
-    ) as response:
+    finally:
 
-        if response.status_code != 200:
-            raise ValueError(
-                f"crt.sh returned HTTP "
-                f"{response.status_code}"
-            )
+        scan_slots.release()
 
-        content = bytearray()
-        started = time.monotonic()
+    if process.returncode != 0:
+        raise ValueError(
+            "Subfinder execution failed"
+        )
 
-        for chunk in response.iter_content(
-            chunk_size=65536
-        ):
+    discovered = {}
 
-            if time.monotonic() - started > 30:
-                raise ValueError(
-                    "Certificate search timed out"
-                )
+    for line in process.stdout.splitlines():
 
-            content.extend(chunk)
+        try:
+            item = json.loads(line)
 
-            if len(content) > MAX_RESPONSE_BYTES:
-                raise ValueError(
-                    "Certificate response too large"
-                )
-
-    records = json.loads(content)
-
-    if not isinstance(records, list):
-        raise ValueError("Invalid crt.sh response")
-
-    subdomains = set()
-
-    for record in records:
-
-        if not isinstance(record, dict):
+        except json.JSONDecodeError:
             continue
 
-        names = record.get("name_value", "")
-
-        if not isinstance(names, str):
+        if not isinstance(item, dict):
             continue
 
-        for name in names.splitlines():
+        hostname = item.get("host")
 
-            name = name.lower().strip().rstrip(".")
+        if not hostname:
+            continue
 
-            # A wildcard is not a concrete hostname
-            if "*" in name:
-                continue
+        hostname = hostname.lower().rstrip(".")
 
-            if not name.endswith(f".{domain}"):
-                continue
+        if not DOMAIN_PATTERN.fullmatch(hostname):
+            continue
 
-            if not is_valid_hostname(name):
-                continue
+        if not hostname.endswith("." + domain):
+            continue
 
-            subdomains.add(name)
+        sources = item.get("sources") or []
 
-    discovered = sorted(subdomains)
+        if isinstance(sources, str):
+            sources = [sources]
+
+        if not sources and item.get("source"):
+            sources = [item["source"]]
+
+        if hostname not in discovered:
+            discovered[hostname] = set()
+
+        discovered[hostname].update(sources)
+
+    names = sorted(discovered)
+
+    selected = names[:MAX_SUBDOMAINS]
 
     return {
-        "total_found": len(discovered),
-        "subdomains": discovered[:MAX_RESULTS],
-        "truncated": len(discovered) > MAX_RESULTS
+        "total_found": len(names),
+        "subdomains": selected,
+        "details": {
+            name: sorted(discovered[name])
+            for name in selected
+        },
+        "truncated": len(names) > MAX_SUBDOMAINS
     }
 
 
 def get_subdomains(hostname):
 
     extracted = extract_domain(hostname)
+
     domain = extracted.top_domain_under_public_suffix
 
     result = {
-        "domain": domain or hostname,
+        "domain": domain,
         "total_found": 0,
         "subdomains": [],
+        "details": {},
         "truncated": False,
-        "source": "crt.sh",
+        "source": "Subfinder",
         "error": None
     }
 
-    if not domain:
-        result["error"] = "Unknown registered domain"
-        return result
-
     try:
 
-        # Refresh cached results approximately hourly
+        if not domain:
+            raise ValueError(
+                "Invalid registered domain"
+            )
+
+        if not DOMAIN_PATTERN.fullmatch(domain):
+            raise ValueError("Invalid domain")
+
         cache_period = int(time.time() // 3600)
 
-        discovered = query_crt_sh(
-            domain, cache_period
+        data = run_subfinder(
+            domain,
+            cache_period
         )
 
-        result.update(discovered)
+        result.update(data)
 
-    except requests.Timeout:
-        result["error"] = "Certificate search timed out"
+    except FileNotFoundError:
 
-    except requests.RequestException:
-        result["error"] = "Could not connect to crt.sh"
+        result["error"] = (
+            "Subfinder is not installed"
+        )
+
+    except subprocess.TimeoutExpired:
+
+        result["error"] = (
+            "Subfinder discovery timed out"
+        )
+
+    except OSError:
+
+        result["error"] = (
+            "Unable to execute Subfinder"
+        )
 
     except ValueError as error:
+
         result["error"] = str(error)
 
     return result

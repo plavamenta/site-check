@@ -1,5 +1,6 @@
 import dns.resolver
 import dns.exception
+import socket
 
 
 def get_dns_info(domain):
@@ -53,3 +54,25 @@ def get_dns_info(domain):
         "dns_records": records,
         "dns_errors": errors
     }
+
+def get_system_addresses(domain):
+
+    try:
+
+        results = socket.getaddrinfo(
+            domain,
+            443,
+            family=socket.AF_UNSPEC,
+            type=socket.SOCK_STREAM
+        )
+
+        addresses = [
+            item[4][0]
+            for item in results
+        ]
+
+        return list(dict.fromkeys(addresses))
+
+    except OSError:
+
+        return []

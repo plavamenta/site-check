@@ -190,13 +190,13 @@ function Subdomains({ domain }) {
       </div>
 
       <p className="panel-description">
-        Hostnames discovered through public
-        Certificate Transparency logs.
+        Hostnames discovered through multiple
+        passive intelligence sources.
       </p>
 
       {loading && (
         <p className="pending">
-          Searching Certificate Transparency logs...
+          Discovering subdomains using Subfinder...
         </p>
       )}
 
@@ -358,7 +358,7 @@ function Subdomains({ domain }) {
                       </td>
 
                       <td>
-                        CT Logs
+                        Subfinder
                       </td>
 
                     </tr>
@@ -424,10 +424,9 @@ function Subdomains({ domain }) {
       )}
 
       <p className="data-source">
-        Discovery: crt.sh — Certificate Transparency.
+        Discovery: ProjectDiscovery Subfinder.
         Verification: Public DNS resolvers.
-        A resolved hostname does not guarantee
-        that a website is accessible.
+        Discovered names may no longer be active
       </p>
 
     </section>

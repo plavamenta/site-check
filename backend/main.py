@@ -1,5 +1,8 @@
 from fastapi import FastAPI, HTTPException
-from services.dns_info import get_dns_info
+from services.dns_info import (
+    get_dns_info,
+    get_system_addresses
+)
 from services.domain_info import get_domain_info
 from services.hosting_info import get_hosting_info
 from services.subdomains import get_subdomains
@@ -38,6 +41,7 @@ def status():
     return {"message": "Backend is working!"}
 
 
+
 @app.get("/api/domain/{domain}")
 def domain_info(domain: str):
 
@@ -53,13 +57,39 @@ def domain_info(domain: str):
             dns_data["ipv4"] + dns_data["ipv6"]
         )
 
-        ssl_data = get_ssl_info(
-            domain, addresses
-        )
+        # SSL/TLS analysis using public DNS
 
-        hosting_data = get_hosting_info(
-            addresses
-        )
+        ssl_data = get_ssl_info(domain, addresses)
+
+        ssl_data["resolution_source"] = "Public DNS"
+
+        # Fall back to system DNS if unavailable
+
+        if ssl_data["status"] == "Unavailable":
+
+            system_addresses = get_system_addresses(domain)
+
+            if system_addresses:
+
+                fallback_ssl = get_ssl_info(
+                    domain,
+                    system_addresses
+                )
+
+                if fallback_ssl["status"] in [
+                    "Valid",
+                    "Invalid"
+                ]:
+
+                    ssl_data = fallback_ssl
+
+                    ssl_data["resolution_source"] = (
+                        "System DNS"
+                    )
+
+        # Hosting and IP intelligence
+
+        hosting_data = get_hosting_info(addresses)
 
         return {
             **dns_data,
@@ -74,6 +104,7 @@ def domain_info(domain: str):
             status_code=404,
             detail=str(error)
         )
+
 
 @app.get("/api/subdomains/{domain}")
 def subdomain_info(domain: str):

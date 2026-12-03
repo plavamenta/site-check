@@ -239,6 +239,39 @@ function GeneralInfo() {
     {
       label: 'Cipher Suite',
       value: displaySSL(ssl?.cipher)
+    },
+
+    {
+        label: 'Certificate Expired',
+        value: displaySSL(
+            ssl?.expired == null
+            ? null
+            : ssl.expired ? 'Yes' : 'No'
+        )
+    },
+    {
+    label: 'Self-Issued Certificate',
+    value: displaySSL(
+        ssl?.self_issued == null
+        ? null
+        : ssl.self_issued ? 'Yes' : 'No'
+    )
+    },
+    {
+    label: 'Certificate Serial Number',
+    value: displaySSL(ssl?.serial_number)
+    },
+    {
+    label: 'Verification Status',
+    value: displaySSL(
+        ssl?.valid == null
+        ? null
+        : ssl.valid ? 'Passed' : 'Failed'
+    )
+    },
+    {
+    label: 'Resolution Source',
+    value: displaySSL(ssl?.resolution_source)
     }
   ]
 
@@ -506,6 +539,27 @@ function GeneralInfo() {
           </p>
 
         )}
+
+        {/* CERTIFICATE FINGERPRINT */}
+
+         <h4>Certificate SHA-256 Fingerprint</h4>
+
+            <div className="certificate-fingerprint">
+            {displaySSL(ssl?.fingerprint_sha256)}
+            </div>
+
+            {ssl?.metadata_verified === false && (
+            <p className="pending">
+                Certificate details were retrieved through
+                an unverified diagnostic connection.
+            </p>
+            )}
+
+            {ssl?.metadata_error && (
+            <p className="pending">
+                {ssl.metadata_error}
+            </p>
+            )}
 
       </section>
 

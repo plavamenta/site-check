@@ -611,3 +611,14 @@ button {
   }
 
 }
+
+.certificate-fingerprint {
+  background: #1b283b;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 14px;
+  color: #93c5fd;
+  font-family: monospace;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
