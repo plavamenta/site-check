@@ -16,12 +16,16 @@ function Dashboard() {
 
         <nav>
           <NavLink to="general">
-            General Info
+            General Information
+          </NavLink>
+
+          <NavLink to="discovery">
+            Infrastructure Discovery
           </NavLink>
 
           <NavLink to="reputation">
             Reputation
-         </NavLink>
+          </NavLink>
 
           <NavLink to="javascript">
             JavaScript

@@ -1,7 +1,7 @@
 
 import requests
 import tldextract
-
+from services.whois_info import get_rs_whois_info
 from datetime import datetime, timezone
 from functools import lru_cache
 
@@ -95,7 +95,7 @@ def calculate_domain_age(registration_date):
         return None
 
 
-def get_domain_info(hostname):
+def get_rdap_domain_info(hostname):
 
     extracted = extract_domain(hostname)
 
@@ -178,3 +178,28 @@ def get_domain_info(hostname):
         result["error"] = str(error)
 
     return result
+
+
+def get_domain_info(hostname):
+
+    result = get_rdap_domain_info(hostname)
+
+    result["registration_source"] = "RDAP"
+
+    domain = result.get("registered_domain")
+
+    # Try RNIDS WHOIS when RDAP is unavailable
+    # for Serbian domains.
+
+    if (
+        domain
+        and domain.lower().endswith(".rs")
+        and result.get("error")
+    ):
+
+        whois_result = get_rs_whois_info(domain)
+
+        return whois_result
+
+    return result
+

@@ -622,3 +622,174 @@ button {
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+
+.dns-source-badge {
+  background: #1e3a5f;
+  color: #93c5fd;
+  padding: 6px 12px;
+  border: 1px solid #334155;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.dns-comparison-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 20px;
+  margin-bottom: 20px;
+}
+
+@media (max-width: 600px) {
+  .dns-comparison-summary {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dns-resolver-select {
+  background: #1b283b;
+  color: #93c5fd;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  max-width: 100%;
+}
+
+.dns-resolver-select:hover {
+  border-color: #60a5fa;
+}
+
+.dns-resolver-select:focus {
+  outline: 2px solid #60a5fa;
+}
+
+.dns-resolver-select option {
+  background: #1b283b;
+  color: #e2e8f0;
+}
+
+/* Resolver source tags */
+
+.resolver-source-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.resolver-source-tag {
+  display: inline-block;
+  padding: 5px 9px;
+  background: #1e3a5f;
+  color: #93c5fd;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  font-size: 11px;
+}
+
+/* TLS endpoint selection */
+
+.tls-ip-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 24px;
+}
+
+.tls-ip-selector label {
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.tls-ip-selector select {
+  width: 100%;
+  max-width: 450px;
+}
+
+
+/* Detailed DNS Records */
+
+.detailed-dns-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.detailed-dns-table th {
+  background: #1b283b;
+  color: #94a3b8;
+  padding: 14px;
+  font-weight: 500;
+}
+
+.detailed-dns-table td {
+  padding: 14px;
+  border-bottom: 1px solid #273449;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.detailed-dns-table tr:hover td {
+  background: #1b283b;
+}
+
+.dns-record-type {
+  width: 70px;
+  color: #60a5fa;
+  font-weight: 600;
+}
+
+.dns-values {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.dns-ttl {
+  color: #94a3b8;
+  white-space: nowrap;
+  font-family: monospace;
+  font-size: 12px;
+}
+
+
+/* DNS Security */
+
+.dns-security-grid {
+  margin-top: 20px;
+  margin-bottom: 24px;
+}
+
+.dns-security-grid .info-card strong span {
+  display: inline-block;
+  margin-bottom: 0;
+}
+
+.dns-security-record {
+  background: #1b283b;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+
+.dns-security-record .section-heading {
+  margin-bottom: 12px;
+}
+
+.dns-security-value {
+  background: #101827;
+  color: #93c5fd;
+  padding: 12px;
+  border-radius: 6px;
+  font-family: monospace;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  margin-top: 8px;
+}
+

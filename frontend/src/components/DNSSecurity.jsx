@@ -1,0 +1,392 @@
+
+import { useState } from 'react'
+
+function DNSSecurity({ domain }) {
+
+  const [result, setResult] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
+  const [selector, setSelector] = useState('')
+
+  async function handleCheck(dkimSelector = '') {
+
+    if (loading) return
+
+    setLoading(true)
+    setError(null)
+
+    try {
+
+      const params = new URLSearchParams()
+
+      if (dkimSelector) {
+        params.set('selector', dkimSelector)
+      }
+
+      const query = params.toString()
+
+      const response = await fetch(
+        `/api/dns-security/${encodeURIComponent(domain)}${query ? `?${query}` : ''}`
+      )
+
+      if (!response.ok) {
+
+        const body = await response.json().catch(
+          () => null
+        )
+
+        throw new Error(
+          typeof body?.detail === 'string'
+            ? body.detail
+            : `DNS security failed: HTTP ${response.status}`
+        )
+
+      }
+
+      const data = await response.json()
+
+      setResult(data)
+
+    } catch (err) {
+
+      setError(err.message)
+
+    } finally {
+
+      setLoading(false)
+
+    }
+
+  }
+
+
+  function statusClass(status) {
+
+    switch (status) {
+
+      case 'Validated':
+      case 'Present':
+      case 'Reject':
+      case 'Key record present':
+        return 'dns-resolved'
+
+      case 'Quarantine':
+      case 'None':
+      case 'No DS observed':
+      case 'Unavailable':
+      case 'Unknown':
+      case 'Not validated':
+      case 'Search incomplete':
+        return 'dns-unknown'
+
+      case 'Invalid policy':
+      case 'Multiple SPF records':
+      case 'Multiple DMARC records':
+        return 'dns-nxdomain'
+
+      default:
+        return 'dns-unverified'
+
+    }
+
+  }
+
+
+  const fields = [
+
+    {
+      label: 'DNSSEC',
+      value: result?.dnssec?.status
+    },
+
+    {
+      label: 'CAA',
+      value: result?.caa?.status
+    },
+
+    {
+      label: 'SPF',
+      value: result?.spf?.status
+    },
+
+    {
+      label: 'DMARC',
+      value: result?.dmarc?.status
+    },
+
+    {
+      label: 'DKIM',
+      value: result?.dkim?.status
+    },
+
+    {
+      label: 'Mail Infrastructure',
+      value: result?.mx?.status
+    }
+
+  ]
+
+
+  const securityRecords = [
+
+    {
+      name: 'SPF',
+      details: result?.spf
+    },
+
+    {
+      name: 'DMARC',
+      details: result?.dmarc
+    },
+
+    {
+      name: 'CAA',
+      details: result?.caa
+    },
+
+    {
+      name: 'MX',
+      details: result?.mx
+    },
+
+    {
+      name: 'DKIM',
+      details: result?.dkim
+    }
+
+  ]
+
+
+  return (
+
+    <section className="panel">
+
+      <div className="section-heading">
+
+        <h3>DNS Security</h3>
+
+        <span className="dns-source-badge">
+          Google DoH
+        </span>
+
+      </div>
+
+      <p className="panel-description">
+        DNS authentication, certificate issuance
+        policies and email security configuration.
+      </p>
+
+      <button
+        className="verify-button"
+        disabled={loading}
+        onClick={() =>
+          handleCheck(selector.trim())
+        }
+      >
+        {loading
+          ? 'Checking DNS Security...'
+          : 'Check DNS Security'}
+      </button>
+
+      {error && (
+        <p className="error">{error}</p>
+      )}
+
+      <div className="info-grid dns-security-grid">
+
+        {fields.map((field) => (
+
+          <div
+            className="info-card"
+            key={field.label}
+          >
+
+            <span>{field.label}</span>
+
+            <strong>
+
+              <span
+                className={`dns-status-badge ${
+                  statusClass(field.value)
+                }`}
+              >
+                {field.value || (
+                  loading
+                    ? 'Checking...'
+                    : 'Not checked'
+                )}
+              </span>
+
+            </strong>
+
+          </div>
+
+        ))}
+
+      </div>
+
+      {result && (
+
+        <>
+
+          <h4>DNSSEC Validation Details</h4>
+
+          <div className="dns-security-record">
+
+            <p>
+              Authenticated response:{' '}
+              {result.dnssec.authenticated
+                ? 'Yes'
+                : 'Not confirmed'}
+            </p>
+
+            {result.dnssec.ds_records.map(
+              (record, index) => (
+                <div
+                  key={index}
+                  className="dns-security-value"
+                >
+                  {record}
+                </div>
+              )
+            )}
+
+            {result.dnssec.error && (
+              <p className="pending">
+                {result.dnssec.error}
+              </p>
+            )}
+
+          </div>
+
+          <h4>DNS Security Records</h4>
+
+          {securityRecords.map((item) => (
+
+            <div
+              className="dns-security-record"
+              key={item.name}
+            >
+
+              <div className="section-heading">
+
+                <strong>{item.name}</strong>
+
+                <span
+                  className={`dns-status-badge ${
+                    statusClass(item.details?.status)
+                  }`}
+                >
+                  {item.details?.status}
+                </span>
+
+              </div>
+
+              {item.details?.policy && (
+                <p className="pending">
+                  Policy: {item.details.policy}
+                </p>
+              )}
+
+              {item.details?.record_domain && (
+                <p className="pending">
+                  Policy found at:{' '}
+                  {item.details.record_domain}
+                </p>
+              )}
+
+              {item.details?.error && (
+                <p className="pending">
+                  {item.details.error}
+                </p>
+              )}
+
+              {item.details?.records?.length > 0 ? (
+
+                item.details.records.map(
+                  (record, index) => (
+
+                    <div
+                      className="dns-security-value"
+                      key={index}
+                    >
+                      {record}
+                    </div>
+
+                  )
+                )
+
+              ) : (
+
+                <p className="pending">
+                  No record data available.
+                </p>
+
+              )}
+
+            </div>
+
+          ))}
+
+          <h4>DKIM Lookup</h4>
+
+          <p className="panel-description">
+            Enter a known DKIM selector
+            to check its published key.
+          </p>
+
+          <form
+            className="subdomain-controls"
+            onSubmit={(e) => {
+              e.preventDefault()
+              handleCheck(selector.trim())
+            }}
+          >
+
+            <input
+              className="subdomain-search"
+              type="text"
+              placeholder="e.g. selector1"
+              aria-label="DKIM selector"
+              value={selector}
+              maxLength={63}
+              disabled={loading}
+              onChange={(e) =>
+                setSelector(e.target.value)
+              }
+            />
+
+            <button
+              type="submit"
+              className="verify-button"
+              disabled={
+                loading || !selector.trim()
+              }
+            >
+              Verify DKIM
+            </button>
+
+          </form>
+
+          <p className="data-source">
+            Email policy domain:
+            {' '}{result.registered_domain}
+          </p>
+
+        </>
+
+      )}
+
+      <p className="data-source">
+        Source: Google Public DNS over HTTPS.
+        Published security records do not by
+        themselves prove effective enforcement.
+      </p>
+
+    </section>
+
+  )
+
+}
+
+export default DNSSecurity

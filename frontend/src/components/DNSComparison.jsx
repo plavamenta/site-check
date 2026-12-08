@@ -1,0 +1,198 @@
+
+import { useState } from 'react'
+
+function DNSComparison({ domain, resolutionSource }) {
+
+  const [result, setResult] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
+
+  async function handleCompare() {
+
+    if (loading) return
+
+    setLoading(true)
+    setError(null)
+    setResult(null)
+
+    try {
+
+      const response = await fetch(
+        `/api/dns-comparison/${encodeURIComponent(domain)}`
+      )
+
+      if (!response.ok) {
+        throw new Error(
+          `DNS comparison failed: HTTP ${response.status}`
+        )
+      }
+
+      const data = await response.json()
+
+      setResult(data)
+
+    } catch (err) {
+
+      setError(err.message)
+
+    } finally {
+
+      setLoading(false)
+
+    }
+  }
+
+  return (
+
+    <section className="panel">
+
+      <div className="section-heading">
+
+        <h3>DNS Resolver Comparison</h3>
+
+        {result && (
+          <span className={`dns-status-badge ${
+            result.different_responses === false
+              ? 'dns-resolved'
+              : 'dns-unknown'
+          }`}>
+            {result.different_responses === null
+              ? 'Insufficient results'
+              : result.different_responses
+                ? 'Different responses'
+                : 'Matching responses'}
+          </span>
+        )}
+
+      </div>
+
+      <p className="panel-description">
+        Compare DNS responses from multiple
+        public and system resolvers.
+      </p>
+
+      <button
+        className="verify-button"
+        onClick={handleCompare}
+        disabled={loading}
+      >
+        {loading
+          ? 'Comparing resolvers...'
+          : 'Compare DNS Resolvers'}
+      </button>
+
+      {error && (
+        <p className="error">{error}</p>
+      )}
+
+      {result && (
+
+        <>
+
+          <div className="dns-comparison-summary">
+
+            <div className="info-card">
+              <span>Resolvers Queried</span>
+              <strong>
+                {result.resolvers.length}
+              </strong>
+            </div>
+
+            <div className="info-card">
+              <span>Unique IPv4 Addresses</span>
+              <strong>
+                {result.unique_ipv4.length}
+              </strong>
+            </div>
+
+            <div className="info-card">
+              <span>Unique IPv6 Addresses</span>
+              <strong>
+                {result.unique_ipv6.length}
+              </strong>
+            </div>
+
+          </div>
+
+          <div className="dns-table-wrapper">
+
+            <table className="ip-table">
+
+              <thead>
+                <tr>
+                  <th>Resolver</th>
+                  <th>DNS Server</th>
+                  <th>IPv4 Addresses</th>
+                  <th>IPv6 Addresses</th>
+                  <th>Lookup Time</th>
+                  <th>Errors</th>
+                </tr>
+              </thead>
+
+              <tbody>
+
+                {result.resolvers.map((item) => (
+
+                  <tr key={item.resolver}>
+
+                    <td>
+                      {item.resolver}
+                    </td>
+
+                    <td>
+                      {item.server}
+                    </td>
+
+                    <td className="subdomain-ip">
+                      {item.ipv4.join('\n') || '—'}
+                    </td>
+
+                    <td className="subdomain-ip">
+                      {item.ipv6.join('\n') || '—'}
+                    </td>
+
+                    <td>
+                      {item.response_time} ms
+                    </td>
+
+                    <td>
+                      {Object.entries(item.errors)
+                        .map(([type, message]) =>
+                          `${type}: ${message}`
+                        ).join(', ') || '—'}
+                    </td>
+
+                  </tr>
+
+                ))}
+
+              </tbody>
+
+            </table>
+
+          </div>
+
+        </>
+
+      )}
+
+      {resolutionSource && (
+
+        <p className="data-source">
+          DNS source used for main analysis:
+          {' '}{resolutionSource}
+        </p>
+
+      )}
+
+      <p className="data-source">
+        Different DNS responses do not necessarily
+        indicate malicious activity.
+      </p>
+
+    </section>
+
+  )
+}
+
+export default DNSComparison

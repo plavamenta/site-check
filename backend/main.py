@@ -6,12 +6,18 @@ from services.dns_info import (
 from services.domain_info import get_domain_info
 from services.hosting_info import get_hosting_info
 from services.subdomains import get_subdomains
-from services.ssl_info import get_ssl_info
+from services.ssl_info import get_ssl_info, is_public_ip
 from services.reverse_ip import get_reverse_ip
 import re
 from services.dns_verify import verify_subdomains
 from pydantic import BaseModel, Field
 import tldextract
+import ipaddress
+from services.dns_comparison import compare_dns_resolvers
+from typing import Literal
+from services.infrastructure_info import get_infrastructure_info
+from services.dns_records import get_detailed_dns_records
+from services.dns_security import get_dns_security
 
 app = FastAPI()
 
@@ -42,6 +48,7 @@ def status():
 
 
 
+
 @app.get("/api/domain/{domain}")
 def domain_info(domain: str):
 
@@ -49,61 +56,43 @@ def domain_info(domain: str):
 
     try:
 
-        dns_data = get_dns_info(domain)
+        # Domain registration
 
         registration_data = get_domain_info(domain)
 
-        addresses = (
-            dns_data["ipv4"] + dns_data["ipv6"]
+        # Detailed DNS records
+        # Cloudflare is used for this specific panel
+
+        dns_data = get_dns_info(
+            domain,
+            "cloudflare"
         )
 
-        # SSL/TLS analysis using public DNS
+        # Multi-resolver infrastructure analysis
 
-        ssl_data = get_ssl_info(domain, addresses)
-
-        ssl_data["resolution_source"] = "Public DNS"
-
-        # Fall back to system DNS if unavailable
-
-        if ssl_data["status"] == "Unavailable":
-
-            system_addresses = get_system_addresses(domain)
-
-            if system_addresses:
-
-                fallback_ssl = get_ssl_info(
-                    domain,
-                    system_addresses
-                )
-
-                if fallback_ssl["status"] in [
-                    "Valid",
-                    "Invalid"
-                ]:
-
-                    ssl_data = fallback_ssl
-
-                    ssl_data["resolution_source"] = (
-                        "System DNS"
-                    )
-
-        # Hosting and IP intelligence
-
-        hosting_data = get_hosting_info(addresses)
+        infrastructure = get_infrastructure_info(
+            domain
+        )
 
         return {
             **dns_data,
+
+            **infrastructure,
+
             "registration": registration_data,
-            "ssl": ssl_data,
-            "hosting": hosting_data
+
+            "resolution_source": "Multi-resolver",
+
+            "dns_records_source": "Cloudflare"
         }
 
     except ValueError as error:
 
         raise HTTPException(
-            status_code=404,
+            status_code=400,
             detail=str(error)
         )
+
 
 
 @app.get("/api/subdomains/{domain}")
@@ -112,18 +101,6 @@ def subdomain_info(domain: str):
     domain = validate_domain(domain)
 
     return get_subdomains(domain)
-
-@app.get("/api/reverse-ip/{address}")
-def reverse_ip(address: str):
-    return get_reverse_ip(address)
-
-
-class DNSVerificationRequest(BaseModel):
-
-    hostnames: list[str] = Field(
-        min_length=1,
-        max_length=15
-    )
 
 
 @app.post("/api/subdomains/{domain}/verify")
@@ -172,3 +149,94 @@ def verify_subdomain_dns(
     return verify_subdomains(
         validated_hostnames
     )
+
+@app.get("/api/dns-comparison/{domain}")
+def dns_comparison(domain: str):
+
+    domain = validate_domain(domain)
+
+    return compare_dns_resolvers(domain)
+
+@app.get("/api/dns-records/{domain}")
+def detailed_dns_records(
+    domain: str,
+    resolver: str = "cloudflare"
+):
+
+    domain = validate_domain(domain)
+
+    try:
+
+        return get_detailed_dns_records(
+            domain,
+            resolver
+        )
+
+    except ValueError as error:
+
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
+
+@app.get("/api/dns-security/{domain}")
+def dns_security(
+    domain: str,
+    selector: str | None = None
+):
+
+    domain = validate_domain(domain)
+
+    try:
+
+        return get_dns_security(
+            domain,
+            selector
+        )
+
+    except ValueError as error:
+
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
+
+
+@app.get("/api/discovery/{domain}")
+def discovery_info(domain: str):
+
+    domain = validate_domain(domain)
+
+    comparison = compare_dns_resolvers(domain)
+
+    addresses = []
+
+    for resolver in comparison["resolvers"]:
+
+        resolved = (
+            resolver["ipv4"] +
+            resolver["ipv6"]
+        )
+
+        for address in resolved:
+
+            try:
+
+                address = str(
+                    ipaddress.ip_address(address)
+                )
+
+            except ValueError:
+                continue
+
+            if is_public_ip(address):
+
+                addresses.append(address)
+
+    addresses = list(dict.fromkeys(addresses))
+
+    return {
+        "domain": domain,
+        "public_addresses": addresses
+    }
+

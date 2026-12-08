@@ -9,6 +9,7 @@ import {
 import Home from './pages/Home'
 import Dashboard from './pages/Dashboard'
 import GeneralInfo from './pages/GeneralInfo'
+import InfrastructureDiscovery from './pages/InfrastructureDiscovery'
 import Reputation from './pages/Reputation'
 import JavaScript from './pages/JavaScript'
 
@@ -21,6 +22,7 @@ function App() {
         <Route path="/scan/:domain" element={<Dashboard />}>
           <Route index element={<Navigate to="general" replace />} />
           <Route path="general" element={<GeneralInfo />} />
+          <Route path="discovery" element={<InfrastructureDiscovery />}/>
           <Route path="reputation" element={<Reputation />} />
           <Route path="javascript" element={<JavaScript />} />
           <Route path="reputation" element={<Reputation />} />

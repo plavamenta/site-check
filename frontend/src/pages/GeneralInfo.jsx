@@ -1,56 +1,109 @@
 import { useState, useEffect } from 'react'
 import { useParams } from 'react-router'
-import Subdomains from '../components/Subdomains'
-import ReverseIP from '../components/ReverseIP'
+import DNSRecords from '../components/DNSRecords'
+import DNSSecurity from '../components/DNSSecurity'
 
 function GeneralInfo() {
   const { domain } = useParams()
   const [result, setResult] = useState(null)
+  const [selectedIP, setSelectedIP] = useState(null)
 
-  useEffect(() => {
-    const controller = new AbortController()
 
-    async function fetchDomainInfo() {
-      try {
-        const response = await fetch(
-          `/api/domain/${encodeURIComponent(domain)}`,
-          { signal: controller.signal }
+useEffect(() => {
+
+  const controller = new AbortController()
+
+  async function fetchDomainInfo() {
+
+    try {
+
+      const response = await fetch(
+       `/api/domain/${encodeURIComponent(domain)}`,
+       { signal: controller.signal }
+      )
+
+      const contentType =
+        response.headers.get('content-type') || ''
+
+      if (!contentType.includes('application/json')) {
+
+        throw new Error(
+          `Backend returned HTTP ${response.status}`
         )
 
-        const data = await response.json()
-
-        if (!response.ok) {
-          throw new Error(
-            data.detail || 'Domain lookup failed'
-          )
-        }
-
-        setResult({ domain, data })
-
-      } catch (err) {
-        if (err.name !== 'AbortError') {
-          setResult({ domain, error: err.message })
-        }
       }
+
+      const data = await response.json()
+
+      if (!response.ok) {
+
+        throw new Error(
+          typeof data.detail === 'string'
+            ? data.detail
+            : 'Domain lookup failed'
+        )
+
+      }
+
+      if (!controller.signal.aborted) {
+        setResult({
+          domain,
+          data
+        })
+      }
+
+    } catch (err) {
+
+      if (!controller.signal.aborted && err.name !== 'AbortError') {
+
+        setResult({
+          domain,
+          error: err.message
+      })
+
+      }
+
     }
 
-    fetchDomainInfo()
+  }
 
-    return () => controller.abort()
+  fetchDomainInfo()
 
-  }, [domain])
+  return () => controller.abort()
 
-  const current = result?.domain === domain
-    ? result
-    : null
+}, [domain])
 
+
+  const current =
+    result?.domain === domain 
+      ? result
+      : null
   const loading = !current
   const data = current?.data
   const error = current?.error
 
+  
   const registration = data?.registration
-  const ssl = data?.ssl
   const hosting = data?.hosting
+
+  const endpoints = data?.endpoints || []
+
+  const tlsSummary = data?.tls_summary
+
+  const currentEndpoint =
+    endpoints.find(
+     (item) => selectedIP?.domain === domain &&
+       item.ip === selectedIP?.ip
+    )
+    || endpoints.find(
+      (item) => item.ssl?.valid === true
+    )
+    || endpoints.find((item) => item.ssl?.status === 'Invalid')
+    || endpoints.find((item) => item.ssl?.status === 'Unavailable')
+    || endpoints[0]
+
+  const ssl = currentEndpoint?.ssl
+
 
   // SSL/TLS information
 
@@ -118,6 +171,19 @@ function GeneralInfo() {
       || 'No records found'
   }
 
+  function displayAddresses(version) {
+  if (loading) return 'Checking...'
+  if (error) return 'Unavailable'
+
+  const addresses = version === 4
+    ? data?.ipv4
+    : data?.ipv6
+
+  return addresses?.length
+    ? addresses.join('\n')
+    : 'No records found'
+}
+
   // Hosting and IP intelligence
 
   function displayHosting(values) {
@@ -140,70 +206,115 @@ function GeneralInfo() {
 
   // Domain overview fields
 
-  const fields = [
-    {
-      label: 'Registered Domain',
-      value: displayRegistration(
-        registration?.registered_domain
-      )
-    },
-    {
-      label: 'Registrar',
-      value: displayRegistration(
-        registration?.registrar
-      )
-    },
-    {
-      label: 'Domain Age',
-      value: displayRegistration(
-        registration?.domain_age != null
-          ? `${registration.domain_age} years`
-          : null
-      )
-    },
-    {
-      label: 'Registered On',
-      value: formatDate(
-        registration?.registration_date
-      )
-    },
-    {
-      label: 'Expires On',
-      value: formatDate(
-        registration?.expiration_date
-      )
-    },
-    {
-      label: 'Last Updated',
-      value: formatDate(
-        registration?.last_updated
-      )
-    },
-    {
-      label: 'IPv4 Addresses',
-      value: displayRecords('A')
-    },
-    {
-      label: 'IPv6 Addresses',
-      value: displayRecords('AAAA')
-    },
-    {
-      label: 'TLS Certificate',
-      value: displaySSL(ssl?.status)
-    },
-    {
-      label: 'Network Provider',
-      value: displayHosting(hosting?.providers)
-    },
-    {
-      label: 'IP Geolocation',
-      value: displayHosting(hosting?.countries)
-    },
-    {
-      label: 'Autonomous System (ASN)',
-      value: displayHosting(hosting?.asns)
-    }
-  ]
+
+const registrationFields = [
+  {
+    label: 'Registered Domain',
+    value: registration?.registered_domain
+      || displayRegistration(null)
+  },
+  {
+    label: 'Registrar',
+    value: displayRegistration(
+      registration?.registrar
+    )
+  },
+  {
+    label: 'Domain Age',
+    value: displayRegistration(
+      registration?.domain_age != null
+        ? `${registration.domain_age} years`
+        : null
+    )
+  },
+  {
+    label: 'Registered On',
+    value: formatDate(
+      registration?.registration_date
+    )
+  },
+  {
+    label: 'Expires On',
+    value: formatDate(
+      registration?.expiration_date
+    )
+  },
+  {
+    label: 'Last Updated',
+    value: formatDate(
+      registration?.last_updated
+    )
+  }
+]
+
+
+function displayTLSSummary() {
+
+  if (loading) return 'Checking...'
+  if (error) return 'Unavailable'
+  if (!tlsSummary) return 'Not available'
+
+  return [
+    `${tlsSummary.valid} valid`,
+    `${tlsSummary.invalid} invalid`,
+    `${tlsSummary.unavailable} unavailable`,
+    `${tlsSummary.not_checked} not checked`,
+    `${tlsSummary.blocked} blocked`
+  ].join('\n')
+}
+
+
+const infrastructureFields = [
+  {
+    label: 'IPv4 Addresses',
+    value: displayAddresses(4)
+  },
+  {
+    label: 'IPv6 Addresses',
+    value: displayAddresses(6)
+  },
+  {
+    label: 'DNS Sources',
+    value: loading
+      ? 'Checking...'
+      : error
+        ? 'Unavailable'
+        : 'Multi-resolver'
+  },
+  {
+    label: 'Network Providers',
+    value: displayHosting(
+      hosting?.providers
+    )
+  },
+  {
+    label: 'IP Geolocation',
+    value: displayHosting(
+      hosting?.countries
+    )
+  },
+  {
+    label: 'Autonomous Systems (ASN)',
+    value: displayHosting(
+      hosting?.asns
+    )
+  },
+  {
+    label: 'Discovered IP Addresses',
+    value: data?.total_ips ?? '—'
+  },
+  {
+    label: 'Analyzed IP Addresses',
+    value: data
+      ? `${data.analyzed_ips} / ${data.total_ips}`
+      : '—'
+  },
+  {
+    label: 'TLS Results',
+    value: displayTLSSummary()
+  }
+]
+
 
   // Certificate fields
 
@@ -270,8 +381,8 @@ function GeneralInfo() {
     )
     },
     {
-    label: 'Resolution Source',
-    value: displaySSL(ssl?.resolution_source)
+    label: 'Resolution Sources',
+    value: displaySSL(currentEndpoint?.sources?.join('\n'))
     }
   ]
 
@@ -290,194 +401,240 @@ function GeneralInfo() {
         <p className="error">{error}</p>
       )}
 
-      {/* DOMAIN OVERVIEW */}
 
-      <section className="panel">
+{/* DOMAIN REGISTRATION */}
 
-        <h3>Domain Overview</h3>
+<section className="panel">
 
-        {registration?.error && (
-          <p className="pending">
-            Registration lookup: {registration.error}
-          </p>
-        )}
+  <div className="section-heading">
+    <h3>Domain Registration</h3>
 
-        <div className="info-grid">
+    <span className="status-count">
+      {loading
+        ? 'Checking...'
+        : registration?.registration_source || 'Unavailable'}
+    </span>
+  </div>
 
-          {fields.map((field) => (
-            <div className="info-card" key={field.label}>
-              <span>{field.label}</span>
-              <strong>{field.value}</strong>
-            </div>
+  {registration?.error && (
+    <p className="pending">
+      Registration lookup: {registration.error}
+    </p>
+  )}
+
+  <div className="info-grid">
+
+    {registrationFields.map((field) => (
+      <div
+        className="info-card"
+        key={field.label}
+      >
+        <span>{field.label}</span>
+        <strong>{field.value}</strong>
+      </div>
+    ))}
+
+  </div>
+
+  {/* DOMAIN STATUS — within registration */}
+
+  <h4>Domain Status</h4>
+
+  <p className="panel-description">
+    Registration restrictions and domain lifecycle status
+  </p>
+
+  {domainStatuses.length > 0 ? (
+    <div className="resolver-source-list">
+      {domainStatuses.map((status) => (
+        <span
+          className="resolver-source-tag"
+          key={status}
+        >
+          {status}
+        </span>
+      ))}
+    </div>
+  ) : (
+    <p className="pending">
+      {displayRegistration(null)}
+    </p>
+  )}
+
+</section>
+
+
+{/* NETWORK INFRASTRUCTURE */}
+
+<section className="panel">
+
+  <div className="section-heading">
+
+    <h3>Network Infrastructure</h3>
+
+    <span className="dns-source-badge">
+      Multi-resolver
+    </span>
+
+  </div>
+
+  <p className="panel-description">
+    Combined infrastructure results from
+    multiple DNS resolution sources.
+  </p>
+
+  {data?.truncated && (
+    <p className="pending">
+      Detailed hosting and TLS analysis
+      is limited to {data.analysis_limit} public IP addresses.
+    </p>
+  )}
+
+  <div className="info-grid">
+
+    {infrastructureFields.map((field) => (
+      <div
+        className="info-card"
+        key={field.label}
+      >
+        <span>{field.label}</span>
+        <strong>{field.value}</strong>
+      </div>
+    ))}
+
+  </div>
+
+</section>
+
+
+{/* IP INTELLIGENCE */}
+
+<section className="panel">
+
+  <div className="section-heading">
+
+    <h3>IP Intelligence</h3>
+
+    {data && (
+      <span className="status-count">
+        {data.total_ips} unique IPs
+      </span>
+    )}
+
+  </div>
+
+  <p className="panel-description">
+    Network ownership, estimated location,
+    resolution sources and TLS status
+    for each discovered IP address.
+  </p>
+
+  {hostingErrors.map((message) => (
+    <p className="pending" key={message}>
+      IP intelligence: {message}
+    </p>
+  ))}
+
+  {endpoints.length > 0 ? (
+
+    <div className="dns-table-wrapper">
+
+      <table className="ip-table">
+
+        <thead>
+          <tr>
+            <th>IP Address</th>
+            <th>DNS Sources</th>
+            <th>Provider</th>
+            <th>ASN</th>
+            <th>Country</th>
+            <th>TLS Status</th>
+          </tr>
+        </thead>
+
+        <tbody>
+
+          {endpoints.map((item) => (
+
+            <tr key={item.ip}>
+
+              <td className="ip-address">
+                {item.ip}
+              </td>
+
+              <td>
+                <div className="resolver-source-list">
+
+                  {item.sources.map((source) => (
+                    <span
+                      className="resolver-source-tag"
+                      key={source}
+                    >
+                      {source}
+                    </span>
+                  ))}
+
+                </div>
+              </td>
+
+              <td>
+                {item.hosting?.provider
+                  || (item.hosting ? 'Not available' : 'Not checked')}
+              </td>
+
+              <td>
+                {item.hosting?.asn
+                  || (item.hosting ? 'Not available' : 'Not checked')}
+              </td>
+
+              <td>
+                {item.hosting?.country
+                  || (item.hosting ? 'Not available' : 'Not checked')}
+              </td>
+
+              <td>
+
+                <span className={`ssl-badge ${
+                  item.ssl?.valid === true
+                    ? 'ssl-valid'
+                    : item.ssl?.valid === false
+                      ? 'ssl-invalid'
+                      : 'ssl-unknown'
+                }`}>
+
+                  {item.ssl?.status || 'Not checked'}
+
+                </span>
+
+              </td>
+
+            </tr>
+
           ))}
 
-        </div>
+        </tbody>
 
-      </section>
+      </table>
 
-      {/* DOMAIN STATUS */}
+    </div>
 
-      <section className="panel">
+  ) : (
 
-        <div className="section-heading">
+    <p className="pending">
+      {loading
+        ? 'Analyzing infrastructure...'
+        : 'No IP addresses available'}
+    </p>
 
-          <h3>Domain Status</h3>
+  )}
 
-          {domainStatuses.length > 0 && (
-            <span className="status-count">
-              {domainStatuses.length} status codes
-            </span>
-          )}
+  <p className="data-source">
+    Sources: DNS resolvers, IPinfo Lite
+    and individual TLS handshakes.
+  </p>
 
-        </div>
+</section>
 
-        <p className="panel-description">
-          Registration restrictions and domain lifecycle status
-        </p>
-
-        {domainStatuses.length > 0 ? (
-
-          <div className="domain-status-grid">
-
-            {domainStatuses.map((status) => (
-              <div
-                className="domain-status-item"
-                key={status}
-              >
-                <span className="status-dot"></span>
-                {status}
-              </div>
-            ))}
-
-          </div>
-
-        ) : (
-
-          <p className="pending">
-            {displayRegistration(null)}
-          </p>
-
-        )}
-
-      </section>
-
-      {/* IP INTELLIGENCE */}
-
-      <section className="panel">
-
-        <div className="section-heading">
-
-          <h3>IP Intelligence</h3>
-
-          {hosting && (
-            <span className="status-count">
-              {hosting.checked_ips} / {hosting.total_ips} IPs queried
-            </span>
-          )}
-
-        </div>
-
-        <p className="panel-description">
-          Network ownership and estimated geographic
-          location of resolved IP addresses.
-        </p>
-
-        {hostingErrors.map((message) => (
-          <p className="pending" key={message}>
-            IP intelligence: {message}
-          </p>
-        ))}
-
-        {hosting?.truncated && (
-          <p className="pending">
-            Results are limited to the first 8 IP addresses.
-          </p>
-        )}
-
-        {hosting?.ip_details?.length > 0 ? (
-
-          <div className="dns-table-wrapper">
-
-            <table className="ip-table">
-
-              <thead>
-                <tr>
-                  <th>IP Address</th>
-                  <th>ASN</th>
-                  <th>Network Provider</th>
-                  <th>Country</th>
-                  <th>Continent</th>
-                  <th>Network Domain</th>
-                </tr>
-              </thead>
-
-              <tbody>
-
-                {hosting.ip_details.map((item) => (
-                  <tr key={item.ip}>
-
-                    <td className="ip-address">
-                      {item.ip}
-                    </td>
-
-                    {item.error ? (
-
-                      <td colSpan={5} className="pending">
-                        {item.error}
-                      </td>
-
-                    ) : (
-
-                      <>
-                        <td>
-                          {item.asn ?? 'N/A'}
-                        </td>
-
-                        <td>
-                          {item.provider ?? 'N/A'}
-                        </td>
-
-                        <td>
-                          {item.country ?? 'N/A'}
-                        </td>
-
-                        <td>
-                          {item.continent ?? 'N/A'}
-                        </td>
-
-                        <td>
-                          {item.network_domain ?? 'N/A'}
-                        </td>
-                      </>
-
-                    )}
-
-                  </tr>
-                ))}
-
-              </tbody>
-
-            </table>
-
-          </div>
-
-        ) : (
-
-          <p className="pending">
-            {loading
-              ? 'Checking...'
-              : 'No IP intelligence available'}
-          </p>
-
-        )}
-
-        {hosting && (
-          <p className="data-source">
-            Source: {hosting.source || 'IPinfo Lite'}
-          </p>
-        )}
-
-      </section>
 
       {/* SSL/TLS CERTIFICATE */}
 
@@ -485,7 +642,7 @@ function GeneralInfo() {
 
         <div className="section-heading">
 
-          <h3>SSL/TLS Certificate</h3>
+          <h3>SSL/TLS Certificates</h3>
 
           <span className={`ssl-badge ${
             ssl?.valid === true
@@ -498,6 +655,34 @@ function GeneralInfo() {
           </span>
 
         </div>
+
+        {endpoints.length > 0 && (
+          <div className="tls-ip-selector">
+            <label htmlFor="tls-address">Select IP address</label>
+            <select
+              id="tls-address"
+              className="dns-resolver-select"
+              value={currentEndpoint?.ip || ''}
+              onChange={(e) =>
+                setSelectedIP({ domain, ip: e.target.value })
+              }
+            >
+              {endpoints.map((item) => (
+                <option key={item.ip} value={item.ip}>
+                  {item.ip} — {item.ssl?.status || 'Not checked'}
+                </option>
+              ))}
+            </select>
+
+            <div className="resolver-source-list">
+              {currentEndpoint?.sources?.map((source) => (
+                <span className="resolver-source-tag" key={source}>
+                  {source}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
 
         {ssl?.error && (
           <p className="pending">
@@ -563,64 +748,20 @@ function GeneralInfo() {
 
       </section>
 
-      {/* DNS RECORDS */}
 
-      <section className="panel">
+{/* DNS RECORDS */}
 
-        <h3>DNS Records</h3>
+<DNSRecords
+  key={`dns-records-${domain}`}
+  domain={domain}
+/>
 
-        <div className="dns-table-wrapper">
+{/* DNS SECURITY */}
 
-          <table className="dns-table">
-
-            <thead>
-              <tr>
-                <th>Type</th>
-                <th>Value</th>
-              </tr>
-            </thead>
-
-            <tbody>
-
-              {[
-                'A',
-                'AAAA',
-                'MX',
-                'NS',
-                'TXT',
-                'CNAME',
-                'SOA'
-              ].map((type) => (
-                <tr key={type}>
-                  <td>{type}</td>
-                  <td>{displayRecords(type)}</td>
-                </tr>
-              ))}
-
-            </tbody>
-
-          </table>
-
-        </div>
-
-      </section>
-
-      {/* SUBDOMAIN DISCOVERY */}
-
-      <Subdomains
-        key={`subdomains-${domain}`}
-        domain={domain}
-      />
-
-      {/* REVERSE IP LOOKUP */}
-
-      <ReverseIP
-        key={domain}
-        addresses={[
-          ...(data?.ipv4 || []),
-          ...(data?.ipv6 || [])
-        ]}
-      />
+<DNSSecurity
+  key={`dns-security-${domain}`}
+  domain={domain}
+/>
 
     </div>
   )
