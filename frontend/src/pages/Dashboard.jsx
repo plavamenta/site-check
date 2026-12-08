@@ -1,5 +1,6 @@
-import { Link, NavLink, Outlet, useParams, useLocation} from 'react-router'
+import { Link, NavLink, useOutlet, useParams, useLocation} from 'react-router'
 import './editorial-dashboard.css'
+import { useState } from 'react'
 
 const tabs = [
   { to: 'general', label: 'Domain Intelligence' },
@@ -7,6 +8,56 @@ const tabs = [
   { to: 'reputation', label: 'Reputation' },
   { to: 'javascript', label: 'JavaScript' }
 ]
+
+function PersistentOutlet({ activeTab }) {
+
+  const outlet = useOutlet()
+
+  const [visited, setVisited] = useState({})
+
+  if (
+    activeTab &&
+    outlet &&
+    !Object.hasOwn(visited, activeTab)
+  ) {
+
+    setVisited(previous => ({
+      ...previous,
+      [activeTab]: outlet
+    }))
+
+  }
+
+  if (!activeTab) {
+    return outlet
+  }
+
+  return (
+
+    <>
+
+      {Object.entries(visited).map(([tab, element]) => (
+
+        <div
+          key={tab}
+          hidden={tab !== activeTab}
+          style={{
+            display: tab === activeTab
+              ? undefined
+              : 'none'
+          }}
+        >
+
+          {element}
+
+        </div>
+
+      ))}
+
+    </>
+
+  )
+}
 
 function Dashboard() {
   const { domain } = useParams()
@@ -46,7 +97,10 @@ const sectionName =
           </div>
           <span className="editorial-motif" aria-hidden="true">✳</span>
         </header>
-        <Outlet />
+        <PersistentOutlet
+          key={domain}
+          activeTab={activeTab?.to}
+        />
       </main>
     </div>
   )
