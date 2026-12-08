@@ -21,13 +21,24 @@ function summarize(report) {
 }
 
 
-export default function IntelligenceSummary({ reports, pending, onOpen }) {
+export default function IntelligenceSummary({ reports, pending, onOpen, abuse, abusePending, onAbuseOpen }) {
   return (
     <div className="dns-table-wrapper">
       <table>
         <thead><tr><th>Provider</th><th>Target</th><th>Result</th><th>Status</th></tr></thead>
         <tbody>
           {providers.flatMap(([name, target]) => {
+            if (name === 'AbuseIPDB') {
+              const ok = abuse?.status === 'ok'
+              const score = abuse?.abuse_confidence_score
+              const status = abusePending ? 'Checking' : !abuse ? 'Not checked' : !ok ? (abuse.status === 'rate_limited' ? 'Rate limited' : abuse.status === 'no_data' ? 'No data' : 'Error') : abuse.total_reports > 0 ? 'Reports found' : abuse.total_reports === 0 ? 'No reports' : 'Unknown'
+              return <tr key={name}>
+                <td><button type="button" className="rep-summary-link" onClick={onAbuseOpen}>{name}</button></td>
+                <td>{abuse?.ip || 'IP address'}</td>
+                <td>{abusePending ? 'Retrieving…' : ok ? (typeof score === 'number' ? score + '% abuse confidence' : 'Score unavailable') : '—'}</td>
+                <td>{status}</td>
+              </tr>
+            }
             const kinds = name === 'VirusTotal' ? ['domain', 'url'] : [null]
             return kinds.map(kind => {
               const [value, status] = summarize(kind ? reports[kind] : null)

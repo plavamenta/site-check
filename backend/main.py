@@ -24,6 +24,7 @@ from services.virustotal_reputation import (
 )
 
 from urllib.parse import urlsplit
+from services.abuseipdb import get_abuseipdb_reputation
 
 app = FastAPI()
 
@@ -340,3 +341,24 @@ def virustotal_reputation(
         "url",
         refresh=refresh
     )
+
+
+@app.get("/api/reputation/abuseipdb/{ip}")
+def abuseipdb_reputation(
+    ip: str,
+    refresh: bool = False
+):
+
+    try:
+
+        return get_abuseipdb_reputation(
+            ip,
+            refresh=refresh
+        )
+
+    except ValueError as error:
+
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )

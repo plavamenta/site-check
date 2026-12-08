@@ -5,8 +5,11 @@ import './editorial-reputation.css'
 
 import VirusTotalReport from '../components/reputation/VirusTotal.jsx'
 import IntelligenceSummary from '../components/reputation/IntelligenceSummary.jsx'
+import AbuseIPDB from '../components/reputation/AbuseIPDB.jsx'
 
 function ReputationDashboard({ domain }) {
+
+  // VirusTotal
 
   const [url, setUrl] = useState('https://' + domain + '/')
   const [reports, setReports] = useState({})
@@ -14,6 +17,16 @@ function ReputationDashboard({ domain }) {
   const [pending, setPending] = useState(null)
   const [consent, setConsent] = useState(false)
   const [expanded, setExpanded] = useState(false)
+
+  // AbuseIPDB
+
+  const [abuseExpanded, setAbuseExpanded] = useState(false)
+  const [abusePending, setAbusePending] = useState(false)
+  const [addresses, setAddresses] = useState([])
+  const [selectedIP, setSelectedIP] = useState('')
+  const [abuse, setAbuse] = useState(null)
+
+  // VIRUSTOTAL LOOKUP
 
   async function lookup(kind, refresh = false) {
 
@@ -87,6 +100,108 @@ function ReputationDashboard({ domain }) {
     }
   }
 
+  // ABUSEIPDB LOOKUP
+
+  async function lookupAbuse(ip = '', refresh = false) {
+
+    if (abusePending || !consent) return
+
+    setAbusePending(true)
+    setAbuse(null)
+
+    try {
+
+      let target = ip
+
+      // Discover public IP addresses
+
+      if (!target) {
+
+        const discovery = await fetch(
+          '/api/discovery/' +
+          encodeURIComponent(domain)
+        )
+
+        if (!discovery.ok) {
+          throw new Error('IP discovery failed')
+        }
+
+        const data = await discovery.json()
+
+        const ips = [
+          ...new Set(data.public_addresses || [])
+        ]
+
+        setAddresses(ips)
+
+        target = ips.includes(selectedIP)
+          ? selectedIP
+          : ips[0]
+
+        if (!target) {
+
+          setSelectedIP('')
+
+          setAbuse({
+            status: 'no_data',
+            error: 'No public IP addresses found'
+          })
+
+          return
+        }
+      }
+
+      setSelectedIP(target)
+
+      // Retrieve AbuseIPDB report
+
+      const response = await fetch(
+        '/api/reputation/abuseipdb/' +
+        encodeURIComponent(target) +
+        (refresh ? '?refresh=true' : '')
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+
+        throw new Error(
+          typeof data.detail === 'string'
+            ? data.detail
+            : 'AbuseIPDB lookup failed'
+        )
+
+      }
+
+      setAbuse(data)
+
+    } catch (err) {
+
+      setAbuse({
+        status: 'error',
+        error: err.message
+      })
+
+    } finally {
+
+      setAbusePending(false)
+
+    }
+  }
+
+  // CENTRALIZED REPUTATION CHECK
+
+  function checkReputation() {
+
+    if (!consent || pending || abusePending) return
+
+    lookup('domain')
+    lookupAbuse()
+
+  }
+
+  const checking = !!pending || abusePending
+
   return (
 
     <div className="reputation-page">
@@ -117,12 +232,14 @@ function ReputationDashboard({ domain }) {
         <div className="rep-actions">
 
           <button
-            disabled={!!pending || !consent}
-            onClick={() => lookup('domain')}
+            disabled={checking || !consent}
+            onClick={checkReputation}
           >
-            {pending === 'domain'
+
+            {checking
               ? 'Checking…'
               : 'Check Reputation'}
+
           </button>
 
         </div>
@@ -130,6 +247,9 @@ function ReputationDashboard({ domain }) {
         <IntelligenceSummary
           reports={reports}
           pending={pending}
+          abuse={abuse}
+          abusePending={abusePending}
+          onAbuseOpen={() => setAbuseExpanded(true)}
           onOpen={kind => {
             setActive(kind)
             setExpanded(true)
@@ -279,6 +399,20 @@ function ReputationDashboard({ domain }) {
         )}
 
       </section>
+
+      {/* ABUSEIPDB */}
+
+      <AbuseIPDB
+        expanded={abuseExpanded}
+        onToggle={() => setAbuseExpanded(!abuseExpanded)}
+        addresses={addresses}
+        selectedIP={selectedIP}
+        onSelect={setSelectedIP}
+        report={abuse}
+        pending={abusePending}
+        consent={consent}
+        onLookup={lookupAbuse}
+      />
 
     </div>
 

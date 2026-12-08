@@ -48,3 +48,35 @@
   opacity: 0.35;
   cursor: not-allowed;
 }
+
+/* ABUSEIPDB */
+
+.editorial-dashboard .abuse-meter {
+  height: 10px;
+  width: 100%;
+  background: #484B55;
+  border: 1px solid var(--ed-line);
+  margin: 20px 0;
+  overflow: hidden;
+}
+
+.editorial-dashboard .abuse-meter > div {
+  height: 100%;
+}
+
+.editorial-dashboard .rep-actions select {
+  min-width: 0;
+  flex: 1;
+  font-family: var(--ed-mono);
+}
+
+.editorial-dashboard .rep-actions .rep-refresh {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  background: transparent;
+  color: var(--ed-mint);
+  border: 1px solid var(--ed-line);
+  box-shadow: none;
+  font-size: 24px;
+}
