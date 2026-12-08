@@ -18,6 +18,7 @@ from typing import Literal
 from services.infrastructure_info import get_infrastructure_info
 from services.dns_records import get_detailed_dns_records
 from services.dns_security import get_dns_security
+from services.ip_privacy import get_ip_privacy
 
 app = FastAPI()
 
@@ -266,3 +267,26 @@ def reverse_ip_lookup(ip: str):
         )
 
     return get_reverse_ip(str(address))
+
+@app.get("/api/ip-privacy/{ip}")
+def ip_privacy(ip: str):
+
+    try:
+
+        address = ipaddress.ip_address(ip)
+
+    except ValueError:
+
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid IP address"
+        )
+
+    if not is_public_ip(str(address)):
+
+        raise HTTPException(
+            status_code=400,
+            detail="Only public IP addresses are supported"
+        )
+
+    return get_ip_privacy(str(address))

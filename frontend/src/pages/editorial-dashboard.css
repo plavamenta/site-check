@@ -429,3 +429,42 @@
   cursor: not-allowed;
   filter: none;
 }
+
+/* NETWORK PRIVACY & PROXY DETECTION */
+
+.editorial-dashboard .privacy-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.editorial-dashboard .privacy-controls select {
+  min-width: 0;
+  font-family: var(--ed-mono);
+}
+
+.editorial-dashboard .privacy-detected,
+.editorial-dashboard .privacy-not-detected,
+.editorial-dashboard .privacy-unknown {
+  display: inline-block;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.editorial-dashboard .privacy-detected {
+  background: #443C29;
+  color: #F9D66D;
+}
+
+.editorial-dashboard .privacy-not-detected {
+  background: #224338;
+  color: #9CE8C6;
+}
+
+.editorial-dashboard .privacy-unknown {
+  background: #30323B;
+  color: #A7ABB5;
+}

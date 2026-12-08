@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useParams } from 'react-router'
 import DNSRecords from '../components/DNSRecords'
 import DNSSecurity from '../components/DNSSecurity'
+import IPPrivacy from '../components/IPPrivacy'
 
 function GeneralInfo() {
   const { domain } = useParams()
@@ -634,6 +635,13 @@ const infrastructureFields = [
   </p>
 
 </section>
+
+{/* NETWORK PRIVACY */}
+
+<IPPrivacy
+  key={domain}
+  addresses={data?.public_addresses || []}
+/>
 
 
       {/* SSL/TLS CERTIFICATE */}
