@@ -21,6 +21,12 @@ from services.dns_security import get_dns_security
 
 app = FastAPI()
 
+class DNSVerificationRequest(BaseModel):
+    hostnames: list[str] = Field(
+        min_length=1,
+        max_length=15
+    )
+
 
 def validate_domain(domain):
 
@@ -240,3 +246,23 @@ def discovery_info(domain: str):
         "public_addresses": addresses
     }
 
+
+@app.get("/api/reverse-ip/{ip}")
+def reverse_ip_lookup(ip: str):
+
+    try:
+        address = ipaddress.ip_address(ip)
+
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid IP address"
+        )
+
+    if not is_public_ip(str(address)):
+        raise HTTPException(
+            status_code=400,
+            detail="Only public IP addresses are supported"
+        )
+
+    return get_reverse_ip(str(address))

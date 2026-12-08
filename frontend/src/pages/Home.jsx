@@ -1,60 +1,104 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import './editorial-home.css'
+
+const features = [
+  { title: 'Domain Intelligence', color: 'mint' },
+  { title: 'Infrastructure Discovery', color: 'pink' },
+  { title: 'Security Analysis', color: 'yellow' }
+]
 
 function Home() {
   const [url, setUrl] = useState('')
   const [error, setError] = useState('')
   const navigate = useNavigate()
 
-  function handleCheck(e) {
-    e.preventDefault()
+  function handleSubmit(event) {
+    event.preventDefault()
     setError('')
 
+    const value = url.trim()
+
+    if (!value) {
+      setError('Please enter a domain or URL.')
+      return
+    }
+
     try {
-      const input = url.trim()
+      const hasScheme = /^[a-z][a-z\d+.-]*:\/\//i.test(value)
+      const parsed = new URL(hasScheme ? value : 'https://' + value)
 
-      const parsed = new URL(
-        /^[a-z][a-z0-9+.-]*:\/\//i.test(input)
-          ? input
-          : `https://${input}`
-      )
-
-      if (
-        !['http:', 'https:'].includes(parsed.protocol) ||
-        !parsed.hostname.includes('.') ||
-        parsed.username ||
-        parsed.password
-      ) {
-        throw new Error('Invalid URL')
+      if (!['http:', 'https:'].includes(parsed.protocol) ||
+          parsed.username || parsed.password ||
+          !parsed.hostname.includes('.')) {
+        throw new Error('Invalid domain')
       }
 
-      navigate(`/scan/${encodeURIComponent(parsed.hostname)}`)
+      navigate('/scan/' + encodeURIComponent(parsed.hostname))
     } catch {
-      setError('Please enter a valid website URL.')
+      setError('Please enter a valid domain or HTTP(S) URL.')
     }
   }
 
   return (
-    <main className="home">
-      <h1>SiteCheck</h1>
+    <div className="editorial-home">
+      <header className="eh-topbar">
+        <span className="eh-wordmark">SITE / CHECK<span>.</span></span>
+        <span className="eh-eyebrow">WEB INTELLIGENCE TOOL</span>
+      </header>
 
-      <p>Website intelligence and security analysis</p>
+      <main className="eh-main">
+        <section className="eh-hero" aria-labelledby="eh-title">
+          <svg className="eh-spark" viewBox="0 0 70 70" aria-hidden="true">
+            <path d="M35 3L42 28L67 35L42 42L35 67L28 42L3 35L28 28Z" />
+          </svg>
+          <svg className="eh-flower" viewBox="0 0 96 96" aria-hidden="true">
+            {[0, 45, 90, 135].map(angle => (
+              <ellipse key={angle} cx="48" cy="48" rx="8" ry="43" transform={'rotate(' + angle + ' 48 48)'} />
+            ))}
+          </svg>
+          <h1 id="eh-title">SiteCheck<span>.</span></h1>
+          <p className="eh-tagline">LOOK BEYOND THE URL.</p>
+          <p className="eh-description">Explore a website's infrastructure, reputation and security.</p>
+        </section>
 
-      <form onSubmit={handleCheck} className="search-form">
-        <input
-          type="text"
-          placeholder="https://example.com"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          aria-label="Website URL"
-          required
-        />
+        <section className="eh-window" aria-labelledby="eh-search-title">
+          <div className="eh-window-bar">
+            <span>NEW_ANALYSIS</span>
+            <div className="eh-window-decor" aria-hidden="true"><i /><i /><i /></div>
+          </div>
+          <div className="eh-window-body">
+            <h2 id="eh-search-title">What are we investigating today?</h2>
+            <form className="eh-search" onSubmit={handleSubmit}>
+              <label className="eh-sr-only" htmlFor="eh-url">Domain or URL</label>
+              <input
+                id="eh-url"
+                type="text"
+                value={url}
+                onChange={event => { setUrl(event.target.value); setError('') }}
+                placeholder="Enter a domain or URL..."
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-invalid={Boolean(error)}
+                aria-describedby="eh-hint"
+              />
+              <button type="submit">CHECK</button>
+            </form>
+            <p id="eh-hint" className={error ? 'eh-error' : 'eh-hint'} aria-live="polite">
+              {error || 'e.g. example.com'}
+            </p>
+          </div>
+        </section>
 
-        <button type="submit">Check</button>
-      </form>
+        
+      </main>
 
-      {error && <p className="error">{error}</p>}
-    </main>
+      <footer className="eh-footer">
+        <span>SITECHECK / WEB INTELLIGENCE</span>
+        <span>LOOK CLOSER.</span>
+      </footer>
+    </div>
   )
 }
 

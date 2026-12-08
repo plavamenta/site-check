@@ -1,47 +1,46 @@
+import { Link, NavLink, Outlet, useParams } from 'react-router'
+import './editorial-dashboard.css'
 
-import { NavLink, Link, Outlet, useParams } from 'react-router'
+const tabs = [
+  { to: 'general', label: 'Domain Intelligence' },
+  { to: 'discovery', label: 'Infrastructure Discovery' },
+  { to: 'reputation', label: 'Reputation' },
+  { to: 'javascript', label: 'JavaScript' }
+]
 
 function Dashboard() {
   const { domain } = useParams()
 
   return (
-    <div className="dashboard">
+    <div className="dashboard editorial-dashboard">
+      <header className="editorial-topbar">
+        <Link to="/" className="editorial-brand">SiteCheck<span>.</span></Link>
+        <span className="editorial-eyebrow">WEB INTELLIGENCE / WORKSPACE</span>
+      </header>
 
-      <aside className="sidebar">
-        <Link to="/" className="brand">
-          SiteCheck
-        </Link>
-
-        <p className="menu-label">ANALYSIS</p>
-
-        <nav>
-          <NavLink to="general">
-            General Information
+      <aside className="sidebar editorial-sidebar">
+        <p className="editorial-eyebrow">ANALYSIS </p>
+        <nav aria-label="Analysis sections">
+          {tabs.map(({ to, label }) => (
+           <NavLink key={to} to={to}>
+             <span>{label}</span>
           </NavLink>
-
-          <NavLink to="discovery">
-            Infrastructure Discovery
-          </NavLink>
-
-          <NavLink to="reputation">
-            Reputation
-          </NavLink>
-
-          <NavLink to="javascript">
-            JavaScript
-          </NavLink>
+        ))}
         </nav>
+        <Link className="editorial-new" to="/">← New analysis</Link>
       </aside>
 
-      <main className="dashboard-content">
-        <header>
-          <p className="menu-label">TARGET DOMAIN</p>
-          <h1>{domain}</h1>
+      <main className="dashboard-content editorial-content">
+        <header className="editorial-domain">
+          <div>
+            <p className="editorial-eyebrow">TARGET / DOMAIN INTELLIGENCE</p>
+            <h1>{domain}</h1>
+            <p>Explore the domain, its infrastructure and security.</p>
+          </div>
+          <span className="editorial-motif" aria-hidden="true">✳</span>
         </header>
-
         <Outlet />
       </main>
-
     </div>
   )
 }

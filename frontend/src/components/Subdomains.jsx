@@ -382,36 +382,53 @@ function Subdomains({ domain }) {
           {filtered.length > 0 && (
 
             <div className="pagination">
+              <button
+                type="button"
+                className="pagination-arrow pagination-prev"
+                aria-label="Previous page"
+                title="Previous page"
+                disabled={currentPage === 1}
+                onClick={() => setPage(currentPage - 1)}
+              />
+
+              <div className="pagination-counter">
+                <input
+                  key={currentPage}
+                  className="page-input"
+                  type="text"
+                  inputMode="numeric"
+                  aria-label="Go to page"
+                  defaultValue={currentPage}
+                  onFocus={(e) => e.target.select()}
+                  onBlur={(e) => {
+                    const value = Number(e.target.value)
+                    const nextPage =
+                      Number.isInteger(value) && e.target.value.trim()
+                        ? Math.max(1, Math.min(value, totalPages))
+                        : currentPage
+
+                    e.target.value = nextPage
+                    setPage(nextPage)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      e.target.blur()
+                    }
+                  }}
+                />
+                <span>/{totalPages}</span>
+              </div>
 
               <button
-                disabled={
-                  currentPage === 1 || verifying
-                }
-                onClick={() =>
-                  setPage(currentPage - 1)
-                }
-              >
-                Previous
-              </button>
-
-              <span>
-                Page {currentPage} of {totalPages}
-              </span>
-
-              <button
-                disabled={
-                  currentPage === totalPages ||
-                  verifying
-                }
-                onClick={() =>
-                  setPage(currentPage + 1)
-                }
-              >
-                Next
-              </button>
-
+                type="button"
+                className="pagination-arrow pagination-next"
+                aria-label="Next page"
+                title="Next page"
+                disabled={currentPage === totalPages}
+                onClick={() => setPage(currentPage + 1)}
+              />
             </div>
-
           )}
 
           <p className="pending">

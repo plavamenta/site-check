@@ -391,7 +391,7 @@ const infrastructureFields = [
   return (
     <div className="general-info">
 
-      <h2>General Information</h2>
+      <h2>Domain Intelligence</h2>
 
       {loading && (
         <p>Retrieving domain information...</p>
