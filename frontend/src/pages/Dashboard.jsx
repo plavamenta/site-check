@@ -1,4 +1,4 @@
-import { Link, NavLink, Outlet, useParams } from 'react-router'
+import { Link, NavLink, Outlet, useParams, useLocation} from 'react-router'
 import './editorial-dashboard.css'
 
 const tabs = [
@@ -10,6 +10,14 @@ const tabs = [
 
 function Dashboard() {
   const { domain } = useParams()
+  const { pathname } = useLocation()
+
+  const activeTab = tabs.find(tab =>
+    pathname.split('/').filter(Boolean).at(-1) === tab.to
+  )
+
+const sectionName =
+  activeTab?.label || 'Domain Intelligence'
 
   return (
     <div className="dashboard editorial-dashboard">
@@ -33,9 +41,8 @@ function Dashboard() {
       <main className="dashboard-content editorial-content">
         <header className="editorial-domain">
           <div>
-            <p className="editorial-eyebrow">TARGET / DOMAIN INTELLIGENCE</p>
+            <p className="editorial-eyebrow">TARGET / {sectionName.toUpperCase()}</p>
             <h1>{domain}</h1>
-            <p>Explore the domain, its infrastructure and security.</p>
           </div>
           <span className="editorial-motif" aria-hidden="true">✳</span>
         </header>

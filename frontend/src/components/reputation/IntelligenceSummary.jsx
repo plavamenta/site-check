@@ -1,0 +1,48 @@
+const providers = [
+  ['VirusTotal', 'Domain / URL'],
+  ['AbuseIPDB', 'IP address'],
+  ['URLhaus', 'Host / URL'],
+  ['Google Safe Browsing', 'URL'],
+  ['urlscan.io', 'Domain / URL']
+]
+
+function summarize(report) {
+  if (!report) return ['—', 'Not checked']
+  if (report.status === 'no_data') return ['No report available', 'No data']
+  if (report.status === 'rate_limited') return ['Quota reached', 'Rate limited']
+  if (report.status !== 'ok') return ['Lookup failed', 'Error']
+  const s = report.stats || {}
+  const flagged = (s.malicious || 0) + (s.suspicious || 0)
+  const evaluated = (s.harmless || 0) + (s.undetected || 0) + flagged
+  return [
+    flagged + ' / ' + report.total_engines + ' flagged',
+    flagged > 0 ? 'Flagged' : evaluated > 0 ? 'No detections' : 'Inconclusive'
+  ]
+}
+
+
+export default function IntelligenceSummary({ reports, pending, onOpen }) {
+  return (
+    <div className="dns-table-wrapper">
+      <table>
+        <thead><tr><th>Provider</th><th>Target</th><th>Result</th><th>Status</th></tr></thead>
+        <tbody>
+          {providers.flatMap(([name, target]) => {
+            const kinds = name === 'VirusTotal' ? ['domain', 'url'] : [null]
+            return kinds.map(kind => {
+              const [value, status] = summarize(kind ? reports[kind] : null)
+              return (
+                <tr key={name + (kind || '')}>
+                  <td>{kind ? <button type="button" className="rep-summary-link" onClick={() => onOpen(kind)}>{name}</button> : name}</td>
+                  <td>{kind ? (kind === 'domain' ? 'Domain' : 'URL') : target}</td>
+                  <td>{kind && pending === kind ? 'Retrieving…' : value}</td>
+                  <td>{kind && pending === kind ? 'Checking' : kind ? status : 'Not integrated'}</td>
+                </tr>
+              )
+            })
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}

@@ -19,6 +19,11 @@ from services.infrastructure_info import get_infrastructure_info
 from services.dns_records import get_detailed_dns_records
 from services.dns_security import get_dns_security
 from services.ip_privacy import get_ip_privacy
+from services.virustotal_reputation import (
+    get_virustotal_reputation
+)
+
+from urllib.parse import urlsplit
 
 app = FastAPI()
 
@@ -290,3 +295,48 @@ def ip_privacy(ip: str):
         )
 
     return get_ip_privacy(str(address))
+
+@app.get("/api/reputation/virustotal/{domain}")
+def virustotal_reputation(
+    domain: str,
+    url: str | None = None,
+    refresh: bool = False
+):
+
+    domain = validate_domain(domain)
+
+    if url is None:
+        return get_virustotal_reputation(
+            domain,
+            "domain",
+            refresh=refresh
+        )
+
+    try:
+        parsed = urlsplit(url)
+
+        if (
+            parsed.scheme not in ("http", "https")
+            or parsed.hostname != domain
+            or parsed.username
+            or parsed.password
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ValueError()
+
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Enter a public HTTP(S) URL belonging "
+                "to the selected hostname, without "
+                "credentials, query parameters or fragments."
+            )
+        )
+
+    return get_virustotal_reputation(
+        url,
+        "url",
+        refresh=refresh
+    )
