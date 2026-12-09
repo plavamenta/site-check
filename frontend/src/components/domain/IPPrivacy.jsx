@@ -135,7 +135,6 @@ function IPPrivacy({ addresses = [] }) {
 
       <div className="section-heading">
 
-        <h3>Network Privacy &amp; Proxy Detection</h3>
 
         <span className="dns-source-badge">
           ProxyCheck.io

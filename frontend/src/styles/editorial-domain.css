@@ -1,0 +1,72 @@
+/* ==================== DOMAIN DROPDOWN PANELS ==================== */
+
+.editorial-dashboard .domain-dropdown {
+  border-top: 4px solid var(--domain-accent);
+  margin-bottom: 24px;
+}
+
+.editorial-dashboard button.domain-panel-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  color: var(--ed-text);
+  border: 0;
+  box-shadow: none;
+  font-family: var(--ed-serif);
+  font-size: 24px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.editorial-dashboard button.domain-panel-toggle:hover:not(:disabled) {
+  background: transparent;
+  color: var(--domain-accent);
+}
+
+.domain-panel-toggle span:last-child {
+  color: var(--domain-accent);
+}
+
+.domain-panel-content {
+  margin-top: 20px;
+}
+
+.domain-panel-content[hidden] {
+  display: none;
+}
+
+/* ==================== NESTED PANEL RESET ==================== */
+
+.editorial-dashboard .domain-dropdown .domain-panel-content > .panel {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  box-shadow: none;
+}
+
+/* ==================== PANEL BUTTON ACCENTS ==================== */
+
+.editorial-dashboard .general-info .domain-dropdown
+.domain-panel-content button:not(:disabled) {
+  background: var(--domain-accent);
+  color: var(--ed-bg);
+  border-color: var(--domain-accent);
+}
+
+.editorial-dashboard .general-info .domain-dropdown
+.domain-panel-content button:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.editorial-dashboard .general-info .domain-dropdown
+.domain-panel-content button:disabled {
+  background: var(--domain-accent);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+

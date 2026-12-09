@@ -1,0 +1,71 @@
+/* ==================== DISCOVERY DROPDOWN PANELS ==================== */
+
+.editorial-dashboard .infrastructure-discovery .panel.domain-dropdown {
+  border-top: 4px solid var(--domain-accent);
+  margin-bottom: 24px;
+}
+
+.editorial-dashboard .infrastructure-discovery button.domain-panel-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  color: var(--ed-text);
+  border: 0;
+  box-shadow: none;
+  font-family: var(--ed-serif);
+  font-size: 24px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.editorial-dashboard .infrastructure-discovery button.domain-panel-toggle:hover:not(:disabled) {
+  background: transparent;
+  color: var(--domain-accent);
+}
+
+.infrastructure-discovery .domain-panel-toggle span:last-child {
+  color: var(--domain-accent);
+}
+
+.infrastructure-discovery .domain-panel-content {
+  margin-top: 20px;
+  min-width: 0;
+}
+
+.infrastructure-discovery .domain-panel-content[hidden] {
+  display: none;
+}
+
+/* ==================== ACTION BUTTON ACCENTS ==================== */
+
+.editorial-dashboard .infrastructure-discovery .domain-dropdown
+:is(button.verify-button, button.reverse-ip-lookup) {
+  background: var(--domain-accent);
+  color: var(--ed-bg);
+  border-color: var(--domain-accent);
+}
+
+.editorial-dashboard .infrastructure-discovery .domain-dropdown
+:is(button.verify-button, button.reverse-ip-lookup):hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.editorial-dashboard .infrastructure-discovery .domain-dropdown
+:is(button.verify-button, button.reverse-ip-lookup):disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ==================== SOURCE BADGES ==================== */
+
+.infrastructure-discovery .section-heading > .status-count:only-child {
+  margin-left: auto;
+}
+
+.infrastructure-discovery .section-heading:empty {
+  display: none;
+}

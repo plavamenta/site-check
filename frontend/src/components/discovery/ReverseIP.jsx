@@ -1,4 +1,3 @@
-
 import { useState } from 'react'
 
 function ReverseIP({ addresses = [] }) {
@@ -68,19 +67,15 @@ function ReverseIP({ addresses = [] }) {
   }
 
   return (
-    <section className="panel">
+    <div className="reverse-ip-content">
 
-      <div className="section-heading">
-
-        <h3>Reverse IP Lookup</h3>
-
-        {result && (
+      {result && (
+        <div className="section-heading">
           <span className="status-count">
             {result.total_found} domains returned
           </span>
-        )}
-
-      </div>
+        </div>
+      )}
 
       <p className="panel-description">
         Discover current and historical DNS
@@ -114,6 +109,8 @@ function ReverseIP({ addresses = [] }) {
           </select>
 
           <button
+            type="button"
+            className="reverse-ip-lookup"
             onClick={handleLookup}
             disabled={loading}
           >
@@ -224,7 +221,7 @@ function ReverseIP({ addresses = [] }) {
         Source: VirusTotal · Passive DNS intelligence
       </p>
 
-    </section>
+    </div>
   )
 }
 

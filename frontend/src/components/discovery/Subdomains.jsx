@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from 'react'
 
 function Subdomains({ domain }) {
@@ -175,11 +174,9 @@ function Subdomains({ domain }) {
     checked.length - resolvedCount - nxdomainCount
 
   return (
-    <section className="panel">
+    <div className="subdomain-content">
 
       <div className="section-heading">
-
-        <h3>Discovered Subdomains</h3>
 
         {!loading && !result?.error && (
           <span className="status-count">
@@ -446,7 +443,7 @@ function Subdomains({ domain }) {
         Discovered names may no longer be active
       </p>
 
-    </section>
+    </div>
   )
 }
 

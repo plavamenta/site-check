@@ -1,17 +1,18 @@
-
 import { useState, useEffect } from 'react'
 import { useParams } from 'react-router'
 
 import Subdomains from '../components/discovery/Subdomains'
 import ReverseIP from '../components/discovery/ReverseIP'
+import DomainPanel from '../components/domain/DomainPanel'
 
+import '../styles/editorial-domain.css'
+import '../styles/editorial-discovery.css'
 
 function InfrastructureDiscovery() {
 
   const { domain } = useParams()
 
   const [result, setResult] = useState(null)
-
 
   useEffect(() => {
 
@@ -23,9 +24,7 @@ function InfrastructureDiscovery() {
 
         const response = await fetch(
           `/api/discovery/${encodeURIComponent(domain)}`,
-          {
-            signal: controller.signal
-          }
+          { signal: controller.signal }
         )
 
         if (!response.ok) {
@@ -40,10 +39,7 @@ function InfrastructureDiscovery() {
 
         if (!controller.signal.aborted) {
 
-          setResult({
-            domain,
-            data
-          })
+          setResult({ domain, data })
 
         }
 
@@ -71,7 +67,6 @@ function InfrastructureDiscovery() {
 
   }, [domain])
 
-
   const current =
     result?.domain === domain
       ? result
@@ -81,7 +76,6 @@ function InfrastructureDiscovery() {
 
   const addresses =
     current?.data?.public_addresses || []
-
 
   return (
 
@@ -94,47 +88,51 @@ function InfrastructureDiscovery() {
         and related network infrastructure.
       </p>
 
-      {/* SUBDOMAIN DISCOVERY */}
+      {/* ==================== SUBDOMAIN DISCOVERY ==================== */}
 
-      <Subdomains
-        key={`subdomains-${domain}`}
-        domain={domain}
-      />
+      <DomainPanel
+        key={`subdomain-panel-${domain}`}
+        title="Discovered Subdomains"
+        accent="#66D9C7"
+      >
 
-      {/* REVERSE IP LOOKUP */}
+        <Subdomains
+          key={`subdomains-${domain}`}
+          domain={domain}
+        />
 
-      {loading ? (
+      </DomainPanel>
 
-        <section className="panel">
+      {/* ==================== REVERSE IP LOOKUP ==================== */}
 
-          <h3>Reverse IP Lookup</h3>
+      <DomainPanel
+        key={`reverse-panel-${domain}`}
+        title="Reverse IP Lookup"
+        accent="#84B8ED"
+      >
+
+        {loading ? (
 
           <p className="pending">
             Resolving IP addresses...
           </p>
 
-        </section>
-
-      ) : current?.error ? (
-
-        <section className="panel">
-
-          <h3>Reverse IP Lookup</h3>
+        ) : current?.error ? (
 
           <p className="error">
             {current.error}
           </p>
 
-        </section>
+        ) : (
 
-      ) : (
+          <ReverseIP
+            key={`reverse-ip-${domain}`}
+            addresses={addresses}
+          />
 
-        <ReverseIP
-          key={`reverse-ip-${domain}`}
-          addresses={addresses}
-        />
+        )}
 
-      )}
+      </DomainPanel>
 
     </div>
 

@@ -4,6 +4,9 @@ import { useParams } from 'react-router'
 import DNSRecords from '../components/domain/DNSRecords'
 import DNSSecurity from '../components/domain/DNSSecurity'
 import IPPrivacy from '../components/domain/IPPrivacy'
+import DomainPanel from '../components/domain/DomainPanel'
+
+import '../styles/editorial-domain.css'
 
 function GeneralInfo() {
   const { domain } = useParams()
@@ -406,10 +409,11 @@ const infrastructureFields = [
 
 {/* DOMAIN REGISTRATION */}
 
-<section className="panel">
+<DomainPanel title="Domain Registration" accent="#66D9C7">
+<div className="domain-inner-content">
 
   <div className="section-heading">
-    <h3>Domain Registration</h3>
+    
 
     <span className="status-count">
       {loading
@@ -463,16 +467,18 @@ const infrastructureFields = [
     </p>
   )}
 
-</section>
+</div>
+</DomainPanel>
 
 
 {/* NETWORK INFRASTRUCTURE */}
 
-<section className="panel">
+<DomainPanel title="Network Infrastructure" accent="#84B8ED">
+<div className="domain-inner-content">
 
   <div className="section-heading">
 
-    <h3>Network Infrastructure</h3>
+    
 
     <span className="dns-source-badge">
       Multi-resolver
@@ -506,16 +512,18 @@ const infrastructureFields = [
 
   </div>
 
-</section>
+</div>
+</DomainPanel>
 
 
 {/* IP INTELLIGENCE */}
 
-<section className="panel">
+<DomainPanel title="IP Intelligence" accent="#E8AE81">
+<div className="domain-inner-content">
 
   <div className="section-heading">
 
-    <h3>IP Intelligence</h3>
+    
 
     {data && (
       <span className="status-count">
@@ -635,23 +643,27 @@ const infrastructureFields = [
     and individual TLS handshakes.
   </p>
 
-</section>
+</div>
+</DomainPanel>
 
 {/* NETWORK PRIVACY */}
 
-<IPPrivacy
+<DomainPanel title="Network Privacy & Proxy Detection" accent="#C597D5" nested>
+  <IPPrivacy
   key={domain}
   addresses={data?.public_addresses || []}
 />
+</DomainPanel>
 
 
       {/* SSL/TLS CERTIFICATE */}
 
-      <section className="panel">
+      <DomainPanel title="SSL/TLS Certificates" accent="#F9D66D">
+<div className="domain-inner-content">
 
         <div className="section-heading">
 
-          <h3>SSL/TLS Certificates</h3>
+          
 
           <span className={`ssl-badge ${
             ssl?.valid === true
@@ -755,22 +767,27 @@ const infrastructureFields = [
             </p>
             )}
 
-      </section>
+      </div>
+</DomainPanel>
 
 
 {/* DNS RECORDS */}
 
-<DNSRecords
+<DomainPanel title="DNS Records" accent="#91C995" nested>
+  <DNSRecords
   key={`dns-records-${domain}`}
   domain={domain}
 />
+</DomainPanel>
 
 {/* DNS SECURITY */}
 
-<DNSSecurity
+<DomainPanel title="DNS Security" accent="#F38C9B" nested>
+  <DNSSecurity
   key={`dns-security-${domain}`}
   domain={domain}
 />
+</DomainPanel>
 
     </div>
   )
