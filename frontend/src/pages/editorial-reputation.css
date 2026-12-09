@@ -1,55 +1,214 @@
-.editorial-dashboard .rep-provider { border-top: 4px solid var(--ed-mint); }
+/* ==================== PROVIDER COLORS ==================== */
+
+.rep-virustotal,
+.summary-virustotal {
+  --provider-color: #66D9C7;
+  --provider-highlight: rgba(102, 217, 199, 0.12);
+}
+
+.rep-abuseipdb,
+.summary-abuseipdb {
+  --provider-color: #F9D66D;
+  --provider-highlight: rgba(249, 214, 109, 0.12);
+}
+
+.rep-urlhaus,
+.summary-urlhaus {
+  --provider-color: #F38C9B;
+  --provider-highlight: rgba(243, 140, 155, 0.12);
+}
+
+.rep-urlscan,
+.summary-urlscan {
+  --provider-color: #A69CE8;
+  --provider-highlight: rgba(166, 156, 232, 0.12);
+}
+
+/* ==================== PROVIDER PANELS ==================== */
+
+.editorial-dashboard .rep-provider {
+  border-top: 4px solid var(--provider-color, var(--ed-mint));
+}
+
+.editorial-dashboard button.rep-panel-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  background: transparent;
+  color: var(--ed-text);
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+  font-family: var(--ed-serif);
+  font-size: 24px;
+  text-align: left;
+}
+
+.editorial-dashboard button.rep-panel-toggle:hover:not(:disabled) {
+  background: transparent;
+  color: var(--provider-color, var(--ed-mint));
+}
+
+.editorial-dashboard .rep-expand {
+  margin: 16px 0;
+}
+
+/* ==================== INTELLIGENCE SUMMARY ==================== */
+
+.editorial-dashboard .reputation-page button.rep-summary-link {
+  padding: 0;
+  background: transparent;
+  color: var(--provider-color, var(--ed-mint));
+  border: 0;
+  box-shadow: none;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: opacity 0.15s ease;
+}
+
+.editorial-dashboard .reputation-page button.rep-summary-link:hover:not(:disabled) {
+  background: transparent;
+  color: var(--provider-color, var(--ed-mint));
+  opacity: 0.75;
+}
+
+.editorial-dashboard .summary-result {
+  display: inline-block;
+  color: var(--provider-color, var(--ed-text));
+  background: var(--provider-highlight, transparent);
+  padding: 5px 9px;
+  font-weight: 500;
+  border-radius: 0;
+}
+
+/* ==================== ACTIONS AND INPUTS ==================== */
+
 .editorial-dashboard .rep-actions,
 .editorial-dashboard .rep-views {
-  display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 18px 0;
-}
-.editorial-dashboard .rep-actions input { flex: 1 1 220px; min-width: 0; font-family: var(--ed-mono); }
-.editorial-dashboard .rep-consent { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; color: var(--ed-muted); }
-.editorial-dashboard .rep-consent input { flex: 0 0 auto; width: 16px; height: 16px; accent-color: var(--ed-mint); }
-.editorial-dashboard .rep-views button { background: transparent; color: var(--ed-text); border: 1px solid var(--ed-line); box-shadow: none; }
-.editorial-dashboard .rep-views button.rep-active { background: var(--ed-mint); color: var(--ed-bg); }
-.editorial-dashboard .rep-stats { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin: 18px 0; }
-.editorial-dashboard .rep-stat { border: 1px solid var(--ed-line); border-top: 3px solid currentColor; padding: 16px 12px; min-width: 0; }
-.editorial-dashboard .rep-stat span { display: block; text-transform: uppercase; font-size: 11px; font-family: var(--ed-mono); color: var(--ed-muted); overflow-wrap: anywhere; }
-.editorial-dashboard .rep-stat strong { display: block; font-family: var(--ed-serif); font-size: 32px; margin-top: 6px; }
-.editorial-dashboard .rep-malicious { color: var(--ed-pink); }
-.editorial-dashboard .rep-suspicious { color: var(--ed-yellow); }
-.editorial-dashboard .rep-harmless { color: var(--ed-mint); }
-.editorial-dashboard .rep-undetected { color: var(--ed-muted); }
-.editorial-dashboard .rep-expand { margin: 16px 0; }
-@media(max-width: 700px) { .editorial-dashboard .rep-stats { grid-template-columns: repeat(2,minmax(0,1fr)); } }
-.editorial-dashboard button.rep-panel-toggle { display:flex; align-items:center; justify-content:space-between; width:100%; background:transparent; color:var(--ed-text); border:0; padding:0; box-shadow:none; font-family:var(--ed-serif); font-size:24px; text-align:left; }
-.editorial-dashboard button.rep-panel-toggle:hover:not(:disabled) { background:transparent; color:var(--ed-mint); }
-.editorial-dashboard button.rep-summary-link { padding:0; background:transparent; color:var(--ed-mint); border:0; box-shadow:none; text-decoration:underline; }
-.editorial-dashboard button.rep-summary-link:hover:not(:disabled) { background:transparent; color:var(--ed-yellow); }
-.editorial-dashboard .rep-views .rep-refresh {
-  margin-left: auto;
-  width: 42px;
-  height: 42px;
-  padding: 0;
-
-  display: inline-flex;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
   align-items: center;
-  justify-content: center;
+  margin: 18px 0;
+}
 
+.editorial-dashboard .rep-actions input {
+  flex: 1 1 220px;
+  min-width: 0;
+  font-family: var(--ed-mono);
+}
+
+.editorial-dashboard .rep-actions select {
+  min-width: 0;
+  flex: 1;
+  font-family: var(--ed-mono);
+}
+
+/* ==================== CONSENT CHECKBOX ==================== */
+
+.editorial-dashboard .rep-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 13px;
+  color: var(--ed-muted);
+}
+
+.editorial-dashboard .rep-consent input {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ed-mint);
+}
+
+/* ==================== REPORT TABS ==================== */
+
+.editorial-dashboard .rep-views button {
   background: transparent;
-  color: var(--ed-mint);
+  color: var(--ed-text);
   border: 1px solid var(--ed-line);
   box-shadow: none;
 }
 
-.editorial-dashboard .rep-views .rep-refresh:hover:not(:disabled) {
+.editorial-dashboard .rep-views button.rep-active {
+  background: var(--provider-color, var(--ed-mint));
   color: var(--ed-bg);
-  background: var(--ed-mint);
-  border-color: var(--ed-mint);
 }
 
-.editorial-dashboard .rep-views .rep-refresh:disabled {
+/* ==================== REFRESH BUTTONS ==================== */
+
+.editorial-dashboard .rep-views .rep-refresh,
+.editorial-dashboard .rep-actions .rep-refresh {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--provider-color, var(--ed-mint));
+  border: 1px solid var(--ed-line);
+  box-shadow: none;
+  font-size: 24px;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.editorial-dashboard .rep-views .rep-refresh {
+  margin-left: auto;
+}
+
+.editorial-dashboard .rep-views .rep-refresh:hover:not(:disabled),
+.editorial-dashboard .rep-actions .rep-refresh:hover:not(:disabled) {
+  color: var(--ed-bg);
+  background: var(--provider-color, var(--ed-mint));
+  border-color: var(--provider-color, var(--ed-mint));
+}
+
+.editorial-dashboard .rep-refresh:disabled {
   opacity: 0.35;
   cursor: not-allowed;
 }
 
-/* ABUSEIPDB */
+/* ==================== VIRUSTOTAL STATISTICS ==================== */
+
+.editorial-dashboard .rep-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.editorial-dashboard .rep-stat {
+  border: 1px solid var(--ed-line);
+  border-top: 3px solid currentColor;
+  padding: 16px 12px;
+  min-width: 0;
+}
+
+.editorial-dashboard .rep-stat span {
+  display: block;
+  text-transform: uppercase;
+  font-size: 11px;
+  font-family: var(--ed-mono);
+  color: var(--ed-muted);
+  overflow-wrap: anywhere;
+}
+
+.editorial-dashboard .rep-stat strong {
+  display: block;
+  font-family: var(--ed-serif);
+  font-size: 32px;
+  margin-top: 6px;
+}
+
+.editorial-dashboard .rep-malicious { color: var(--ed-pink); }
+.editorial-dashboard .rep-suspicious { color: var(--ed-yellow); }
+.editorial-dashboard .rep-harmless { color: var(--ed-mint); }
+.editorial-dashboard .rep-undetected { color: var(--ed-muted); }
+
+/* ==================== ABUSEIPDB CONFIDENCE METER ==================== */
 
 .editorial-dashboard .abuse-meter {
   height: 10px;
@@ -64,19 +223,10 @@
   height: 100%;
 }
 
-.editorial-dashboard .rep-actions select {
-  min-width: 0;
-  flex: 1;
-  font-family: var(--ed-mono);
-}
+/* ==================== RESPONSIVE LAYOUT ==================== */
 
-.editorial-dashboard .rep-actions .rep-refresh {
-  width: 42px;
-  height: 42px;
-  padding: 0;
-  background: transparent;
-  color: var(--ed-mint);
-  border: 1px solid var(--ed-line);
-  box-shadow: none;
-  font-size: 24px;
+@media (max-width: 700px) {
+  .editorial-dashboard .rep-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

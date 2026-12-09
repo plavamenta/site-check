@@ -27,7 +27,7 @@ export default function URLScan({ expanded, onToggle, report, pending, consent, 
   ]
 
   return (
-    <section className="panel rep-provider">
+    <section className="panel rep-provider rep-urlscan">
       <button type="button" className="rep-panel-toggle" aria-expanded={expanded}
         aria-controls="urlscan-details" onClick={onToggle}>
         <span>urlscan.io</span><span>{expanded ? '−' : '+'}</span>

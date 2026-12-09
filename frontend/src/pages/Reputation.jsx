@@ -390,7 +390,7 @@ function ReputationDashboard({ domain }) {
 
       {/* VIRUSTOTAL */}
 
-      <section className="panel rep-provider">
+      <section className="panel rep-provider rep-virustotal">
 
         <button
           className="rep-panel-toggle"

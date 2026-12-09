@@ -9,7 +9,7 @@ export default function URLhaus({ expanded, onToggle, report, pending, consent, 
     ['Spamhaus DBL', report?.blacklists?.spamhaus_dbl]
   ]
   return (
-    <section className="panel rep-provider">
+    <section className="panel rep-provider rep-urlhaus">
       <button className="rep-panel-toggle" type="button" aria-expanded={expanded}
         aria-controls="urlhaus-details" onClick={onToggle}>
         <span>URLhaus</span><span>{expanded ? '−' : '+'}</span>

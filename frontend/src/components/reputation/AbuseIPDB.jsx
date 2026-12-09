@@ -19,7 +19,7 @@ export default function AbuseIPDB({ expanded, onToggle, addresses, selectedIP, o
     ['Last Reported', date(report?.last_reported_at)]
   ]
   return (
-    <section className="panel rep-provider" style={{borderTopColor: 'var(--ed-yellow)'}}>
+    <section className="panel rep-provider rep-abuseipdb">
       <button type="button" className="rep-panel-toggle" aria-expanded={expanded} aria-controls="abuse-details" onClick={onToggle}>
         <span>AbuseIPDB</span><span>{expanded ? '−' : '+'}</span>
       </button>
