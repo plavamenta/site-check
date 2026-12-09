@@ -11,6 +11,7 @@ import Dashboard from './pages/Dashboard'
 import GeneralInfo from './pages/GeneralInfo'
 import InfrastructureDiscovery from './pages/InfrastructureDiscovery'
 import Reputation from './pages/Reputation'
+import WebSecurity from './pages/WebSecurity'
 import JavaScript from './pages/JavaScript'
 
 function App() {
@@ -24,8 +25,8 @@ function App() {
           <Route path="general" element={<GeneralInfo />} />
           <Route path="discovery" element={<InfrastructureDiscovery />}/>
           <Route path="reputation" element={<Reputation />} />
+          <Route path="web-security" element={<WebSecurity />} />
           <Route path="javascript" element={<JavaScript />} />
-          <Route path="reputation" element={<Reputation />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

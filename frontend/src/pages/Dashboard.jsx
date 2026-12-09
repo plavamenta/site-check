@@ -6,7 +6,9 @@ const tabs = [
   { to: 'general', label: 'Domain Intelligence' },
   { to: 'discovery', label: 'Infrastructure Discovery' },
   { to: 'reputation', label: 'Reputation' },
+  { to: 'web-security', label: 'Web Security' },
   { to: 'javascript', label: 'JavaScript' }
+  
 ]
 
 function PersistentOutlet({ activeTab }) {

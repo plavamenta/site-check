@@ -26,6 +26,8 @@ from services.reputation.abuseipdb import get_abuseipdb_reputation
 from services.reputation.urlhaus import get_urlhaus_reputation
 from services.reputation.urlscan import get_urlscan_reputation
 
+from services.web_security.security_headers import get_security_headers
+
 app = FastAPI()
 
 class DNSVerificationRequest(BaseModel):
@@ -388,3 +390,10 @@ def urlscan_reputation(
         domain,
         refresh
     )
+
+@app.get("/api/web-security/headers/{domain}")
+def web_security(domain: str):
+
+    domain = validate_domain(domain)
+
+    return get_security_headers(domain)

@@ -1,0 +1,109 @@
+/* ==================== SECURITY COLORS ==================== */
+
+.web-security-page {
+  --web-accent: #A69CE8;
+  --web-green: #66D9C7;
+  --web-red: #F38C9B;
+  --web-yellow: #F9D66D;
+}
+
+/* ==================== PANELS ==================== */
+
+.editorial-dashboard .web-security-panel {
+  border-top: 4px solid var(--web-accent);
+}
+
+/* ==================== CHECK BUTTON ==================== */
+
+.editorial-dashboard button.web-check-button {
+  background: var(--web-accent);
+  color: var(--ed-bg);
+  border-color: var(--web-accent);
+  margin: 12px 0;
+}
+
+.editorial-dashboard button.web-check-button:hover:not(:disabled) {
+  background: #C1B9F5;
+  border-color: #C1B9F5;
+}
+
+/* ==================== STATISTICS ==================== */
+
+.web-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.web-stat {
+  padding: 16px 12px;
+  border: 1px solid var(--ed-line);
+  border-top: 3px solid currentColor;
+  min-width: 0;
+}
+
+.web-stat span {
+  display: block;
+  font-family: var(--ed-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--ed-muted);
+}
+
+.web-stat strong {
+  display: block;
+  font-family: var(--ed-serif);
+  font-size: 32px;
+  margin-top: 6px;
+}
+
+/* ==================== SECURITY STATUSES ==================== */
+
+.web-present { color: var(--web-green); }
+.web-missing { color: var(--web-red); }
+.web-review { color: var(--web-yellow); }
+.web-unknown { color: var(--ed-muted); }
+
+.web-status {
+  display: inline-block;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 500;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+/* ==================== HEADER TABLE ==================== */
+
+.web-header-table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.web-header-table th:nth-child(1) { width: 24%; }
+.web-header-table th:nth-child(2) { width: 16%; }
+.web-header-table th:nth-child(3) { width: 35%; }
+.web-header-table th:nth-child(4) { width: 25%; }
+
+.web-header-table td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.web-header-value {
+  font-family: var(--ed-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* ==================== RESPONSIVE LAYOUT ==================== */
+
+@media (max-width: 700px) {
+  .web-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .web-header-table {
+    min-width: 640px;
+  }
+}
