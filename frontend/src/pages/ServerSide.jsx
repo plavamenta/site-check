@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import { useParams } from 'react-router'
 
-import SecurityOverview from '../components/web-security/SecurityOverview'
-import SecurityHeaders from '../components/web-security/SecurityHeaders'
-import CookieSecurity from '../components/web-security/CookieSecurity'
-import HTTPSRedirects from '../components/web-security/HTTPSRedirects'
-import WebSecurityPanel from '../components/web-security/WebSecurityPanel'
+import SecurityOverview from '../components/server-side/SecurityOverview'
+import SecurityHeaders from '../components/server-side/SecurityHeaders'
+import CookieSecurity from '../components/server-side/CookieSecurity'
+import HTTPSRedirects from '../components/server-side/HTTPSRedirects'
+import ServerSidePanel from '../components/server-side/ServerSidePanel'
 
-import '../styles/editorial-web-security.css'
+import '../styles/editorial-server-side.css'
 
-function WebSecurityDashboard({ domain }) {
+function ServerSideDashboard({ domain }) {
 
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -268,7 +268,7 @@ return (
 
     {/* ==================== SECURITY OVERVIEW ==================== */}
 
-    <WebSecurityPanel
+    <ServerSidePanel
       title="Security Overview"
       accent="overview"
       defaultExpanded={true}
@@ -278,11 +278,11 @@ return (
         loading={loading}
         onOpen={openPanel}
       />
-    </WebSecurityPanel>
+    </ServerSidePanel>
 
     {/* ==================== SECURITY HEADERS ==================== */}
 
-    <WebSecurityPanel
+    <ServerSidePanel
       title="HTTP Security Headers"
       accent="headers"
       expanded={expandedPanels.headers}
@@ -293,11 +293,11 @@ return (
         summary={result?.summary}
         loading={loading}
       />
-    </WebSecurityPanel>
+    </ServerSidePanel>
 
     {/* ==================== COOKIE SECURITY ==================== */}
 
-    <WebSecurityPanel
+    <ServerSidePanel
       title="Cookie Security"
       accent="cookies"
       expanded={expandedPanels.cookies}
@@ -308,11 +308,11 @@ return (
         report={result?.cookie_security}
         loading={loading}
       />
-    </WebSecurityPanel>
+    </ServerSidePanel>
 
     {/* ==================== HTTPS & REDIRECTS ==================== */}
 
-    <WebSecurityPanel
+    <ServerSidePanel
       title="HTTPS & Server-Side Redirects"
       accent="redirects"
       expanded={expandedPanels.redirects}
@@ -323,20 +323,20 @@ return (
         report={result?.https_redirects}
         loading={loading}
       />
-    </WebSecurityPanel>
+    </ServerSidePanel>
 
   </div>
 
 )
 }
 
-export default function WebSecurity() {
+export default function ServerSide() {
 
   const { domain } = useParams()
 
   return (
 
-    <WebSecurityDashboard
+    <ServerSideDashboard
       key={domain}
       domain={domain}
     />

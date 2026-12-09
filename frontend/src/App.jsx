@@ -11,7 +11,7 @@ import Dashboard from './pages/Dashboard'
 import GeneralInfo from './pages/GeneralInfo'
 import InfrastructureDiscovery from './pages/InfrastructureDiscovery'
 import Reputation from './pages/Reputation'
-import WebSecurity from './pages/WebSecurity'
+import ServerSide from './pages/ServerSide'
 import ClientSide from './pages/ClientSide'
 
 function App() {
@@ -25,7 +25,7 @@ function App() {
           <Route path="general" element={<GeneralInfo />} />
           <Route path="discovery" element={<InfrastructureDiscovery />}/>
           <Route path="reputation" element={<Reputation />} />
-          <Route path="web-security" element={<WebSecurity />} />
+          <Route path="server-side" element={<ServerSide />} />
           <Route path="client-side" element={<ClientSide />} />
         </Route>
 

@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 
-function WebSecurityPanel({
+function ServerSidePanel({
   title,
   accent,
   children,
@@ -63,4 +63,4 @@ function WebSecurityPanel({
   )
 }
 
-export default WebSecurityPanel
+export default ServerSidePanel
