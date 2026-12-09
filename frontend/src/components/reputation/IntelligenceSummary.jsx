@@ -2,8 +2,7 @@ const providers = [
   ['VirusTotal', 'Domain / URL'],
   ['AbuseIPDB', 'IP address'],
   ['URLhaus', 'Host'],
-  ['Google Safe Browsing', 'URL'],
-  ['urlscan.io', 'Domain / URL']
+  ['urlscan.io', 'Host']
 ]
 
 function summarize(report) {
@@ -21,13 +20,24 @@ function summarize(report) {
 }
 
 
-export default function IntelligenceSummary({ reports, pending, onOpen, abuse, abusePending, onAbuseOpen, urlhaus, urlhausPending, onURLhausOpen }) {
+export default function IntelligenceSummary({ reports, pending, onOpen, abuse, abusePending, onAbuseOpen, urlhaus, urlhausPending, onURLhausOpen, urlscan, urlscanPending, onURLScanOpen }) {
   return (
     <div className="dns-table-wrapper">
       <table>
         <thead><tr><th>Provider</th><th>Target</th><th>Result</th><th>Status</th></tr></thead>
         <tbody>
           {providers.flatMap(([name, target]) => {
+            if (name === 'urlscan.io') {
+              const ok = urlscan?.status === 'ok'
+              const count = urlscan?.total_scans
+              const status = urlscanPending ? 'Checking' : !urlscan ? 'Not checked' : urlscan.status === 'no_data' ? 'No scans' : urlscan.status === 'rate_limited' ? 'Rate limited' : !ok ? 'Error' : urlscan.malicious_count > 0 ? 'Flagged scans' : 'Historical scans'
+              return <tr key={name}>
+                <td><button type="button" className="rep-summary-link" onClick={onURLScanOpen}>{name}</button></td>
+                <td>{urlscan?.target || target}</td>
+                <td>{urlscanPending ? 'Retrieving…' : ok ? (count == null ? 'Count unavailable' : count + (urlscan.total_capped ? '+' : '') + ' scans') + (urlscan.malicious_count > 0 ? ' · ' + urlscan.malicious_count + ' flagged (returned)' : '') : urlscan?.status === 'no_data' ? 'No scans found' : '—'}</td>
+                <td>{status}</td>
+              </tr>
+            }
             if (name === 'URLhaus') {
               const ok = urlhaus?.status === 'ok'
               const status = urlhausPending ? 'Checking' : !urlhaus ? 'Not checked' : urlhaus.status === 'no_data' ? 'No records' : urlhaus.status === 'rate_limited' ? 'Rate limited' : ok ? 'Listed' : 'Error'

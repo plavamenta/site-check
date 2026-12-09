@@ -26,6 +26,7 @@ from services.virustotal_reputation import (
 from urllib.parse import urlsplit
 from services.abuseipdb import get_abuseipdb_reputation
 from services.urlhaus import get_urlhaus_reputation
+from services.urlscan import get_urlscan_reputation
 
 app = FastAPI()
 
@@ -373,6 +374,19 @@ def urlhaus_reputation(
     domain = validate_domain(domain)
 
     return get_urlhaus_reputation(
+        domain,
+        refresh
+    )
+
+@app.get("/api/reputation/urlscan/{domain}")
+def urlscan_reputation(
+    domain: str,
+    refresh: bool = False
+):
+
+    domain = validate_domain(domain)
+
+    return get_urlscan_reputation(
         domain,
         refresh
     )

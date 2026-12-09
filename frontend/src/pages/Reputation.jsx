@@ -7,6 +7,7 @@ import VirusTotalReport from '../components/reputation/VirusTotal.jsx'
 import IntelligenceSummary from '../components/reputation/IntelligenceSummary.jsx'
 import AbuseIPDB from '../components/reputation/AbuseIPDB.jsx'
 import URLhaus from '../components/reputation/URLhaus.jsx'
+import URLScan from '../components/reputation/URLScan.jsx'
 
 function ReputationDashboard({ domain }) {
 
@@ -32,6 +33,12 @@ function ReputationDashboard({ domain }) {
   const [urlhaus, setUrlhaus] = useState(null)
   const [urlhausPending, setUrlhausPending] = useState(false)
   const [urlhausExpanded, setUrlhausExpanded] = useState(false)
+
+  // urlscan.io
+
+  const [urlscan, setUrlscan] = useState(null)
+  const [urlscanPending, setUrlscanPending] = useState(false)
+  const [urlscanExpanded, setUrlscanExpanded] = useState(false)
 
   // VIRUSTOTAL LOOKUP
 
@@ -241,19 +248,75 @@ function ReputationDashboard({ domain }) {
     }
   }
 
+  // URLSCAN LOOKUP
+
+  async function lookupURLScan(refresh = false) {
+
+    if (urlscanPending || !consent) return
+
+    setUrlscanPending(true)
+    setUrlscan(null)
+
+    try {
+
+      const response = await fetch(
+        '/api/reputation/urlscan/' +
+        encodeURIComponent(domain) +
+        (refresh ? '?refresh=true' : '')
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+
+        throw new Error(
+          typeof data.detail === 'string'
+            ? data.detail
+            : 'urlscan.io lookup failed'
+        )
+
+      }
+
+      setUrlscan(data)
+
+    } catch (err) {
+
+      setUrlscan({
+        status: 'error',
+        error: err.message
+      })
+
+    } finally {
+
+      setUrlscanPending(false)
+
+    }
+  }
+
   // CENTRALIZED REPUTATION CHECK
 
   function checkReputation() {
 
-    if (!consent || pending || abusePending || urlhausPending ) return
+    if (
+      !consent ||
+      pending ||
+      abusePending ||
+      urlhausPending ||
+      urlscanPending
+    ) return
 
     lookup('domain')
     lookupAbuse()
     lookupURLhaus()
+    lookupURLScan()
 
   }
 
-  const checking = !!pending || abusePending || urlhausPending
+  const checking =
+    !!pending ||
+    abusePending ||
+    urlhausPending ||
+    urlscanPending
 
   return (
 
@@ -308,6 +371,10 @@ function ReputationDashboard({ domain }) {
           urlhaus={urlhaus}
           urlhausPending={urlhausPending}
           onURLhausOpen={() => setUrlhausExpanded(true)}
+
+          urlscan={urlscan}
+          urlscanPending={urlscanPending}
+          onURLScanOpen={() => setUrlscanExpanded(true)}
           
           onOpen={kind => {
             setActive(kind)
@@ -317,7 +384,6 @@ function ReputationDashboard({ domain }) {
 
         <p className="data-source">
           Results are cached for 20 minutes.
-          Additional providers will be connected next.
         </p>
 
       </section>
@@ -484,6 +550,19 @@ function ReputationDashboard({ domain }) {
       pending={urlhausPending}
       consent={consent}
       onRefresh={() => lookupURLhaus(true)}
+      />
+
+      {/* URLSCAN.IO */}
+
+      <URLScan
+        expanded={urlscanExpanded}
+        onToggle={() =>
+          setUrlscanExpanded(!urlscanExpanded)
+        }
+        report={urlscan}
+        pending={urlscanPending}
+        consent={consent}
+        onRefresh={() => lookupURLScan(true)}
       />
 
     </div>
