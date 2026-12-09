@@ -4,6 +4,7 @@ import { useParams } from 'react-router'
 import SecurityOverview from '../components/web-security/SecurityOverview'
 import SecurityHeaders from '../components/web-security/SecurityHeaders'
 import CookieSecurity from '../components/web-security/CookieSecurity'
+import HTTPSRedirects from '../components/web-security/HTTPSRedirects'
 
 import '../styles/editorial-web-security.css'
 
@@ -13,50 +14,136 @@ function WebSecurityDashboard({ domain }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
 
-// ==================== SECURITY CHECK ====================
+  const [targetURL, setTargetURL] = useState(
+    `https://${domain}/`
+  )
 
-async function checkSecurity(refresh = false) {
+  // ==================== TARGET URL VALIDATION ====================
 
-  if (loading) return
+  function validateTargetURL(value) {
 
-  setLoading(true)
-  setError(null)
-  setResult(null)
+    let parsed
 
-  try {
+    try {
 
-    const response = await fetch(
-      '/api/web-security/headers/' +
-      encodeURIComponent(domain) +
-      (refresh ? '?refresh=true' : '')
-    )
+      parsed = new URL(value.trim())
 
-    const data = await response.json()
-
-    if (!response.ok || data.error) {
+    } catch {
 
       throw new Error(
-        data.error ||
-        data.detail ||
-        'Web security check failed'
+        'Enter a valid HTTP or HTTPS URL'
       )
 
     }
 
-    setResult(data)
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
 
-  } catch (err) {
+      throw new Error(
+        'Only HTTP and HTTPS URLs are supported'
+      )
 
-    setError(err.message)
+    }
 
-  } finally {
+    if (parsed.hostname.toLowerCase() !== domain.toLowerCase()) {
 
-    setLoading(false)
+      throw new Error(
+        'The URL must belong to the selected hostname'
+      )
 
+    }
+
+    if (
+      parsed.username ||
+      parsed.password ||
+      parsed.search ||
+      parsed.hash ||
+      parsed.port
+    ) {
+
+      throw new Error(
+        'Credentials, query parameters, fragments and non-standard ports are not supported in the initial URL'
+      )
+
+    }
+
+    return parsed
   }
-}
 
+  // ==================== SECURITY CHECK ====================
 
+  async function checkSecurity(refresh = false) {
+
+    if (loading) return
+
+    setError(null)
+
+    let target
+
+    try {
+
+      target = validateTargetURL(targetURL)
+
+    } catch (err) {
+
+      setError(err.message)
+      return
+
+    }
+
+    setLoading(true)
+    setResult(null)
+
+    try {
+
+      const params = new URLSearchParams()
+
+      params.set(
+        'path',
+        target.pathname || '/'
+      )
+
+      if (refresh) {
+
+        params.set('refresh', 'true')
+
+      }
+
+      const response = await fetch(
+        '/api/web-security/headers/' +
+        encodeURIComponent(domain) +
+        '?' +
+        params.toString()
+      )
+
+      const data = await response.json()
+
+      if (!response.ok || data.error) {
+
+        throw new Error(
+          data.error ||
+          (
+            typeof data.detail === 'string'
+              ? data.detail
+              : 'Web security check failed'
+          )
+        )
+
+      }
+
+      setResult(data)
+
+    } catch (err) {
+
+      setError(err.message)
+
+    } finally {
+
+      setLoading(false)
+
+    }
+  }
+
+  // ==================== WEB SECURITY DASHBOARD ====================
 
   return (
 
@@ -70,6 +157,8 @@ async function checkSecurity(refresh = false) {
         result={result}
         loading={loading}
         error={error}
+        targetURL={targetURL}
+        onURLChange={setTargetURL}
         onCheck={() => checkSecurity()}
         onRefresh={() => checkSecurity(true)}
       />
@@ -84,8 +173,16 @@ async function checkSecurity(refresh = false) {
       {/* COOKIE SECURITY */}
 
       <CookieSecurity
-        key={result?.checked_at || domain}
+        key={`cookies-${result?.checked_at || domain}`}
         report={result?.cookie_security}
+        loading={loading}
+      />
+
+      {/* HTTPS & SERVER-SIDE REDIRECTS */}
+
+      <HTTPSRedirects
+        key={`redirects-${domain}`}
+        report={result?.https_redirects}
         loading={loading}
       />
 

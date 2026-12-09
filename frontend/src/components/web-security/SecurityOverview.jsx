@@ -2,6 +2,8 @@ function SecurityOverview({
   result,
   loading,
   error,
+  targetURL,
+  onURLChange,
   onCheck,
   onRefresh
 }) {
@@ -40,6 +42,33 @@ function SecurityOverview({
         the website's HTTP response.
       </p>
 
+        {/* TARGET URL */}
+
+      <div className="web-target">
+
+          <label htmlFor="web-target-url">
+
+              Target URL
+
+          </label>
+
+          <input
+            id="web-target-url"
+            type="url"
+            value={targetURL}
+            placeholder="https://example.com/"
+            disabled={loading}
+            onChange={e =>
+                onURLChange(e.target.value)
+            }
+          />
+
+         <p className="data-source">
+            HTTP and HTTPS entry points are analyzed
+            using the same requested path.
+         </p>
+
+      </div>
       <div className="web-actions">
 
         <button
@@ -108,37 +137,33 @@ function SecurityOverview({
 
             <div className="info-card">
               <span>HTTP Status</span>
-              <strong>{result.http_status}</strong>
+              <strong>{result.http_status ?? '—'}</strong>
             </div>
 
             <div className="info-card">
               <span>Connected IP</span>
-              <strong>{result.connected_ip}</strong>
+              <strong>{result.connected_ip ?? '—'}</strong>
             </div>
 
             <div className="info-card">
-              <span>Protocol</span>
-              <strong>HTTPS</strong>
+              <span>Analyzed URL</span>
+              <strong>{result.http_status != null ? result.url : '—'}</strong>
             </div>
-
           </div>
 
-          {result.is_redirect && (
-
+          {result.analysis_warning && (
             <p className="pending">
-              The website returned a redirect.
-              The results describe the initial response,
-              not the destination page.
+              {result.analysis_warning}
             </p>
-
           )}
 
-          {result.http_status >= 400 && (
+          {result.http_status != null &&
+            result.http_status >= 400 && (
 
-            <p className="pending">
-              The server returned an error response.
-              Its headers may differ from the normal page.
-            </p>
+              <p className="pending">
+                The server returned an error response.
+                Its headers may differ from the normal page.
+              </p>
 
           )}
 
@@ -167,7 +192,7 @@ function SecurityOverview({
           </p>
 
           <p className="data-source">
-             Results are cached for 20 minutes.
+             Results are cached for 20 minutes per target path.
             </p>
 
         </>

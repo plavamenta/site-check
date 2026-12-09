@@ -224,3 +224,138 @@
   color: var(--web-accent);
   font-weight: 600;
 }
+
+/* ==================== HTTPS & REDIRECTS ==================== */
+
+.web-security-page {
+  --redirect-accent: #84B8ED;
+}
+
+.editorial-dashboard .web-redirect-panel {
+  border-top: 4px solid var(--redirect-accent);
+}
+
+.redirect-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 18px 0;
+}
+
+.editorial-dashboard .redirect-tabs button {
+  background: transparent;
+  color: var(--ed-text);
+  border: 1px solid var(--ed-line);
+  box-shadow: none;
+}
+
+.editorial-dashboard .redirect-tabs button.redirect-active {
+  background: var(--redirect-accent);
+  color: var(--ed-bg);
+  border-color: var(--redirect-accent);
+}
+
+.editorial-dashboard .redirect-tabs button:hover:not(:disabled) {
+  background: var(--redirect-accent);
+  color: var(--ed-bg);
+}
+
+/* ==================== REDIRECT CHAIN ==================== */
+
+.redirect-chain {
+  margin: 20px 0;
+}
+
+.redirect-hop {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border: 1px solid var(--ed-line);
+  padding: 14px;
+}
+
+.redirect-hop-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.redirect-hop-info strong {
+  display: block;
+  font-family: var(--ed-mono);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.redirect-hop-info span {
+  display: block;
+  font-size: 12px;
+  color: var(--ed-muted);
+  margin-top: 6px;
+}
+
+.redirect-arrow {
+  text-align: center;
+  color: var(--redirect-accent);
+  font-size: 24px;
+  padding: 6px;
+}
+
+.redirect-hop .web-status {
+  min-width: 44px;
+  text-align: center;
+}
+
+.redirect-destination {
+  border-left: 3px solid var(--redirect-accent);
+  padding: 12px;
+  background: rgba(132, 184, 237, 0.06);
+  font-family: var(--ed-mono);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* ==================== BLOCKED REDIRECT HOPS ==================== */
+
+.redirect-blocked-hop {
+  border-color: var(--web-red);
+  border-left: 4px solid var(--web-red);
+  background: rgba(243, 140, 155, 0.05);
+}
+
+.redirect-blocked-hop .redirect-hop-info strong {
+  color: var(--web-red);
+}
+
+/* ==================== TARGET URL ==================== */
+
+.web-target {
+  margin: 18px 0;
+}
+
+.web-target label {
+  display: block;
+  font-size: 13px;
+  color: var(--ed-muted);
+  margin-bottom: 8px;
+}
+
+.editorial-dashboard .web-target input {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  font-family: var(--ed-mono);
+  font-size: 14px;
+  background: var(--ed-bg);
+  color: var(--ed-text);
+  border: 1px solid var(--ed-line);
+  padding: 13px;
+}
+
+.editorial-dashboard .web-target input:focus {
+  outline: none;
+  border-color: var(--web-accent);
+}
+
+.web-target .data-source {
+  margin-top: 8px;
+}

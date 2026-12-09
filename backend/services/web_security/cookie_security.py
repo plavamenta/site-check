@@ -6,7 +6,7 @@ from email.utils import parsedate_to_datetime
 
 # ==================== COOKIE PARSING ====================
 
-def parse_cookie(header, hostname):
+def parse_cookie(header, hostname, request_path="/"):
 
     parts = header.split(";")
 
@@ -52,6 +52,14 @@ def parse_cookie(header, hostname):
 
     domain = attributes.get("domain")
     path = attributes.get("path")
+
+    default_path = request_path.rsplit("/", 1)[0] or "/"
+
+    effective_path = (
+        path
+        if isinstance(path, str) and path.startswith("/")
+        else default_path
+    )
 
     expires = attributes.get("expires")
     max_age = attributes.get("max-age")
@@ -108,9 +116,18 @@ def parse_cookie(header, hostname):
         "secure": secure,
         "http_only": http_only,
         "same_site": same_site,
-        "domain": domain if isinstance(domain, str) else hostname,
+
+        "domain": (
+            domain
+            if isinstance(domain, str) and domain
+            else hostname
+        ),
+
         "host_only": "domain" not in attributes,
-        "path": path if isinstance(path, str) else "/",
+
+        "path": effective_path,
+        "path_explicit_root": path == "/",
+
         "expires": parsed_expires,
         "max_age": parsed_max_age,
         "type": cookie_type,
@@ -166,7 +183,7 @@ def analyze_cookie(cookie):
 
         findings.append({
             "severity": "review",
-            "message": "Cookie uses domain-wide scope"
+            "message": "Cookie declares a Domain attribute"
         })
 
     if cookie["name"].startswith("__Secure-"):
@@ -183,7 +200,7 @@ def analyze_cookie(cookie):
         if (
             not cookie["secure"]
             or not cookie["host_only"]
-            or cookie["path"] != "/"
+            or not cookie["path_explicit_root"]
         ):
 
             findings.append({
@@ -192,12 +209,15 @@ def analyze_cookie(cookie):
             })
 
     if cookie["expired"]:
+
         status = "Expired / deleted"
 
     elif findings:
+
         status = "Review required"
 
     else:
+
         status = "Protected attributes"
 
     return {
@@ -209,16 +229,25 @@ def analyze_cookie(cookie):
 
 # ==================== COOKIE SUMMARY ====================
 
-def get_cookie_security(headers, hostname):
+def get_cookie_security(
+    headers,
+    hostname,
+    request_path="/"
+):
 
     cookies = []
     skipped = 0
 
     for header in headers.get("set-cookie", []):
 
-        cookie = parse_cookie(header, hostname)
+        cookie = parse_cookie(
+            header,
+            hostname,
+            request_path
+        )
 
         if cookie is None:
+
             skipped += 1
             continue
 
