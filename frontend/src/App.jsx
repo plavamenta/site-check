@@ -12,7 +12,7 @@ import GeneralInfo from './pages/GeneralInfo'
 import InfrastructureDiscovery from './pages/InfrastructureDiscovery'
 import Reputation from './pages/Reputation'
 import WebSecurity from './pages/WebSecurity'
-import JavaScript from './pages/JavaScript'
+import ClientSide from './pages/ClientSide'
 
 function App() {
   return (
@@ -26,7 +26,7 @@ function App() {
           <Route path="discovery" element={<InfrastructureDiscovery />}/>
           <Route path="reputation" element={<Reputation />} />
           <Route path="web-security" element={<WebSecurity />} />
-          <Route path="javascript" element={<JavaScript />} />
+          <Route path="client-side" element={<ClientSide />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

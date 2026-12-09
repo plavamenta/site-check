@@ -33,10 +33,12 @@ function CookieSecurity({ report, loading }) {
 
   function displayFlag(value) {
 
+    if (value == null) {
+      return <span className="web-unknown">—</span>
+    }
+
     return (
-      <span className={
-        value ? 'web-present' : 'web-review'
-      }>
+      <span className={value ? 'web-present' : 'web-review'}>
         {value ? '✓' : '✗'}
       </span>
     )
@@ -74,13 +76,12 @@ function CookieSecurity({ report, loading }) {
 
   return (
 
-    <section className="panel web-cookie-panel">
-
-      <h3>Cookie Security</h3>
+    <div className="web-cookie-content">
 
       <p className="panel-description">
-        Security attributes of cookies returned
-        by the website's HTTP response.
+        Only server-issued cookies delivered through Set-Cookie
+        response headers are analyzed. Cookies created dynamically
+        by JavaScript are not included.
       </p>
 
       {!report && (
@@ -155,8 +156,8 @@ function CookieSecurity({ report, loading }) {
                       cookie={cookie}
                       expanded={expanded === index}
                       onToggle={() =>
-                        setExpanded(
-                          expanded === index ? null : index
+                        setExpanded(previous =>
+                          previous === index ? null : index
                         )
                       }
                       displayFlag={displayFlag}
@@ -179,12 +180,13 @@ function CookieSecurity({ report, loading }) {
       )}
 
       <p className="data-source">
-        Cookie values are intentionally excluded.
-        Findings describe attributes, not confirmed
-        vulnerabilities.
+        Raw cookie values are not stored in reports or displayed.
+        Value formats and cookie purposes are heuristic
+        classifications. Findings indicate potential
+        configuration weaknesses, not confirmed vulnerabilities.
       </p>
 
-    </section>
+    </div>
 
   )
 }
@@ -203,6 +205,26 @@ function CookieRow({
 
   const details = [
     {
+      label: 'Possible Purpose',
+      value: cookie.purpose || 'Unknown'
+    },
+    {
+      label: 'Value Length',
+      value: cookie.value_analysis?.length != null
+        ? `${cookie.value_analysis.length} characters`
+        : '—'
+    },
+    {
+      label: 'Value Format',
+      value: cookie.value_analysis?.format || '—'
+    },
+    {
+      label: 'Value Empty',
+      value: cookie.value_analysis?.empty == null
+        ? 'Unknown'
+        : cookie.value_analysis.empty ? 'Yes' : 'No'
+    },
+    {
       label: 'Domain',
       value: cookie.domain
     },
@@ -212,7 +234,9 @@ function CookieRow({
     },
     {
       label: 'Host-only',
-      value: cookie.host_only ? 'Yes' : 'No'
+      value: cookie.host_only == null
+        ? 'Unknown'
+        : cookie.host_only ? 'Yes' : 'No'
     },
     {
       label: 'Expires',
@@ -225,6 +249,8 @@ function CookieRow({
         : '—'
     }
   ]
+
+  const findings = cookie.findings || []
 
   return (
 
@@ -281,33 +307,48 @@ function CookieRow({
                   key={detail.label}
                 >
                   <span>{detail.label}</span>
-                  <strong>{detail.value}</strong>
+                  <strong>{detail.value ?? '—'}</strong>
                 </div>
 
               ))}
 
             </div>
 
+            {/* ==================== SECURITY FINDINGS ==================== */}
+
             <h4>Security Findings</h4>
 
-            {cookie.findings.length > 0 ? (
+            {findings.length > 0 ? (
 
-              <ul className="cookie-findings">
-
-                {cookie.findings.map((finding, index) => (
-
-                  <li key={index} className="web-review">
-                    {finding.message}
-                  </li>
-
-                ))}
-
-              </ul>
+              <CookieMessages items={findings} />
 
             ) : (
 
               <p className="web-present">
                 No attribute warnings detected.
+              </p>
+
+            )}
+
+            {/* ==================== COOKIE RECOMMENDATIONS ==================== */}
+
+            {cookie.recommendations?.length > 0 && (
+
+              <>
+
+                <h4>Recommendations</h4>
+
+                <CookieMessages items={cookie.recommendations} />
+
+              </>
+
+            )}
+
+            {cookie.expired && (
+
+              <p className="data-source">
+                This cookie appears expired or intended for deletion.
+                Recommendations for active cookies are not applied.
               </p>
 
             )}
@@ -319,6 +360,36 @@ function CookieRow({
       )}
 
     </>
+
+  )
+}
+
+
+// ==================== FINDINGS AND RECOMMENDATIONS ====================
+
+function CookieMessages({ items }) {
+
+  return (
+
+    <ul className="cookie-findings">
+
+      {items.map((item, index) => (
+
+        <li key={index}>
+
+          <span className={
+            `cookie-severity cookie-severity-${item.severity || 'info'}`
+          }>
+            {item.severity || 'info'}
+          </span>
+
+          <span>{item.message}</span>
+
+        </li>
+
+      ))}
+
+    </ul>
 
   )
 }

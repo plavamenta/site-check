@@ -556,3 +556,54 @@
 .web-security-page .web-dropdown {
   scroll-margin-top: 24px;
 }
+
+/* ==================== COOKIE FINDING SEVERITY ==================== */
+
+.web-security-page .cookie-findings {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+}
+
+.web-security-page .cookie-findings li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ed-line);
+}
+
+.web-security-page .cookie-severity {
+  display: inline-block;
+  flex-shrink: 0;
+  min-width: 76px;
+  padding: 4px 8px;
+  font-family: var(--ed-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.web-security-page .cookie-severity-warning {
+  color: #F38C9B;
+  background: rgba(243, 140, 155, 0.12);
+}
+
+.web-security-page .cookie-severity-review {
+  color: #F9D66D;
+  background: rgba(249, 214, 109, 0.12);
+}
+
+.web-security-page .cookie-severity-info {
+  color: #84B8ED;
+  background: rgba(132, 184, 237, 0.12);
+}
+
+/* ==================== COOKIE ANALYSIS NOTICE ==================== */
+
+.web-security-page .cookie-scope-notice {
+  color: #F9D66D;
+  font-size: 13px;
+  margin: 8px 0 18px;
+  line-height: 1.5;
+}

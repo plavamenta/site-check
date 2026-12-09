@@ -188,7 +188,7 @@ return (
 
   <div className="web-security-page">
 
-    <h2>Web Security</h2>
+    <h2>Server-Side Analysis</h2>
 
     {/* ==================== TARGET URL ==================== */}
 
@@ -249,6 +249,13 @@ return (
 
         <p className="data-source">
           Enter a URL belonging to the selected hostname.
+        </p>
+
+        <p className="web-scope-notice">
+                This section focuses on server-side HTTP responses.
+                JavaScript-generated cookies, client-side redirects
+                and other dynamic browser behavior will be covered
+                under Client-Side Analysis.
         </p>
 
         {error && (
