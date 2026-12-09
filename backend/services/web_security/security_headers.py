@@ -1,10 +1,16 @@
 import http.client
-import socket
-import ssl
-import ipaddress
 import re
 
 from datetime import datetime, timezone
+
+from services.web_security.http_client import (
+    resolve_public_addresses,
+    PublicHTTPSConnection
+)
+
+from services.web_security.cookie_security import (
+    get_cookie_security
+)
 
 
 # ==================== SECURITY HEADERS ====================
@@ -17,75 +23,6 @@ SECURITY_HEADERS = {
     "Referrer-Policy": "Controls referrer information.",
     "Permissions-Policy": "Controls access to browser features."
 }
-
-
-# ==================== PUBLIC IP RESOLUTION ====================
-
-def resolve_public_addresses(domain):
-
-    records = socket.getaddrinfo(
-        domain,
-        443,
-        type=socket.SOCK_STREAM
-    )
-
-    addresses = []
-
-    for record in records:
-
-        ip = ipaddress.ip_address(record[4][0])
-
-        if (
-            not ip.is_global
-            or ip.is_multicast
-            or ip.is_reserved
-        ):
-            raise ValueError(
-                "Non-public destination detected"
-            )
-
-        if str(ip) not in addresses:
-            addresses.append(str(ip))
-
-    if not addresses:
-        raise ValueError("No public IP addresses found")
-
-    return addresses
-
-
-# ==================== PINNED HTTPS CONNECTION ====================
-
-class PublicHTTPSConnection(http.client.HTTPSConnection):
-
-    def __init__(self, domain, address):
-
-        super().__init__(
-            domain,
-            port=443,
-            timeout=5,
-            context=ssl.create_default_context()
-        )
-
-        self.address = address
-
-    def connect(self):
-
-        connection = socket.create_connection(
-            (self.address, 443),
-            timeout=self.timeout
-        )
-
-        try:
-
-            self.sock = self._context.wrap_socket(
-                connection,
-                server_hostname=self.host
-            )
-
-        except Exception:
-
-            connection.close()
-            raise
 
 
 # ==================== HEADER ANALYSIS ====================
@@ -273,6 +210,8 @@ def get_security_headers(domain):
                         name.lower(), []
                     ).append(value)
 
+                # Analyze security headers
+
                 security_headers = analyze_headers(
                     headers
                 )
@@ -280,6 +219,15 @@ def get_security_headers(domain):
                 summary = summarize_headers(
                     security_headers
                 )
+
+                # Analyze cookies
+
+                cookie_security = get_cookie_security(
+                    headers,
+                    domain
+                )
+
+                # Return combined results
 
                 return {
                     **result,
@@ -290,7 +238,8 @@ def get_security_headers(domain):
                         301, 302, 303, 307, 308
                     ),
                     "security_headers": security_headers,
-                    "summary": summary
+                    "summary": summary,
+                    "cookie_security": cookie_security
                 }
 
             except (

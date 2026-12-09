@@ -3,6 +3,7 @@ import { useParams } from 'react-router'
 
 import SecurityOverview from '../components/web-security/SecurityOverview'
 import SecurityHeaders from '../components/web-security/SecurityHeaders'
+import CookieSecurity from '../components/web-security/CookieSecurity'
 
 import '../styles/editorial-web-security.css'
 
@@ -73,6 +74,14 @@ function WebSecurityDashboard({ domain }) {
 
       <SecurityHeaders
         headers={result?.security_headers}
+        loading={loading}
+      />
+
+      {/* COOKIE SECURITY */}
+
+      <CookieSecurity
+        key={result?.checked_at || domain}
+        report={result?.cookie_security}
         loading={loading}
       />
 

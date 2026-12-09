@@ -107,3 +107,68 @@
     min-width: 640px;
   }
 }
+
+/* ==================== COOKIE SECURITY ==================== */
+
+.editorial-dashboard .web-cookie-panel {
+  border-top: 4px solid #F9D66D;
+}
+
+.web-total {
+  color: var(--ed-text);
+}
+
+.cookie-table {
+  width: 100%;
+  min-width: 750px;
+}
+
+.cookie-table td {
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.cookie-name {
+  font-family: var(--ed-mono);
+  font-size: 13px;
+}
+
+.cookie-table .web-present,
+.cookie-table .web-review {
+  font-weight: 600;
+}
+
+/* ==================== COOKIE DETAILS ==================== */
+
+.editorial-dashboard button.cookie-expand {
+  background: transparent;
+  color: #F9D66D;
+  border: 1px solid var(--ed-line);
+  box-shadow: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font-size: 20px;
+}
+
+.editorial-dashboard button.cookie-expand:hover:not(:disabled) {
+  background: #F9D66D;
+  color: var(--ed-bg);
+}
+
+.cookie-details-row {
+  background: rgba(249, 214, 109, 0.04);
+}
+
+.cookie-details-row > td {
+  padding: 20px;
+}
+
+.cookie-findings {
+  padding-left: 20px;
+  margin: 12px 0;
+}
+
+.cookie-findings li {
+  margin-bottom: 8px;
+}
