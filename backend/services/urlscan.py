@@ -23,25 +23,13 @@ def _fetch(domain):
         "target": domain,
         "checked_at": datetime.now(timezone.utc).isoformat()
     }
-    #CEKAM API
-    #token = os.getenv("URLSCAN_API_KEY")
-    #if not token:
-        #return {**base, "status": "error", "error": "urlscan.io API key not configured"}
-    ####################################
-    #dok ne stigne api
-    token = os.getenv("URLSCAN_API_KEY", "").strip()
-
-    headers = {
-        "Accept": "application/json",
-        "User-Agent": "SiteCheck/1.0"
-    }
-
-    if token:
-        headers["API-Key"] = token
-    ##############################
+    
+    token = os.getenv("URLSCAN_API_KEY")
+    if not token:
+        return {**base, "status": "error", "error": "urlscan.io API key not configured"}
+  
     try:
-        # Cekam api
-        """
+        
         response = requests.get(
             "https://urlscan.io/api/v1/search/",
             headers={"API-Key": token, "Accept": "application/json"},
@@ -51,23 +39,8 @@ def _fetch(domain):
             },
             timeout=20,
             allow_redirects=False
-        )"""
-        #################################################
-        #dok ne stigne api
-        response = requests.get(
-            "https://urlscan.io/api/v1/search/",
-            headers=headers,
-             params={
-                "q": (
-                    f'page.domain.keyword:"{domain}" '
-                    'AND task.visibility:public'
-             ),
-                "size": 50
-            },
-            timeout=20,
-            allow_redirects=False
-        )   
-        #######################################################
+        )
+        
 
 
         if response.status_code == 429:
