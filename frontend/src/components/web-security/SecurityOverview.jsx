@@ -2,7 +2,8 @@ function SecurityOverview({
   result,
   loading,
   error,
-  onCheck
+  onCheck,
+  onRefresh
 }) {
 
   const statistics = [
@@ -39,15 +40,45 @@ function SecurityOverview({
         the website's HTTP response.
       </p>
 
-      <button
-        className="web-check-button"
-        disabled={loading}
-        onClick={onCheck}
-      >
-        {loading
-          ? 'Checking…'
+      <div className="web-actions">
+
+        <button
+          className="web-check-button"
+          disabled={loading}
+          onClick={onCheck}
+        >
+          {loading
+           ? 'Checking…'
           : 'Check Web Security'}
-      </button>
+        </button>
+
+        <button
+          type="button"
+          className="web-refresh"
+          title="Force a new security check"
+          aria-label="Force a new security check"
+          disabled={loading || !result}
+          onClick={onRefresh}
+        >
+
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M20 11a8 8 0 1 0-2.3 6.7" />
+            <path d="M20 4v7h-7" />
+          </svg>
+
+        </button>
+
+      </div>
 
       {error && (
         <p className="error">{error}</p>
@@ -112,12 +143,32 @@ function SecurityOverview({
           )}
 
           <p className="data-source">
+
             Source: {result.source}
+
             {' · '}
-            {new Date(
+
+            <span className={
+              result.cached
+                ? 'web-cache-hit'
+                : 'web-cache-live'
+            }>
+              {result.cached
+                ? 'Cached lookup'
+                : 'Live lookup'}
+            </span>
+
+            {' · '}
+
+            Checked: {new Date(
               result.checked_at
-            ).toLocaleString()}
+              ).toLocaleString('en-GB')}
+
           </p>
+
+          <p className="data-source">
+             Results are cached for 20 minutes.
+            </p>
 
         </>
 

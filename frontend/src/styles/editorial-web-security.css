@@ -172,3 +172,55 @@
 .cookie-findings li {
   margin-bottom: 8px;
 }
+
+/* ==================== SECURITY ACTIONS ==================== */
+
+.web-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+.editorial-dashboard .web-actions .web-check-button {
+  margin: 0;
+}
+
+/* ==================== REFRESH BUTTON ==================== */
+
+.editorial-dashboard button.web-refresh {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--web-accent);
+  border: 1px solid var(--ed-line);
+  box-shadow: none;
+}
+
+.editorial-dashboard button.web-refresh:hover:not(:disabled) {
+  background: var(--web-accent);
+  border-color: var(--web-accent);
+  color: var(--ed-bg);
+}
+
+.editorial-dashboard button.web-refresh:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* ==================== CACHE STATUS ==================== */
+
+.web-cache-hit {
+  color: var(--web-green);
+  font-weight: 600;
+}
+
+.web-cache-live {
+  color: var(--web-accent);
+  font-weight: 600;
+}

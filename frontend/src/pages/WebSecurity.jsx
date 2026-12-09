@@ -13,47 +13,50 @@ function WebSecurityDashboard({ domain }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
 
-  // ==================== SECURITY CHECK ====================
+// ==================== SECURITY CHECK ====================
 
-  async function checkSecurity() {
+async function checkSecurity(refresh = false) {
 
-    if (loading) return
+  if (loading) return
 
-    setLoading(true)
-    setError(null)
-    setResult(null)
+  setLoading(true)
+  setError(null)
+  setResult(null)
 
-    try {
+  try {
 
-      const response = await fetch(
-        '/api/web-security/headers/' +
-        encodeURIComponent(domain)
+    const response = await fetch(
+      '/api/web-security/headers/' +
+      encodeURIComponent(domain) +
+      (refresh ? '?refresh=true' : '')
+    )
+
+    const data = await response.json()
+
+    if (!response.ok || data.error) {
+
+      throw new Error(
+        data.error ||
+        data.detail ||
+        'Web security check failed'
       )
 
-      const data = await response.json()
-
-      if (!response.ok || data.error) {
-
-        throw new Error(
-          data.error ||
-          data.detail ||
-          'Web security check failed'
-        )
-
-      }
-
-      setResult(data)
-
-    } catch (err) {
-
-      setError(err.message)
-
-    } finally {
-
-      setLoading(false)
-
     }
+
+    setResult(data)
+
+  } catch (err) {
+
+    setError(err.message)
+
+  } finally {
+
+    setLoading(false)
+
   }
+}
+
+
 
   return (
 
@@ -67,7 +70,8 @@ function WebSecurityDashboard({ domain }) {
         result={result}
         loading={loading}
         error={error}
-        onCheck={checkSecurity}
+        onCheck={() => checkSecurity()}
+        onRefresh={() => checkSecurity(true)}
       />
 
       {/* HTTP SECURITY HEADERS */}

@@ -12,6 +12,11 @@ from services.web_security.cookie_security import (
     get_cookie_security
 )
 
+from services.web_security.cache import (
+    get_cached_result,
+    set_cached_result
+)
+
 
 # ==================== SECURITY HEADERS ====================
 
@@ -166,7 +171,7 @@ def summarize_headers(security_headers):
 
 # ==================== SECURITY HEADERS LOOKUP ====================
 
-def get_security_headers(domain):
+def _fetch_security_headers(domain):
 
     result = {
         "domain": domain,
@@ -269,3 +274,46 @@ def get_security_headers(domain):
             "status": "error",
             "error": "Unable to resolve a permitted destination"
         }
+
+# ==================== CACHED SECURITY LOOKUP ====================
+
+def get_security_headers(
+    domain: str,
+    refresh: bool = False
+):
+
+    domain = domain.lower().strip().rstrip(".")
+
+    cache_key = (
+        "web-security",
+        domain,
+        "https",
+        "/"
+    )
+
+    if not refresh:
+
+        cached = get_cached_result(cache_key)
+
+        if cached is not None:
+
+            return {
+                **cached,
+                "cached": True,
+                "cache_ttl": 1200
+            }
+
+    result = _fetch_security_headers(domain)
+
+    if result.get("status") == "ok":
+
+        set_cached_result(
+            cache_key,
+            result
+        )
+
+    return {
+        **result,
+        "cached": False,
+        "cache_ttl": 1200
+    }

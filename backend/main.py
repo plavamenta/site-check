@@ -392,8 +392,14 @@ def urlscan_reputation(
     )
 
 @app.get("/api/web-security/headers/{domain}")
-def web_security(domain: str):
+def security_headers(
+    domain: str,
+    refresh: bool = False
+):
 
     domain = validate_domain(domain)
 
-    return get_security_headers(domain)
+    return get_security_headers(
+        domain,
+        refresh=refresh
+    )
