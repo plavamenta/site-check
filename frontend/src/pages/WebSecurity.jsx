@@ -5,6 +5,7 @@ import SecurityOverview from '../components/web-security/SecurityOverview'
 import SecurityHeaders from '../components/web-security/SecurityHeaders'
 import CookieSecurity from '../components/web-security/CookieSecurity'
 import HTTPSRedirects from '../components/web-security/HTTPSRedirects'
+import WebSecurityPanel from '../components/web-security/WebSecurityPanel'
 
 import '../styles/editorial-web-security.css'
 
@@ -17,6 +18,12 @@ function WebSecurityDashboard({ domain }) {
   const [targetURL, setTargetURL] = useState(
     `https://${domain}/`
   )
+
+  const [expandedPanels, setExpandedPanels] = useState({
+  headers: false,
+  cookies: false,
+  redirects: false
+})
 
   // ==================== TARGET URL VALIDATION ====================
 
@@ -68,6 +75,37 @@ function WebSecurityDashboard({ domain }) {
 
     return parsed
   }
+
+  // ==================== PANEL NAVIGATION ====================
+
+function openPanel(panel) {
+
+  setExpandedPanels(previous => ({
+    ...previous,
+    [panel]: true
+  }))
+
+  requestAnimationFrame(() => {
+
+    document
+      .getElementById(`web-panel-${panel}`)
+      ?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start'
+      })
+
+  })
+
+}
+
+function togglePanel(panel) {
+
+  setExpandedPanels(previous => ({
+    ...previous,
+    [panel]: !previous[panel]
+  }))
+
+}
 
   // ==================== SECURITY CHECK ====================
 
@@ -143,52 +181,146 @@ function WebSecurityDashboard({ domain }) {
     }
   }
 
+
   // ==================== WEB SECURITY DASHBOARD ====================
 
-  return (
+return (
 
-    <div className="web-security-page">
+  <div className="web-security-page">
 
-      <h2>Web Security</h2>
+    <h2>Web Security</h2>
 
-      {/* SECURITY OVERVIEW */}
+    {/* ==================== TARGET URL ==================== */}
 
+    <section className="web-target-panel">
+
+      <div className="web-target-bar">
+
+        <span>TARGET_URL</span>
+
+        <div className="web-target-indicators">
+          <span />
+          <span />
+          <span />
+        </div>
+
+      </div>
+
+      <div className="web-target-content">
+
+        <h3>Which URL are we investigating?</h3>
+
+        <form
+          className="web-target-actions"
+          onSubmit={e => {
+            e.preventDefault()
+            checkSecurity()
+          }}
+        >
+
+          <input
+            type="url"
+            aria-label="Target URL"
+            value={targetURL}
+            placeholder="Enter a URL..."
+            disabled={loading}
+            onChange={e => setTargetURL(e.target.value)}
+          />
+
+          <button
+            type="submit"
+            disabled={loading || !targetURL.trim()}
+          >
+            {loading ? 'CHECKING…' : 'CHECK'}
+          </button>
+
+          <button
+            type="button"
+            className="web-refresh"
+            title="Refresh analysis"
+            aria-label="Refresh analysis"
+            disabled={loading || !targetURL.trim()}
+            onClick={() => checkSecurity(true)}
+          >
+            ↻
+          </button>
+
+        </form>
+
+        <p className="data-source">
+          Enter a URL belonging to the selected hostname.
+        </p>
+
+        {error && (
+          <p className="error">{error}</p>
+        )}
+
+      </div>
+
+    </section>
+
+    {/* ==================== SECURITY OVERVIEW ==================== */}
+
+    <WebSecurityPanel
+      title="Security Overview"
+      accent="overview"
+      defaultExpanded={true}
+    >
       <SecurityOverview
         result={result}
         loading={loading}
-        error={error}
-        targetURL={targetURL}
-        onURLChange={setTargetURL}
-        onCheck={() => checkSecurity()}
-        onRefresh={() => checkSecurity(true)}
+        onOpen={openPanel}
       />
+    </WebSecurityPanel>
 
-      {/* HTTP SECURITY HEADERS */}
+    {/* ==================== SECURITY HEADERS ==================== */}
 
+    <WebSecurityPanel
+      title="HTTP Security Headers"
+      accent="headers"
+      expanded={expandedPanels.headers}
+      onToggle={() => togglePanel('headers')}
+    >
       <SecurityHeaders
         headers={result?.security_headers}
+        summary={result?.summary}
         loading={loading}
       />
+    </WebSecurityPanel>
 
-      {/* COOKIE SECURITY */}
+    {/* ==================== COOKIE SECURITY ==================== */}
 
+    <WebSecurityPanel
+      title="Cookie Security"
+      accent="cookies"
+      expanded={expandedPanels.cookies}
+      onToggle={() => togglePanel('cookies')}
+    >
       <CookieSecurity
         key={`cookies-${result?.checked_at || domain}`}
         report={result?.cookie_security}
         loading={loading}
       />
+    </WebSecurityPanel>
 
-      {/* HTTPS & SERVER-SIDE REDIRECTS */}
+    {/* ==================== HTTPS & REDIRECTS ==================== */}
 
+    <WebSecurityPanel
+      title="HTTPS & Server-Side Redirects"
+      accent="redirects"
+      expanded={expandedPanels.redirects}
+      onToggle={() => togglePanel('redirects')}
+    >
       <HTTPSRedirects
         key={`redirects-${domain}`}
         report={result?.https_redirects}
         loading={loading}
       />
+    </WebSecurityPanel>
 
-    </div>
+  </div>
 
-  )
+)
 }
 
 export default function WebSecurity() {

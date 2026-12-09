@@ -1,4 +1,29 @@
-function SecurityHeaders({ headers, loading }) {
+function SecurityHeaders({ headers, summary, loading }) {
+
+  const statistics = [
+    {
+      label: 'Present',
+      value: summary?.present,
+      className: 'web-present'
+    },
+    {
+      label: 'Missing',
+      value: summary?.missing,
+      className: 'web-missing'
+    },
+    {
+      label: 'Review Required',
+      value: summary?.review,
+      className: 'web-review'
+    },
+    {
+      label: 'Covered by CSP',
+      value: summary?.covered,
+      className: 'web-present'
+    }
+  ]
+
+  // ==================== STATUS DISPLAY ====================
 
   function statusClass(status) {
 
@@ -20,11 +45,11 @@ function SecurityHeaders({ headers, loading }) {
     }
   }
 
+  // ==================== SECURITY HEADERS ====================
+
   return (
 
-    <section className="panel web-security-panel">
-
-      <h3>HTTP Security Headers</h3>
+    <div className="web-headers-content">
 
       <p className="panel-description">
         Browser security policies and HTTP
@@ -36,10 +61,37 @@ function SecurityHeaders({ headers, loading }) {
         <p className="pending">
           {loading
             ? 'Retrieving security headers…'
-            : 'Run a web security check to view results.'}
+            : 'No security header results available.'}
         </p>
 
       )}
+
+      {/* ==================== HEADER STATISTICS ==================== */}
+
+      {summary && (
+
+        <div className="web-stat-grid">
+
+          {statistics.map(stat => (
+
+            <div
+              key={stat.label}
+              className={`web-stat ${stat.className}`}
+            >
+
+              <span>{stat.label}</span>
+
+              <strong>{stat.value ?? '—'}</strong>
+
+            </div>
+
+          ))}
+
+        </div>
+
+      )}
+
+      {/* ==================== HEADERS TABLE ==================== */}
 
       {headers && (
 
@@ -101,7 +153,7 @@ function SecurityHeaders({ headers, loading }) {
         that a website is secure.
       </p>
 
-    </section>
+    </div>
 
   )
 }

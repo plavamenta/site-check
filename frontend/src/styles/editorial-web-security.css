@@ -359,3 +359,200 @@
 .web-target .data-source {
   margin-top: 8px;
 }
+
+/* ==================== PANEL ACCENTS ==================== */
+
+.web-security-page .web-dropdown.web-overview {
+  --panel-accent: #A69CE8;
+}
+
+.web-security-page .web-dropdown.web-headers {
+  --panel-accent: #66D9C7;
+}
+
+.web-security-page .web-dropdown.web-cookies {
+  --panel-accent: #F9D66D;
+}
+
+.web-security-page .web-dropdown.web-redirects {
+  --panel-accent: #84B8ED;
+}
+
+/* ==================== DROPDOWN PANELS ==================== */
+
+.editorial-dashboard .web-security-page .web-dropdown {
+  border-top: 4px solid var(--panel-accent);
+  margin-bottom: 24px;
+}
+
+.editorial-dashboard button.web-panel-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  color: var(--ed-text);
+  border: 0;
+  box-shadow: none;
+  font-family: var(--ed-serif);
+  font-size: 24px;
+  text-align: left;
+}
+
+.editorial-dashboard button.web-panel-toggle:hover:not(:disabled) {
+  background: transparent;
+  color: var(--panel-accent);
+}
+
+.web-panel-toggle span:last-child {
+  color: var(--panel-accent);
+}
+
+.web-panel-content {
+  margin-top: 20px;
+}
+
+.web-panel-content[hidden] {
+  display: none;
+}
+
+.editorial-dashboard .web-security-page .web-panel-content > .panel {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  box-shadow: none;
+}
+
+.web-panel-content > .panel > h3 {
+  display: none;
+}
+
+/* ==================== TARGET URL ==================== */
+
+.editorial-dashboard .web-target-panel {
+  background: #23272F;
+  border: 1px solid var(--ed-line);
+  margin-bottom: 28px;
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.25);
+}
+
+.web-target-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #30313A;
+  border-bottom: 1px solid var(--ed-line);
+  padding: 12px 18px;
+  font-family: var(--ed-mono);
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+.web-target-indicators {
+  display: flex;
+  gap: 6px;
+}
+
+.web-target-indicators span {
+  width: 11px;
+  height: 11px;
+  border: 1px solid var(--ed-bg);
+}
+
+.web-target-indicators span:nth-child(1) {
+  background: #66D9C7;
+}
+
+.web-target-indicators span:nth-child(2) {
+  background: #F9D66D;
+}
+
+.web-target-indicators span:nth-child(3) {
+  background: #F38C9B;
+}
+
+.web-target-content {
+  padding: 32px;
+}
+
+.editorial-dashboard .web-target-content h3 {
+  font-family: var(--ed-serif);
+  font-size: 30px;
+  margin: 0 0 22px;
+}
+
+.web-target-actions {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.editorial-dashboard .web-target-actions input {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 15px;
+  font-family: var(--ed-mono);
+}
+
+.editorial-dashboard .web-target-actions button[type="submit"] {
+  min-width: 130px;
+  background: #66D9C7;
+  color: var(--ed-bg);
+  letter-spacing: 1px;
+}
+
+.editorial-dashboard .web-target-actions .web-refresh {
+  width: 52px;
+  padding: 0;
+  background: transparent;
+  color: #66D9C7;
+  border: 1px solid var(--ed-line);
+  box-shadow: none;
+  font-size: 24px;
+}
+
+.editorial-dashboard .web-target-actions .web-refresh:hover:not(:disabled) {
+  background: #66D9C7;
+  color: var(--ed-bg);
+}
+
+/* ==================== SECURITY OVERVIEW LINKS ==================== */
+
+.editorial-dashboard .web-summary-table .web-summary-headers {
+  --summary-accent: #66D9C7;
+}
+
+.editorial-dashboard .web-summary-table .web-summary-cookies {
+  --summary-accent: #F9D66D;
+}
+
+.editorial-dashboard .web-summary-table .web-summary-redirects {
+  --summary-accent: #84B8ED;
+}
+
+.editorial-dashboard .web-summary-table button.web-summary-link {
+  background: transparent !important;
+  color: var(--summary-accent) !important;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  font-size: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-align: left;
+  cursor: pointer;
+}
+
+.editorial-dashboard .web-summary-table button.web-summary-link:hover {
+  opacity: 0.75;
+  background: transparent;
+}
+
+/* ==================== PANEL NAVIGATION ==================== */
+
+.web-security-page .web-dropdown {
+  scroll-margin-top: 24px;
+}
