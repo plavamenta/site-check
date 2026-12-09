@@ -3,9 +3,9 @@ import ipaddress
 
 from concurrent.futures import ThreadPoolExecutor
 
-from services.dns_comparison import compare_dns_resolvers
-from services.ssl_info import get_ssl_info, is_public_ip
-from services.hosting_info import get_hosting_info
+from services.dns.dns_comparison import compare_dns_resolvers
+from services.domain.ssl_info import get_ssl_info, is_public_ip
+from services.domain.hosting_info import get_hosting_info
 
 
 MAX_ANALYZED_IPS = 8

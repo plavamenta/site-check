@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
 import { useParams } from 'react-router'
-import DNSRecords from '../components/DNSRecords'
-import DNSSecurity from '../components/DNSSecurity'
-import IPPrivacy from '../components/IPPrivacy'
+
+import DNSRecords from '../components/domain/DNSRecords'
+import DNSSecurity from '../components/domain/DNSSecurity'
+import IPPrivacy from '../components/domain/IPPrivacy'
 
 function GeneralInfo() {
   const { domain } = useParams()

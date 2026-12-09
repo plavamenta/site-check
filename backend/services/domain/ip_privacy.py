@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 from datetime import datetime, timezone
 
 load_dotenv(
-    Path(__file__).resolve().parents[1] / ".env"
+    Path(__file__).resolve().parents[2] / ".env"
 )
 
 

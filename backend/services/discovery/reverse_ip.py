@@ -9,7 +9,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from functools import lru_cache
 
-from services.ssl_info import is_public_ip
+from services.domain.ssl_info import is_public_ip
 
 
 load_dotenv(

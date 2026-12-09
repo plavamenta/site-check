@@ -5,7 +5,7 @@ import dns.exception
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
-from services.dns_info import DNS_RESOLVERS
+from services.dns.dns_info import DNS_RESOLVERS
 
 
 RECORD_TYPES = [

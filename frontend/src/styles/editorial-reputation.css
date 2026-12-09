@@ -230,3 +230,16 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ==================== ABUSEIPDB BUTTON ==================== */
+
+.editorial-dashboard .rep-abuseipdb .rep-actions button:not(.rep-refresh) {
+  background: var(--provider-color, #F9D66D);
+  color: var(--ed-bg);
+  border-color: var(--provider-color, #F9D66D);
+}
+
+.editorial-dashboard .rep-abuseipdb .rep-actions button:not(.rep-refresh):hover:not(:disabled) {
+  background: #FFE69A;
+  border-color: #FFE69A;
+}

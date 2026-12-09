@@ -1,5 +1,5 @@
 import { Link, NavLink, useOutlet, useParams, useLocation} from 'react-router'
-import './editorial-dashboard.css'
+import '../styles/editorial-dashboard.css'
 import { useState } from 'react'
 
 const tabs = [
@@ -92,7 +92,7 @@ const sectionName =
       <main className="dashboard-content editorial-content">
         <header className="editorial-domain">
           <div>
-            <p className="editorial-eyebrow">TARGET / {sectionName.toUpperCase()}</p>
+            <p className="editorial-eyebrow">{sectionName.toUpperCase()}</p>
             <h1>{domain}</h1>
           </div>
           <span className="editorial-motif" aria-hidden="true">✳</span>

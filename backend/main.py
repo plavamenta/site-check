@@ -1,32 +1,30 @@
+
+import re
+import ipaddress
+from typing import Literal
+from urllib.parse import urlsplit
 from fastapi import FastAPI, HTTPException
-from services.dns_info import (
+from pydantic import BaseModel, Field
+import tldextract
+from services.domain.domain_info import get_domain_info
+from services.domain.hosting_info import get_hosting_info
+from services.domain.infrastructure_info import get_infrastructure_info
+from services.domain.ssl_info import get_ssl_info, is_public_ip
+from services.domain.ip_privacy import get_ip_privacy
+from services.dns.dns_info import (
     get_dns_info,
     get_system_addresses
 )
-from services.domain_info import get_domain_info
-from services.hosting_info import get_hosting_info
-from services.subdomains import get_subdomains
-from services.ssl_info import get_ssl_info, is_public_ip
-from services.reverse_ip import get_reverse_ip
-import re
-from services.dns_verify import verify_subdomains
-from pydantic import BaseModel, Field
-import tldextract
-import ipaddress
-from services.dns_comparison import compare_dns_resolvers
-from typing import Literal
-from services.infrastructure_info import get_infrastructure_info
-from services.dns_records import get_detailed_dns_records
-from services.dns_security import get_dns_security
-from services.ip_privacy import get_ip_privacy
-from services.virustotal_reputation import (
-    get_virustotal_reputation
-)
-
-from urllib.parse import urlsplit
-from services.abuseipdb import get_abuseipdb_reputation
-from services.urlhaus import get_urlhaus_reputation
-from services.urlscan import get_urlscan_reputation
+from services.dns.dns_comparison import compare_dns_resolvers
+from services.dns.dns_records import get_detailed_dns_records
+from services.dns.dns_security import get_dns_security
+from services.discovery.subdomains import get_subdomains
+from services.discovery.dns_verify import verify_subdomains
+from services.discovery.reverse_ip import get_reverse_ip
+from services.reputation.virustotal_reputation import get_virustotal_reputation
+from services.reputation.abuseipdb import get_abuseipdb_reputation
+from services.reputation.urlhaus import get_urlhaus_reputation
+from services.reputation.urlscan import get_urlscan_reputation
 
 app = FastAPI()
 

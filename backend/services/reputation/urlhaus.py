@@ -8,7 +8,7 @@ from threading import Lock
 from time import monotonic
 from copy import deepcopy
 
-load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 CACHE_TTL = 20 * 60
 CACHE_MAX_ENTRIES = 256

@@ -2,8 +2,8 @@
 import { useState, useEffect } from 'react'
 import { useParams } from 'react-router'
 
-import Subdomains from '../components/Subdomains'
-import ReverseIP from '../components/ReverseIP'
+import Subdomains from '../components/discovery/Subdomains'
+import ReverseIP from '../components/discovery/ReverseIP'
 
 
 function InfrastructureDiscovery() {

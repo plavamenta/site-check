@@ -1,7 +1,7 @@
 
 import { useState } from 'react'
 import { useParams } from 'react-router'
-import './editorial-reputation.css'
+import '../styles/editorial-reputation.css'
 
 import VirusTotalReport from '../components/reputation/VirusTotal.jsx'
 import IntelligenceSummary from '../components/reputation/IntelligenceSummary.jsx'

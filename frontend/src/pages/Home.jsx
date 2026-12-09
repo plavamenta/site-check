@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import './editorial-home.css'
+import '../styles/editorial-home.css'
 
 const features = [
   { title: 'Domain Intelligence', color: 'mint' },

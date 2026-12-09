@@ -1,7 +1,7 @@
 
 import requests
 import tldextract
-from services.whois_info import get_rs_whois_info
+from services.domain.whois_info import get_rs_whois_info
 from datetime import datetime, timezone
 from functools import lru_cache
 
