@@ -1,7 +1,7 @@
 const providers = [
   ['VirusTotal', 'Domain / URL'],
   ['AbuseIPDB', 'IP address'],
-  ['URLhaus', 'Host / URL'],
+  ['URLhaus', 'Host'],
   ['Google Safe Browsing', 'URL'],
   ['urlscan.io', 'Domain / URL']
 ]
@@ -21,13 +21,23 @@ function summarize(report) {
 }
 
 
-export default function IntelligenceSummary({ reports, pending, onOpen, abuse, abusePending, onAbuseOpen }) {
+export default function IntelligenceSummary({ reports, pending, onOpen, abuse, abusePending, onAbuseOpen, urlhaus, urlhausPending, onURLhausOpen }) {
   return (
     <div className="dns-table-wrapper">
       <table>
         <thead><tr><th>Provider</th><th>Target</th><th>Result</th><th>Status</th></tr></thead>
         <tbody>
           {providers.flatMap(([name, target]) => {
+            if (name === 'URLhaus') {
+              const ok = urlhaus?.status === 'ok'
+              const status = urlhausPending ? 'Checking' : !urlhaus ? 'Not checked' : urlhaus.status === 'no_data' ? 'No records' : urlhaus.status === 'rate_limited' ? 'Rate limited' : ok ? 'Listed' : 'Error'
+              return <tr key={name}>
+                <td><button type="button" className="rep-summary-link" onClick={onURLhausOpen}>{name}</button></td>
+                <td>{urlhaus?.target || target}</td>
+                <td>{urlhausPending ? 'Retrieving…' : ok ? (urlhaus.url_count ?? 'Unknown number of') + ' recorded URLs' : urlhaus?.status === 'no_data' ? 'No records found' : '—'}</td>
+                <td>{status}</td>
+              </tr>
+            }
             if (name === 'AbuseIPDB') {
               const ok = abuse?.status === 'ok'
               const score = abuse?.abuse_confidence_score

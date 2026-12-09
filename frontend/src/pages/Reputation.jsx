@@ -6,6 +6,7 @@ import './editorial-reputation.css'
 import VirusTotalReport from '../components/reputation/VirusTotal.jsx'
 import IntelligenceSummary from '../components/reputation/IntelligenceSummary.jsx'
 import AbuseIPDB from '../components/reputation/AbuseIPDB.jsx'
+import URLhaus from '../components/reputation/URLhaus.jsx'
 
 function ReputationDashboard({ domain }) {
 
@@ -25,6 +26,12 @@ function ReputationDashboard({ domain }) {
   const [addresses, setAddresses] = useState([])
   const [selectedIP, setSelectedIP] = useState('')
   const [abuse, setAbuse] = useState(null)
+
+  // URLhaus
+
+  const [urlhaus, setUrlhaus] = useState(null)
+  const [urlhausPending, setUrlhausPending] = useState(false)
+  const [urlhausExpanded, setUrlhausExpanded] = useState(false)
 
   // VIRUSTOTAL LOOKUP
 
@@ -189,18 +196,64 @@ function ReputationDashboard({ domain }) {
     }
   }
 
+  // URLHAUS LOOKUP
+
+  async function lookupURLhaus(refresh = false) {
+
+   if (urlhausPending || !consent) return
+
+    setUrlhausPending(true)
+    setUrlhaus(null)
+
+    try {
+
+      const response = await fetch(
+        '/api/reputation/urlhaus/' +
+        encodeURIComponent(domain) +
+        (refresh ? '?refresh=true' : '')
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+
+        throw new Error(
+          typeof data.detail === 'string'
+            ? data.detail
+            : 'URLhaus lookup failed'
+        ) 
+
+      }
+
+      setUrlhaus(data)
+
+    } catch (err) {
+
+      setUrlhaus({
+        status: 'error',
+        error: err.message
+      })
+
+    } finally {
+
+      setUrlhausPending(false)
+
+    }
+  }
+
   // CENTRALIZED REPUTATION CHECK
 
   function checkReputation() {
 
-    if (!consent || pending || abusePending) return
+    if (!consent || pending || abusePending || urlhausPending ) return
 
     lookup('domain')
     lookupAbuse()
+    lookupURLhaus()
 
   }
 
-  const checking = !!pending || abusePending
+  const checking = !!pending || abusePending || urlhausPending
 
   return (
 
@@ -247,9 +300,15 @@ function ReputationDashboard({ domain }) {
         <IntelligenceSummary
           reports={reports}
           pending={pending}
+
           abuse={abuse}
           abusePending={abusePending}
           onAbuseOpen={() => setAbuseExpanded(true)}
+
+          urlhaus={urlhaus}
+          urlhausPending={urlhausPending}
+          onURLhausOpen={() => setUrlhausExpanded(true)}
+          
           onOpen={kind => {
             setActive(kind)
             setExpanded(true)
@@ -412,6 +471,19 @@ function ReputationDashboard({ domain }) {
         pending={abusePending}
         consent={consent}
         onLookup={lookupAbuse}
+      />
+
+      {/* URLHAUS */}
+
+      <URLhaus
+          expanded={urlhausExpanded}
+          onToggle={() =>
+          setUrlhausExpanded(!urlhausExpanded)
+      }
+      report={urlhaus}
+      pending={urlhausPending}
+      consent={consent}
+      onRefresh={() => lookupURLhaus(true)}
       />
 
     </div>
