@@ -1,3 +1,4 @@
+import ErrorNotice from '../shared/ErrorNotice'
 import { apiRequest } from '../../api/client'
 import { useState, useEffect } from 'react'
 
@@ -121,9 +122,7 @@ useEffect(() => {
       )}
 
       {error && (
-        <p className="error">
-          {error}
-        </p>
+        <ErrorNotice message={error} />
       )}
 
       {data && (

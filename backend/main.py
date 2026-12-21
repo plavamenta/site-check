@@ -2,7 +2,11 @@ from fastapi import FastAPI
 
 from routers import domain, dns, discovery, reputation, server_side
 
+from error_handlers import register_exception_handlers
+
 app = FastAPI()
+
+register_exception_handlers(app)
 
 
 @app.get("/api/status")

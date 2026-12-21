@@ -1,3 +1,4 @@
+import ErrorNotice from '../shared/ErrorNotice'
 import { useState, useEffect } from 'react'
 import { apiRequest } from '../../api/client'
 
@@ -167,9 +168,7 @@ function Subdomains({ domain }) {
       )}
 
       {result?.error && (
-        <p className="pending">
-          {result.error}
-        </p>
+        <ErrorNotice message={result.error} />
       )}
 
       {result?.truncated && (
@@ -213,9 +212,7 @@ function Subdomains({ domain }) {
           </div>
 
           {verifyError && (
-            <p className="error">
-              {verifyError}
-            </p>
+            <ErrorNotice message={verifyError} />
           )}
 
           {verifying && (

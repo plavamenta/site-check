@@ -1,3 +1,4 @@
+import ErrorNotice from '../shared/ErrorNotice'
 import { useState } from 'react'
 import { apiRequest } from '../../api/client'
 import { formatDateOnly } from '../../utils/formatters'
@@ -112,7 +113,7 @@ function ReverseIP({ addresses = [] }) {
       )}
 
       {error && (
-        <p className="error">{error}</p>
+        <ErrorNotice message={error} />
       )}
 
       {result && (

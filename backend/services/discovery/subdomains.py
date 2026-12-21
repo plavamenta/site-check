@@ -6,7 +6,9 @@ import tldextract
 
 from pathlib import Path
 from functools import lru_cache
-from threading import BoundedSemaphore
+from threading import BoundedSemaphore, Lock
+from concurrent.futures import Future
+from copy import deepcopy
 
 from services.common.domains import DOMAIN_PATTERN
 
@@ -28,6 +30,38 @@ extract_domain = tldextract.TLDExtract(
 )
 
 scan_slots = BoundedSemaphore(2)
+
+_scan_lock = Lock()
+_pending_scans = {}
+
+
+def get_or_run_subfinder(domain, cache_period):
+    key = (domain, cache_period)
+
+    with _scan_lock:
+        future = _pending_scans.get(key)
+        owner = future is None
+
+        if owner:
+            future = Future()
+            _pending_scans[key] = future
+
+    if not owner:
+        return deepcopy(future.result())
+
+    try:
+        result = run_subfinder(domain, cache_period)
+        future.set_result(result)
+        return deepcopy(result)
+
+    except BaseException as error:
+        if not future.done():
+            future.set_exception(error)
+        raise
+
+    finally:
+        with _scan_lock:
+            _pending_scans.pop(key, None)
 
 @lru_cache(maxsize=128)
 def run_subfinder(domain, cache_period):
@@ -155,7 +189,7 @@ def get_subdomains(hostname):
 
         cache_period = int(time.time() // 3600)
 
-        data = run_subfinder(
+        data = get_or_run_subfinder(
             domain,
             cache_period
         )

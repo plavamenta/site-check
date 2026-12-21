@@ -5,12 +5,17 @@ import time
 
 from concurrent.futures import ThreadPoolExecutor
 
+from services.dns.comparison_cache import DNSComparisonCache
+
 
 from services.dns.resolver import (
     DNS_SERVERS,
     create_resolver,
     get_system_answers
 )
+
+
+_comparison_cache = DNSComparisonCache()
 
 
 def query_resolver(domain, name, server):
@@ -111,7 +116,7 @@ def query_system_resolver(domain):
     return result
 
 
-def compare_dns_resolvers(domain):
+def _compare_dns_resolvers(domain):
 
     with ThreadPoolExecutor(max_workers=5) as executor:
 
@@ -173,3 +178,7 @@ def compare_dns_resolvers(domain):
             else None
         )
     }
+
+
+def compare_dns_resolvers(domain):
+    return _comparison_cache.get_or_lookup(domain, _compare_dns_resolvers)

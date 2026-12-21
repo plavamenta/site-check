@@ -14,8 +14,12 @@ extract_domain = tldextract.TLDExtract(suffix_list_urls=())
 
 def check_dnssec(domain):
 
-    soa = doh_query(domain, "SOA")
-    ds = doh_query(domain, "DS")
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        soa_future = executor.submit(doh_query, domain, "SOA")
+        ds_future = executor.submit(doh_query, domain, "DS")
+
+        soa = soa_future.result()
+        ds = ds_future.result()
 
     result = {
         "status": "Unknown",

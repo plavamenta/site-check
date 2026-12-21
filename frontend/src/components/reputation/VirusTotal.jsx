@@ -1,3 +1,4 @@
+import ErrorNotice from '../shared/ErrorNotice'
 import { useState } from 'react'
 import { formatDateTime } from '../../utils/formatters'
 
@@ -15,7 +16,7 @@ export default function VirusTotalReport({ report }) {
   const [showAll, setShowAll] = useState(false)
   if (!report) return null
   if (report.status !== 'ok') {
-    return <p className="pending">{report.error || 'No existing report available for this target.'}</p>
+    return (report.error ? <ErrorNotice message={report.error} /> : <p className="pending">No existing report available for this target.</p>)
   }
   const stats = report.stats || {}
   const votes = report.votes || {}

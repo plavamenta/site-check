@@ -1,3 +1,4 @@
+import ErrorNotice from '../shared/ErrorNotice'
 export default function URLhaus({ expanded, onToggle, report, pending, consent, onRefresh }) {
   const fields = [
     ['Recorded URLs (total)', report?.url_count],
@@ -27,7 +28,7 @@ export default function URLhaus({ expanded, onToggle, report, pending, consent, 
           </div>
           {pending && <p className="pending">Retrieving URLhaus results…</p>}
           {!pending && !report && <p className="pending">Use Check Reputation to retrieve a report.</p>}
-          {!pending && report?.error && <p className="error">{report.error}</p>}
+          {!pending && report?.error && <ErrorNotice message={report.error} />}
           {!pending && report?.status === 'no_data' && <p className="pending">No records found for this hostname. This does not establish that it is safe.</p>}
           {!pending && report?.status === 'ok' && (
             <>

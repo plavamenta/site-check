@@ -6,28 +6,30 @@ function DomainPanel({
   children,
   defaultExpanded = false
 }) {
-
   const [expanded, setExpanded] = useState(defaultExpanded)
+  const [hasExpanded, setHasExpanded] = useState(defaultExpanded)
+
   const panelId = useId()
 
-  return (
+  function handleToggle() {
+    setHasExpanded(true)
+    setExpanded(previous => !previous)
+  }
 
+  return (
     <section
       className="panel domain-dropdown"
       style={{ '--domain-accent': accent }}
     >
-
       <button
         type="button"
         className="domain-panel-toggle"
         aria-expanded={expanded}
         aria-controls={panelId}
-        onClick={() => setExpanded(previous => !previous)}
+        onClick={handleToggle}
       >
-
         <span>{title}</span>
         <span>{expanded ? '−' : '+'}</span>
-
       </button>
 
       <div
@@ -35,13 +37,9 @@ function DomainPanel({
         className="domain-panel-content"
         hidden={!expanded}
       >
-
-        {children}
-
+        {hasExpanded && children}
       </div>
-
     </section>
-
   )
 }
 

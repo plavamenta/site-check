@@ -5,12 +5,14 @@ from pathlib import Path
 from dotenv import load_dotenv
 from datetime import datetime, timezone
 
+from services.common.ttl_cache import TTLCache
+
 load_dotenv(
     Path(__file__).resolve().parents[2] / ".env"
 )
 
 
-def get_ip_privacy(ip: str):
+def _fetch_ip_privacy(ip: str):
 
     token = os.getenv("PROXYCHECK_API_KEY")
 
@@ -116,3 +118,23 @@ def get_ip_privacy(ip: str):
             "ip": ip,
             "error": "Invalid response from ProxyCheck"
         }
+
+_ip_privacy_cache = TTLCache(
+    ttl=300,
+    max_entries=128,
+    cacheable=lambda result: (
+        result.get("error") is None
+        and any(result.get(field) is not None for field in (
+            "is_anonymous", "vpn", "proxy", "tor", "hosting",
+            "residential_proxy", "confidence", "risk", "service",
+            "first_seen", "last_seen"
+        ))
+    )
+)
+
+
+def get_ip_privacy(ip: str):
+    return _ip_privacy_cache.get_or_fetch(
+        ip,
+        lambda: _fetch_ip_privacy(ip)
+    )
