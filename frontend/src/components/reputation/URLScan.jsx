@@ -1,3 +1,4 @@
+import ErrorNotice from '../shared/ErrorNotice'
 import { formatDateTime } from '../../utils/formatters'
 
 function formatDate(value) {
@@ -45,7 +46,7 @@ export default function URLScan({ expanded, onToggle, report, pending, consent, 
           </div>
           {pending && <p className="pending">Retrieving historical scans…</p>}
           {!pending && !report && <p className="pending">Use Check Reputation to retrieve a report.</p>}
-          {!pending && report?.error && <p className="error">{report.error}</p>}
+          {!pending && report?.error && <ErrorNotice message={report.error} />}
           {!pending && report?.status === 'no_data' && <p className="pending">No matching public scans found.</p>}
           {!pending && report?.status === 'ok' && (
             <>

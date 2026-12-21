@@ -1,5 +1,7 @@
 from fastapi import APIRouter, HTTPException
 
+from concurrent.futures import ThreadPoolExecutor
+
 from services.domain.domain_info import get_domain_info
 from services.domain.infrastructure_info import get_infrastructure_info
 from services.domain.ip_privacy import get_ip_privacy
@@ -14,9 +16,22 @@ def domain_info(domain: str):
     domain = validate_domain(domain)
 
     try:
-        registration_data = get_domain_info(domain)
-        dns_data = get_dns_info(domain, "cloudflare")
-        infrastructure = get_infrastructure_info(domain)
+        with ThreadPoolExecutor(max_workers=3) as executor:
+            registration_future = executor.submit(
+                get_domain_info, domain
+            )
+
+            dns_future = executor.submit(
+                get_dns_info, domain, "cloudflare"
+            )
+
+            infrastructure_future = executor.submit(
+                get_infrastructure_info, domain
+            )
+
+            registration_data = registration_future.result()
+            dns_data = dns_future.result()
+            infrastructure = infrastructure_future.result()
 
         return {
             **dns_data,

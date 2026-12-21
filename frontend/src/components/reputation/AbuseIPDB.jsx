@@ -1,3 +1,4 @@
+import ErrorNotice from '../shared/ErrorNotice'
 import { formatDateTime } from '../../utils/formatters'
 
 function date(value) {
@@ -36,7 +37,7 @@ export default function AbuseIPDB({ expanded, onToggle, addresses, selectedIP, o
           <button type="button" className="rep-refresh" title="Refresh IP report" aria-label="Refresh IP report" disabled={pending || !consent || !report?.ip || report.ip !== selectedIP} onClick={() => onLookup(report.ip, true)}>↻</button>
         </div>
         {pending && <p className="pending">Retrieving IP reputation…</p>}
-        {report && report.status !== 'ok' && <p className="pending">{report.error || 'No report available'}</p>}
+        {report && report.status !== 'ok' && (report.error ? <ErrorNotice message={report.error} /> : <p className="pending">No report available</p>)}
         {report?.status === 'ok' && <>
           <p className="data-source">Checked IP: {report.ip} · {report.cached ? 'Cached' : 'Live lookup'}</p>
           <div className="info-grid">

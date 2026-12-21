@@ -1,3 +1,4 @@
+import ErrorNotice from '../shared/ErrorNotice'
 import { apiRequest } from '../../api/client'
 import { useState } from 'react'
 
@@ -164,7 +165,7 @@ function DNSSecurity({ domain }) {
       </button>
 
       {error && (
-        <p className="error">{error}</p>
+        <ErrorNotice message={error} />
       )}
 
       <div className="info-grid dns-security-grid">

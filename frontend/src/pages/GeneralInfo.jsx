@@ -1,3 +1,4 @@
+import ErrorNotice from '../components/shared/ErrorNotice'
 import { useState, useEffect } from 'react'
 import { useParams } from 'react-router'
 
@@ -53,7 +54,7 @@ function GeneralInfo() {
     <div className="general-info">
 
       {loading && <p>Retrieving domain information...</p>}
-      {error && <p className="error">{error}</p>}
+      {error && <ErrorNotice message={error} />}
 
       <DomainRegistration
         registration={data?.registration}

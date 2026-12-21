@@ -1,3 +1,4 @@
+import ErrorNotice from '../shared/ErrorNotice'
 
 import { useState } from 'react'
 
@@ -82,7 +83,7 @@ function DNSComparison({ domain, resolutionSource }) {
       </button>
 
       {error && (
-        <p className="error">{error}</p>
+        <ErrorNotice message={error} />
       )}
 
       {result && (

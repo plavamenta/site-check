@@ -1,3 +1,4 @@
+import ErrorNotice from '../shared/ErrorNotice'
 function SecurityTarget({
   targetURL,
   onTargetChange,
@@ -66,7 +67,7 @@ function SecurityTarget({
           under Client-Side Analysis.
         </p>
 
-        {error && <p className="error">{error}</p>}
+        {error && <ErrorNotice message={error} />}
       </div>
     </section>
   )

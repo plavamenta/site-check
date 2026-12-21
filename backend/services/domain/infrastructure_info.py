@@ -112,12 +112,26 @@ def get_infrastructure_info(domain):
     prioritized = prioritize_addresses(resolvers, public_addresses, ip_sources)
     selected = prioritized[:MAX_ANALYZED_IPS]
 
-    hosting = get_hosting_info(selected)
-
-    with ThreadPoolExecutor(max_workers=4) as executor:
-        tls_results = list(
-            executor.map(lambda ip: analyze_tls(domain, ip), selected)
+    with (
+        ThreadPoolExecutor(max_workers=1) as hosting_executor,
+        ThreadPoolExecutor(max_workers=4) as tls_executor
+    ):
+        hosting_future = hosting_executor.submit(
+            get_hosting_info,
+            selected
         )
+
+        tls_futures = [
+            tls_executor.submit(analyze_tls, domain, address)
+            for address in selected
+        ]
+
+        hosting = hosting_future.result()
+
+        tls_results = [
+             future.result()
+            for future in tls_futures
+        ]
 
     tls_by_ip = dict(zip(selected, tls_results))
     hosting_by_ip = {

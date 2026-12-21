@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { apiRequest } from '../api/client'
+import { getDiscovery } from '../api/discovery'
 
 function useVirusTotal(domain, consent) {
   const [url, setUrl] = useState('https://' + domain + '/')
@@ -72,10 +73,7 @@ function useAbuseIPDB(domain, consent) {
       let target = ip
 
       if (!target) {
-        const data = await apiRequest(
-          `/api/discovery/${encodeURIComponent(domain)}`,
-          { errorMessage: 'IP discovery failed' }
-        )
+        const data = await getDiscovery(domain, { refresh })
 
         const ips = [...new Set(data.public_addresses || [])]
         setAddresses(ips)

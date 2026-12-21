@@ -219,3 +219,16 @@
   margin-top: 16px;
   margin-bottom: 0;
 }
+
+/* Shared API error notices */
+.editorial-dashboard .error-notice {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--ed-inner, #484b55);
+  border-left: 3px solid var(--ed-pink, #f38c9b);
+  background: rgba(243, 140, 155, .07);
+  color: #ffc0c8;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}

@@ -1,3 +1,4 @@
+import ErrorNotice from '../shared/ErrorNotice'
 import { apiRequest } from '../../api/client'
 import { formatDateTime } from '../../utils/formatters'
 import { useState } from 'react'
@@ -173,7 +174,7 @@ function formatDate(value) {
       )}
 
       {error && (
-        <p className="error">{error}</p>
+        <ErrorNotice message={error} />
       )}
 
       {result && result.ip === currentIP && (

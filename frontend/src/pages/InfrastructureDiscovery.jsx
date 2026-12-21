@@ -1,3 +1,4 @@
+import ErrorNotice from '../components/shared/ErrorNotice'
 import { useState, useEffect } from 'react'
 import { useParams } from 'react-router'
 
@@ -5,6 +6,7 @@ import Subdomains from '../components/discovery/Subdomains'
 import ReverseIP from '../components/discovery/ReverseIP'
 import DomainPanel from '../components/domain/DomainPanel'
 import { apiRequest } from '../api/client'
+import { getDiscovery } from '../api/discovery'
 
 import '../styles/editorial-domain.css'
 import '../styles/editorial-discovery.css'
@@ -20,13 +22,9 @@ function InfrastructureDiscovery() {
 
   async function fetchAddresses() {
     try {
-      const data = await apiRequest(
-        `/api/discovery/${encodeURIComponent(domain)}`,
-        {
-          signal: controller.signal,
-          errorMessage: 'IP discovery failed'
-        }
-      )
+      const data = await getDiscovery(domain, { signal: controller.signal })
+
+
 
       if (!controller.signal.aborted) {
         setResult({ domain, data })
@@ -95,9 +93,7 @@ function InfrastructureDiscovery() {
 
         ) : current?.error ? (
 
-          <p className="error">
-            {current.error}
-          </p>
+          <ErrorNotice message={current.error} />
 
         ) : (
 
