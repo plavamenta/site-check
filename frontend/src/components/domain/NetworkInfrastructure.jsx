@@ -33,8 +33,8 @@ function NetworkInfrastructure({ data, loading, error }) {
     if (!tlsSummary) return 'Not available'
 
     return [
-      `${tlsSummary.valid} valid`,
-      `${tlsSummary.invalid} invalid`,
+      `${tlsSummary.valid} verified`,
+      `${tlsSummary.invalid} verification failed`,
       `${tlsSummary.unavailable} unavailable`,
       `${tlsSummary.not_checked} not checked`,
       `${tlsSummary.blocked} blocked`

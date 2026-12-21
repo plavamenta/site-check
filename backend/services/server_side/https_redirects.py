@@ -88,6 +88,9 @@ def trace_redirects(start_url, responses):
 
     downgrade = False
     hostname_change = False
+    www_hostname_change = False
+    other_hostname_change = False
+    https_upgrade = False
     redirect_loop = False
 
     blocked = False
@@ -200,15 +203,36 @@ def trace_redirects(start_url, responses):
                 next_url
             )
 
-            # Hostname changes.
-
-            if target.hostname != current.hostname:
-
-                hostname_change = True
+            # HTTPS upgrades are distinct from hostname changes.
+            if current.scheme == "http" and target.scheme == "https":
+                https_upgrade = True
 
                 findings.append({
-                    "type": "Hostname change",
+                    "type": "HTTPS upgrade",
                     "severity": "info",
+                    "destination": display_url(next_url)
+                })
+
+            if target.hostname and target.hostname != current.hostname:
+                hostname_change = True
+
+                is_www_change = (
+                    target.hostname == f"www.{current.hostname}"
+                    or current.hostname == f"www.{target.hostname}"
+                )
+
+                if is_www_change:
+                    www_hostname_change = True
+                else:
+                    other_hostname_change = True
+
+                findings.append({
+                    "type": (
+                        "WWW hostname change"
+                        if is_www_change
+                        else "Hostname change"
+                    ),
+                    "severity": "info" if is_www_change else "warning",
                     "destination": display_url(next_url)
                 })
 
@@ -321,6 +345,9 @@ def trace_redirects(start_url, responses):
 
         "downgrade": downgrade,
         "hostname_change": hostname_change,
+        "www_hostname_change": www_hostname_change,
+        "other_hostname_change": other_hostname_change,
+        "https_upgrade": https_upgrade,
         "redirect_loop": redirect_loop,
 
         "blocked": blocked,
@@ -396,6 +423,19 @@ def get_https_redirects(domain, path="/"):
         "hostname_change": (
             http_report["hostname_change"]
             or https_report["hostname_change"]
+        ),
+
+        "www_hostname_change": (
+            http_report["www_hostname_change"]
+            or https_report["www_hostname_change"]
+        ),
+        "other_hostname_change": (
+            http_report["other_hostname_change"]
+            or https_report["other_hostname_change"]
+        ),
+        "https_upgrade": (
+            http_report["https_upgrade"]
+            or https_report["https_upgrade"]
         ),
 
         "redirect_loop": (

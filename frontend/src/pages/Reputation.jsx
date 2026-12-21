@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router'
 
 import { useReputation } from '../hooks/useReputation'
@@ -17,6 +17,9 @@ function ReputationDashboard({ domain }) {
   const [urlhausExpanded, setUrlhausExpanded] = useState(false)
   const [urlscanExpanded, setUrlscanExpanded] = useState(false)
 
+  const pageRef = useRef(null)
+  const [scrollRequest, setScrollRequest] = useState(null)
+
   const {
     virusTotal,
     abuse,
@@ -26,8 +29,58 @@ function ReputationDashboard({ domain }) {
     checkReputation
   } = useReputation(domain, consent)
 
+  // Scroll only after React has rendered the expanded panel.
+  useEffect(() => {
+    if (!scrollRequest) return
+
+    const panel = pageRef.current?.querySelector(
+      `.rep-provider.rep-${scrollRequest.provider}`
+    )
+
+    if (!panel) return
+
+    panel.querySelector('.rep-panel-toggle')?.focus({
+      preventScroll: true
+    })
+
+    const reduceMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    ).matches
+
+    panel.scrollIntoView({
+      behavior: reduceMotion ? 'auto' : 'smooth',
+      block: 'start'
+    })
+  }, [scrollRequest])
+
+  function openProvider(provider, kind) {
+    switch (provider) {
+      case 'virustotal':
+        virusTotal.setActive(kind)
+        setExpanded(true)
+        break
+
+      case 'abuseipdb':
+        setAbuseExpanded(true)
+        break
+
+      case 'urlhaus':
+        setUrlhausExpanded(true)
+        break
+
+      case 'urlscan':
+        setUrlscanExpanded(true)
+        break
+
+      default:
+        return
+    }
+
+    setScrollRequest({ provider })
+  }
+
   return (
-    <div className="reputation-page">
+    <div className="reputation-page" ref={pageRef}>
       <section className="panel">
         <h3>Intelligence Summary</h3>
 
@@ -58,17 +111,14 @@ function ReputationDashboard({ domain }) {
           pending={virusTotal.pending}
           abuse={abuse.report}
           abusePending={abuse.pending}
-          onAbuseOpen={() => setAbuseExpanded(true)}
+          onAbuseOpen={() => openProvider('abuseipdb')}
           urlhaus={urlhaus.report}
           urlhausPending={urlhaus.pending}
-          onURLhausOpen={() => setUrlhausExpanded(true)}
+          onURLhausOpen={() => openProvider('urlhaus')}
           urlscan={urlscan.report}
           urlscanPending={urlscan.pending}
-          onURLScanOpen={() => setUrlscanExpanded(true)}
-          onOpen={kind => {
-            virusTotal.setActive(kind)
-            setExpanded(true)
-          }}
+          onURLScanOpen={() => openProvider('urlscan')}
+          onOpen={kind => openProvider('virustotal', kind)}
         />
 
         <p className="data-source">

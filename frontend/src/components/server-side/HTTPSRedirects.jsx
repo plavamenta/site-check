@@ -5,6 +5,8 @@ function HTTPSRedirects({ report, loading }) {
   const [active, setActive] = useState('http')
 
   const selected = report?.[active]
+  const otherHostnameChange =
+    report?.other_hostname_change ?? report?.hostname_change
 
   // ==================== DISPLAY HELPERS ====================
 
@@ -60,7 +62,10 @@ function HTTPSRedirects({ report, loading }) {
     },
     {
       label: 'HTTP to HTTPS',
-      value: displayBoolean(report?.http_to_https)
+      value: report?.http_to_https !== true &&
+        report?.http?.https_upgrade === true
+        ? <span className="web-review">Redirect observed</span>
+        : displayBoolean(report?.http_to_https)
     },
     {
       label: 'HTTPS Downgrade Observed',
@@ -70,11 +75,20 @@ function HTTPSRedirects({ report, loading }) {
       )
     },
     {
-      label: 'Hostname Change',
-      value: displayBoolean(
-        report?.hostname_change,
-        true
+      label: 'WWW Redirect',
+      value: (
+        <span className="web-unknown">
+          {report?.www_hostname_change === true
+            ? 'Yes'
+            : report?.www_hostname_change === false
+              ? 'No'
+              : 'Unknown'}
+        </span>
       )
+    },
+    {
+      label: 'Other Hostname Change',
+      value: displayBoolean(otherHostnameChange, true)
     },
     {
       label: 'Redirect Loop Detected',
