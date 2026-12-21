@@ -1,4 +1,4 @@
-
+import { apiRequest } from '../../api/client'
 import { useState, useEffect } from 'react'
 
 function DNSRecords({ domain }) {
@@ -6,65 +6,33 @@ function DNSRecords({ domain }) {
   const [resolver, setResolver] = useState('cloudflare')
   const [result, setResult] = useState(null)
 
-  useEffect(() => {
+useEffect(() => {
+  const controller = new AbortController()
 
-    const controller = new AbortController()
-
-    async function fetchRecords() {
-
-      try {
-
-        const response = await fetch(
-          `/api/dns-records/${encodeURIComponent(domain)}?resolver=${encodeURIComponent(resolver)}`,
-          {
-            signal: controller.signal
-          }
-        )
-
-        if (!response.ok) {
-
-          throw new Error(
-            `DNS lookup failed: HTTP ${response.status}`
-          )
-
+  async function fetchRecords() {
+    try {
+      const data = await apiRequest(
+        `/api/dns-records/${encodeURIComponent(domain)}?resolver=${encodeURIComponent(resolver)}`,
+        {
+          signal: controller.signal,
+          errorMessage: 'DNS lookup failed'
         }
+      )
 
-        const data = await response.json()
-
-        if (!controller.signal.aborted) {
-
-          setResult({
-            domain,
-            resolver,
-            data
-          })
-
-        }
-
-      } catch (err) {
-
-        if (
-          err.name !== 'AbortError' &&
-          !controller.signal.aborted
-        ) {
-
-          setResult({
-            domain,
-            resolver,
-            error: err.message
-          })
-
-        }
-
+      if (!controller.signal.aborted) {
+        setResult({ domain, resolver, data })
       }
-
+    } catch (err) {
+      if (err.name !== 'AbortError' && !controller.signal.aborted) {
+        setResult({ domain, resolver, error: err.message })
+      }
     }
+  }
 
-    fetchRecords()
+  fetchRecords()
 
-    return () => controller.abort()
-
-  }, [domain, resolver])
+  return () => controller.abort()
+}, [domain, resolver])
 
 
   const current =

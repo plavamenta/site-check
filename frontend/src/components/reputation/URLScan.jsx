@@ -1,9 +1,9 @@
+import { formatDateTime } from '../../utils/formatters'
+
 function formatDate(value) {
-  if (!value) return 'Not available'
-  const date = new Date(value)
-  return Number.isNaN(date.getTime())
-    ? 'Not available'
-    : date.toLocaleString('en-GB', { timeZone: 'UTC' }) + ' UTC'
+  return formatDateTime(value, {
+    utc: true
+  })
 }
 
 function verdict(value) {

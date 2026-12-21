@@ -1,0 +1,221 @@
+/* Shared panels, cards, tables, and status styles */
+
+.panel {
+  background: #131e30;
+  border: 1px solid #273449;
+  padding: 24px;
+  border-radius: 12px;
+  margin-bottom: 24px;
+}
+
+.panel h3 {
+  margin-top: 0;
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.info-card {
+  background: #1b283b;
+  padding: 16px;
+  border-radius: 8px;
+  min-width: 0;
+}
+
+.info-card span {
+  display: block;
+  color: #94a3b8;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+
+.pending {
+  color: #94a3b8;
+}
+
+@media (max-width: 700px) {
+  .dashboard {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    width: 100%;
+  }
+
+  .dashboard-content {
+    padding: 16px;
+  }
+
+  .sidebar nav {
+    display: flex;
+    gap: 8px;
+  }
+
+}
+.dns-table-wrapper {
+  overflow-x: auto;
+}
+
+.dns-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.dns-table th {
+  background: #1b283b;
+  color: #94a3b8;
+  padding: 14px;
+  font-size: 13px;
+}
+
+.dns-table td {
+  padding: 14px;
+  border-bottom: 1px solid #273449;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.dns-table td:first-child {
+  color: #60a5fa;
+  font-weight: bold;
+  width: 80px;
+}
+
+.dns-table tr:hover td {
+  background: #1b283b;
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.section-heading h3 {
+  margin: 0;
+}
+
+.ssl-badge {
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ssl-valid {
+  background: #14532d;
+  color: #86efac;
+}
+
+.ssl-invalid {
+  background: #7f1d1d;
+  color: #fca5a5;
+}
+
+.ssl-unknown {
+  background: #334155;
+  color: #cbd5e1;
+}
+
+.san-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.san-item {
+  background: #1b283b;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* Information cards */
+
+.info-card strong {
+  display: block;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+.dns-table td {
+  white-space: pre-line;
+  line-height: 1.6;
+}
+
+/* Domain status */
+
+.panel-description {
+  color: #94a3b8;
+  font-size: 14px;
+  margin-bottom: 20px;
+}
+
+.status-count {
+  background: #1b283b;
+  color: #94a3b8;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+}
+
+/* Responsive layout */
+
+@media (max-width: 1000px) {
+  .info-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .info-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* IP Intelligence */
+
+.ip-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.ip-table th {
+  padding: 14px;
+  background: #1b283b;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.ip-table td {
+  padding: 14px;
+  border-bottom: 1px solid #273449;
+  overflow-wrap: anywhere;
+}
+
+.ip-table tr:hover td {
+  background: #1b283b;
+}
+
+.ip-address {
+  font-family: monospace;
+  color: #93c5fd;
+}
+
+.data-source {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 16px;
+  margin-bottom: 0;
+}
