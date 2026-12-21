@@ -3,6 +3,15 @@ import DomainPanel from './DomainPanel'
 import InfoGrid from './InfoGrid'
 import { formatDateOnly } from '../../utils/formatters'
 
+function getTLSStatus(ssl) {
+  if (!ssl) return null
+  if (ssl.valid === true) return 'Verified'
+  if (ssl.valid === false) {
+    return ssl.verification_reason || 'Verification failed'
+  }
+  return ssl.status || 'Not checked'
+}
+
 function TLSCertificates({ domain, endpoints, loading, error }) {
   const [selectedIP, setSelectedIP] = useState(null)
 
@@ -19,6 +28,9 @@ function TLSCertificates({ domain, endpoints, loading, error }) {
     || endpoints[0]
 
   const ssl = currentEndpoint?.ssl
+  const certificateReceived =
+    ssl?.certificate_present ??
+    (ssl?.fingerprint_sha256 ? true : null)
 
   function displaySSL(value) {
     if (loading) return 'Checking...'
@@ -34,6 +46,16 @@ function TLSCertificates({ domain, endpoints, loading, error }) {
   }
 
   const sslFields = [
+    {
+      label: 'Certificate Received',
+      value: displaySSL(
+        certificateReceived === true
+          ? 'Yes'
+          : certificateReceived === false
+            ? 'No'
+            : 'Not confirmed'
+      )
+    },
     { label: 'Subject', value: displaySSL(ssl?.subject) },
     { label: 'Issuer', value: displaySSL(ssl?.issuer) },
     { label: 'Days Remaining', value: displaySSL(ssl?.days_remaining) },
@@ -81,7 +103,7 @@ function TLSCertificates({ domain, endpoints, loading, error }) {
                 ? 'ssl-invalid'
                 : 'ssl-unknown'
           }`}>
-            {displaySSL(ssl?.status)}
+            {displaySSL(getTLSStatus(ssl))}
           </span>
         </div>
 
@@ -96,7 +118,7 @@ function TLSCertificates({ domain, endpoints, loading, error }) {
             >
               {endpoints.map(item => (
                 <option key={item.ip} value={item.ip}>
-                  {item.ip} — {item.ssl?.status || 'Not checked'}
+                  {item.ip} — {getTLSStatus(item.ssl) || 'Not checked'}
                 </option>
               ))}
             </select>
@@ -111,7 +133,23 @@ function TLSCertificates({ domain, endpoints, loading, error }) {
           </div>
         )}
 
-        {ssl?.error && <p className="pending">{ssl.error}</p>}
+        {ssl?.error && (
+          <p className="pending">
+            {ssl.valid === false ? 'Verification failed: ' : ''}
+            {ssl.error}
+            {ssl.verification_code != null
+              ? ` (code ${ssl.verification_code})`
+              : ''}
+          </p>
+        )}
+
+        {ssl?.verification_reason === 'Issuer chain not verified' && (
+          <p className="pending">
+            The backend could not establish a trusted issuer chain.
+            An intermediate certificate may be missing, or the
+            required issuer may not be available in the local trust store.
+          </p>
+        )}
 
         <InfoGrid fields={sslFields} />
 

@@ -3,10 +3,24 @@ function SecurityOverview({ result, loading, onOpen }) {
   const headers = result?.summary
   const cookies = result?.cookie_security?.summary
   const redirects = result?.https_redirects
+  const otherHostnameChange =
+    redirects?.other_hostname_change ?? redirects?.hostname_change
+  const wwwHostnameChange = redirects?.www_hostname_change
+  const upgradeObserved = redirects?.http?.https_upgrade === true
 
   // ==================== SUMMARY ROWS ====================
 
   const rows = [
+    {
+      name: 'Response Access',
+      panel: 'redirects',
+      value: result?.access_status ?? '—',
+      status: !result?.access_status
+        ? 'Unknown'
+        : result.status === 'partial'
+          ? 'Incomplete'
+          : 'Available'
+    },
     {
       name: 'HTTP Security Headers',
       panel: 'headers',
@@ -52,18 +66,50 @@ function SecurityOverview({ result, loading, onOpen }) {
     },
     
     {
-      name: 'Hostname Changed',
+      name: 'HTTP to HTTPS',
       panel: 'redirects',
-      value: redirects?.hostname_change === true
+      value: redirects?.http_to_https === true
         ? 'Yes'
-        : redirects?.hostname_change === false
+        : upgradeObserved
+          ? 'Redirect observed'
+          : redirects?.http_to_https === false
             ? 'No'
             : '—',
-      status: redirects?.hostname_change === true
-        ? 'Review required'
-        : redirects?.hostname_change === false
-            ? 'Not detected'
+      status: redirects?.http_to_https === true
+        ? 'Detected'
+        : upgradeObserved
+          ? 'Incomplete'
+          : redirects?.http_to_https === false
+            ? 'Review required'
             : 'Unknown'
+    },
+    {
+      name: 'WWW Redirect',
+      panel: 'redirects',
+      value: wwwHostnameChange === true
+        ? 'Yes'
+        : wwwHostnameChange === false
+          ? 'No'
+          : '—',
+      status: wwwHostnameChange === true
+        ? 'Informational'
+        : wwwHostnameChange === false
+          ? 'Not detected'
+          : 'Unknown'
+    },
+    {
+      name: 'Other Hostname Change',
+      panel: 'redirects',
+      value: otherHostnameChange === true
+        ? 'Yes'
+        : otherHostnameChange === false
+          ? 'No'
+          : '—',
+      status: otherHostnameChange === true
+        ? 'Review required'
+        : otherHostnameChange === false
+          ? 'Not detected'
+          : 'Unknown'
     },
 
     {
@@ -77,7 +123,7 @@ function SecurityOverview({ result, loading, onOpen }) {
         : redirects.redirect_loop ||
           redirects.https_downgrade ||
           redirects.blocked_destination ||
-          redirects.hostname_change
+          otherHostnameChange
           ? 'Review required'
           : redirects.http?.completed &&
             redirects.https?.completed
@@ -217,7 +263,8 @@ function SecurityOverview({ result, loading, onOpen }) {
 
           )}
 
-          {result.http_status != null &&
+          {!result.access_status &&
+            result.http_status != null &&
             result.http_status >= 400 && (
 
               <p className="pending">

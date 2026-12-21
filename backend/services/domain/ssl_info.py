@@ -5,6 +5,31 @@ from services.common.network import is_public_ip
 from services.domain.certificate_info import extract_certificate_info
 
 
+def classify_verification_error(error):
+    code = error.verify_code
+    message = error.verify_message.lower()
+
+    if code in (2, 20, 21):
+        return "Issuer chain not verified"
+
+    if code in (18, 19):
+        return "Self-signed certificate not trusted"
+
+    if code == 9:
+        return "Certificate not yet valid"
+
+    if code == 10:
+        return "Certificate expired"
+
+    if code == 23:
+        return "Certificate revoked"
+
+    if "hostname mismatch" in message or "ip address mismatch" in message:
+        return "Hostname mismatch"
+
+    return "Certificate verification failed"
+
+
 def retrieve_certificate(domain, address, verify=True):
 
     context = ssl.create_default_context()
@@ -52,6 +77,7 @@ def retrieve_certificate(domain, address, verify=True):
 
                 "connected_ip": address,
 
+                "certificate_present": True,
                 "metadata_verified": verify
             })
 
@@ -80,7 +106,9 @@ def get_ssl_info(domain, addresses):
         "tls_version": None,
         "cipher": None,
         "connected_ip": None,
+        "certificate_present": None,
         "metadata_verified": None,
+        "verification_reason": None,
         "verification_code": None,
         "verification_error": None,
         "metadata_error": None,
@@ -135,6 +163,7 @@ def get_ssl_info(domain, addresses):
                 "status": "Invalid",
                 "valid": False,
                 "connected_ip": address,
+                "verification_reason": classify_verification_error(error),
 
                 "verification_code": (
                     error.verify_code
