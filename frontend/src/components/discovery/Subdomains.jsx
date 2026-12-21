@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { apiRequest } from '../../api/client'
 
 function Subdomains({ domain }) {
 
@@ -13,48 +14,35 @@ function Subdomains({ domain }) {
   const pageSize = 15
 
   useEffect(() => {
+  const controller = new AbortController()
 
-    const controller = new AbortController()
-
-    async function fetchSubdomains() {
-
-      try {
-
-        const response = await fetch(
-          `/api/subdomains/${encodeURIComponent(domain)}`,
-          { signal: controller.signal }
-        )
-
-        const data = await response.json()
-
-        if (!response.ok) {
-          throw new Error(
-            data.detail || 'Subdomain lookup failed'
-          )
+  async function fetchSubdomains() {
+    try {
+      const data = await apiRequest(
+        `/api/subdomains/${encodeURIComponent(domain)}`,
+        {
+          signal: controller.signal,
+          errorMessage: 'Subdomain lookup failed'
         }
+      )
 
+      if (!controller.signal.aborted) {
         setResult(data)
-
-      } catch (err) {
-
-        if (err.name !== 'AbortError') {
-
-          setResult({
-            subdomains: [],
-            error: err.message
-          })
-
-        }
-
       }
-
+    } catch (err) {
+      if (err.name !== 'AbortError' && !controller.signal.aborted) {
+        setResult({
+          subdomains: [],
+          error: err.message
+        })
+      }
     }
+  }
 
-    fetchSubdomains()
+  fetchSubdomains()
 
-    return () => controller.abort()
-
-  }, [domain])
+  return () => controller.abort()
+}, [domain])
 
   const loading = !result
 
@@ -81,63 +69,44 @@ function Subdomains({ domain }) {
   // DNS verification
 
   async function handleVerify() {
-
-    if (verifying || !visibleSubdomains.length) {
-      return
-    }
-
-    setVerifying(true)
-    setVerifyError(null)
-
-    try {
-
-      const response = await fetch(
-        `/api/subdomains/${encodeURIComponent(domain)}/verify`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            hostnames: visibleSubdomains
-          })
-        }
-      )
-
-      const data = await response.json()
-
-      if (!response.ok) {
-
-        throw new Error(
-          typeof data.detail === 'string'
-            ? data.detail
-            : 'DNS verification failed'
-        )
-
-      }
-
-      const updates = {}
-
-      for (const item of data.results) {
-        updates[item.domain] = item
-      }
-
-      setVerification((previous) => ({
-        ...previous,
-        ...updates
-      }))
-
-    } catch (err) {
-
-      setVerifyError(err.message)
-
-    } finally {
-
-      setVerifying(false)
-
-    }
-
+  if (verifying || !visibleSubdomains.length) {
+    return
   }
+
+  setVerifying(true)
+  setVerifyError(null)
+
+  try {
+    const data = await apiRequest(
+      `/api/subdomains/${encodeURIComponent(domain)}/verify`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          hostnames: visibleSubdomains
+        }),
+        errorMessage: 'DNS verification failed'
+      }
+    )
+
+    const updates = {}
+
+    for (const item of data.results) {
+      updates[item.domain] = item
+    }
+
+    setVerification(previous => ({
+      ...previous,
+      ...updates
+    }))
+  } catch (err) {
+    setVerifyError(err.message)
+  } finally {
+    setVerifying(false)
+  }
+}
 
   function getStatusClass(status) {
 

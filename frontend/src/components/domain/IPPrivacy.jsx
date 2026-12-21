@@ -1,4 +1,5 @@
-
+import { apiRequest } from '../../api/client'
+import { formatDateTime } from '../../utils/formatters'
 import { useState } from 'react'
 
 function IPPrivacy({ addresses = [] }) {
@@ -15,43 +16,29 @@ function IPPrivacy({ addresses = [] }) {
     : uniqueAddresses[0] || ''
 
   async function handleLookup() {
+  if (!currentIP || loading) return
 
-    if (!currentIP || loading) return
+  setLoading(true)
+  setError(null)
+  setResult(null)
 
-    setLoading(true)
-    setError(null)
-    setResult(null)
+  try {
+    const data = await apiRequest(
+      `/api/ip-privacy/${encodeURIComponent(currentIP)}`,
+      { errorMessage: 'IP privacy lookup failed' }
+    )
 
-    try {
-
-      const response = await fetch(
-        `/api/ip-privacy/${encodeURIComponent(currentIP)}`
-      )
-
-      const data = await response.json()
-
-      if (!response.ok || data.error) {
-
-        throw new Error(
-          data.error ||
-          data.detail ||
-          'IP privacy lookup failed'
-        )
-
-      }
-
-      setResult(data)
-
-    } catch (err) {
-
-      setError(err.message)
-
-    } finally {
-
-      setLoading(false)
-
+    if (data.error) {
+      throw new Error(data.error)
     }
+
+    setResult(data)
+  } catch (err) {
+    setError(err.message)
+  } finally {
+    setLoading(false)
   }
+}
 
   function displayStatus(value) {
 
@@ -82,25 +69,14 @@ function IPPrivacy({ addresses = [] }) {
     )
   }
 
-  function formatDate(value) {
-
-    if (!value) return '—'
-
-    const date = new Date(value)
-
-    if (Number.isNaN(date.getTime())) {
-      return 'Not available'
-    }
-
-    return date.toLocaleString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: 'UTC'
-    }) + ' UTC'
-  }
+function formatDate(value) {
+  return formatDateTime(value, {
+    utc: true,
+    compact: true,
+    fallback: '—',
+    invalidFallback: 'Not available'
+  })
+}
 
   const fields = [
     {

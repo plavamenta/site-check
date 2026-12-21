@@ -1,9 +1,10 @@
 import { useState } from 'react'
+import { formatDateTime } from '../../utils/formatters'
 
 function formatDate(value) {
-  if (typeof value !== 'number') return 'Not available'
-  const date = new Date(value * 1000)
-  return Number.isNaN(date.getTime()) ? 'Not available' : date.toLocaleString('en-GB')
+  return formatDateTime(value, {
+    unixSeconds: true
+  })
 }
 
 function defang(value) {

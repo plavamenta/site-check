@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { apiRequest } from '../../api/client'
+import { formatDateOnly } from '../../utils/formatters'
 
 function ReverseIP({ addresses = [] }) {
 
@@ -14,57 +16,33 @@ function ReverseIP({ addresses = [] }) {
     : uniqueAddresses[0] || ''
 
   function formatDate(value) {
-
-    if (!value) return 'Not available'
-
-    const date = new Date(value)
-
-    if (Number.isNaN(date.getTime())) {
-      return 'Not available'
-    }
-
-    return date.toLocaleDateString('en-GB', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'UTC'
-    })
+    return formatDateOnly(value, { month: 'short' })
   }
 
   async function handleLookup() {
+  if (!currentIP || loading) return
 
-    if (!currentIP || loading) return
+  setLoading(true)
+  setError(null)
+  setResult(null)
 
-    setLoading(true)
-    setError(null)
-    setResult(null)
+  try {
+    const data = await apiRequest(
+      `/api/reverse-ip/${encodeURIComponent(currentIP)}`,
+      { errorMessage: 'Reverse IP lookup failed' }
+    )
 
-    try {
-
-      const response = await fetch(
-        `/api/reverse-ip/${encodeURIComponent(currentIP)}`
-      )
-
-      const data = await response.json()
-
-      if (!response.ok || data.error) {
-        throw new Error(
-          data.error || 'Reverse IP lookup failed'
-        )
-      }
-
-      setResult(data)
-
-    } catch (err) {
-
-      setError(err.message)
-
-    } finally {
-
-      setLoading(false)
-
+    if (data.error) {
+      throw new Error(data.error)
     }
+
+    setResult(data)
+  } catch (err) {
+    setError(err.message)
+  } finally {
+    setLoading(false)
   }
+}
 
   return (
     <div className="reverse-ip-content">

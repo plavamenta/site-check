@@ -93,11 +93,19 @@ const sectionName =
 
       <main className="dashboard-content editorial-content">
         <header className="editorial-domain">
-          <div>
-            <p className="editorial-eyebrow">{sectionName.toUpperCase()}</p>
+          <div className="editorial-domain-bar">
+            <span>{sectionName.toUpperCase()}</span>
+
+              <div className="editorial-window-decor" aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </div>
+          </div>
+
+          <div className="editorial-domain-body">
             <h1>{domain}</h1>
           </div>
-          <span className="editorial-motif" aria-hidden="true">✳</span>
         </header>
         <PersistentOutlet
           key={domain}

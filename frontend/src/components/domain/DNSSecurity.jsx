@@ -1,4 +1,4 @@
-
+import { apiRequest } from '../../api/client'
 import { useState } from 'react'
 
 function DNSSecurity({ domain }) {
@@ -9,55 +9,32 @@ function DNSSecurity({ domain }) {
   const [selector, setSelector] = useState('')
 
   async function handleCheck(dkimSelector = '') {
+  if (loading) return
 
-    if (loading) return
+  setLoading(true)
+  setError(null)
 
-    setLoading(true)
-    setError(null)
+  try {
+    const params = new URLSearchParams()
 
-    try {
-
-      const params = new URLSearchParams()
-
-      if (dkimSelector) {
-        params.set('selector', dkimSelector)
-      }
-
-      const query = params.toString()
-
-      const response = await fetch(
-        `/api/dns-security/${encodeURIComponent(domain)}${query ? `?${query}` : ''}`
-      )
-
-      if (!response.ok) {
-
-        const body = await response.json().catch(
-          () => null
-        )
-
-        throw new Error(
-          typeof body?.detail === 'string'
-            ? body.detail
-            : `DNS security failed: HTTP ${response.status}`
-        )
-
-      }
-
-      const data = await response.json()
-
-      setResult(data)
-
-    } catch (err) {
-
-      setError(err.message)
-
-    } finally {
-
-      setLoading(false)
-
+    if (dkimSelector) {
+      params.set('selector', dkimSelector)
     }
 
+    const query = params.toString()
+
+    const data = await apiRequest(
+      `/api/dns-security/${encodeURIComponent(domain)}${query ? `?${query}` : ''}`,
+      { errorMessage: 'DNS security failed' }
+    )
+
+    setResult(data)
+  } catch (err) {
+    setError(err.message)
+  } finally {
+    setLoading(false)
   }
+}
 
 
   function statusClass(status) {

@@ -1,0 +1,85 @@
+import { useState } from 'react'
+import { apiRequest } from '../api/client'
+
+export function validateTargetURL(value, domain) {
+  let parsed
+
+  try {
+    parsed = new URL(value.trim())
+  } catch {
+    throw new Error('Enter a valid HTTP or HTTPS URL')
+  }
+
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    throw new Error('Only HTTP and HTTPS URLs are supported')
+  }
+
+  if (parsed.hostname.toLowerCase() !== domain.toLowerCase()) {
+    throw new Error('The URL must belong to the selected hostname')
+  }
+
+  if (
+    parsed.username ||
+    parsed.password ||
+    parsed.search ||
+    parsed.hash ||
+    parsed.port
+  ) {
+    throw new Error(
+      'Credentials, query parameters, fragments and non-standard ports are not supported in the initial URL'
+    )
+  }
+
+  return parsed
+}
+
+export function useServerSecurity(domain) {
+  const [result, setResult] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
+  const [targetURL, setTargetURL] = useState(`https://${domain}/`)
+
+  async function checkSecurity(refresh = false) {
+    if (loading) return
+
+    setError(null)
+
+    let target
+
+    try {
+      target = validateTargetURL(targetURL, domain)
+    } catch (err) {
+      setError(err.message)
+      return
+    }
+
+    setLoading(true)
+    setResult(null)
+
+    try {
+      const params = new URLSearchParams()
+      params.set('path', target.pathname || '/')
+
+      if (refresh) {
+        params.set('refresh', 'true')
+      }
+
+      const data = await apiRequest(
+        `/api/web-security/headers/${encodeURIComponent(domain)}?${params.toString()}`,
+        { errorMessage: 'Web security check failed' }
+      )
+
+      if (data.error) {
+        throw new Error(data.error)
+      }
+
+      setResult(data)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return { result, loading, error, targetURL, setTargetURL, checkSecurity }
+}

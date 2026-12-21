@@ -2,12 +2,6 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import '../styles/editorial-home.css'
 
-const features = [
-  { title: 'Domain Intelligence', color: 'mint' },
-  { title: 'Infrastructure Discovery', color: 'pink' },
-  { title: 'Security Analysis', color: 'yellow' }
-]
-
 function Home() {
   const [url, setUrl] = useState('')
   const [error, setError] = useState('')

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { formatDateTime } from '../../utils/formatters'
 
 function CookieSecurity({ report, loading }) {
 
@@ -57,20 +58,7 @@ function CookieSecurity({ report, loading }) {
     return 'web-unknown'
   }
 
-  function formatDate(value) {
 
-    if (!value) return '—'
-
-    const date = new Date(value)
-
-    if (Number.isNaN(date.getTime())) {
-      return 'Not available'
-    }
-
-    return date.toLocaleString('en-GB', {
-      timeZone: 'UTC'
-    }) + ' UTC'
-  }
 
   // ==================== COOKIE SECURITY PANEL ====================
 
@@ -162,7 +150,6 @@ function CookieSecurity({ report, loading }) {
                       }
                       displayFlag={displayFlag}
                       statusClass={statusClass}
-                      formatDate={formatDate}
                     />
 
                   ))}
@@ -199,8 +186,7 @@ function CookieRow({
   expanded,
   onToggle,
   displayFlag,
-  statusClass,
-  formatDate
+  statusClass
 }) {
 
   const details = [
@@ -240,7 +226,11 @@ function CookieRow({
     },
     {
       label: 'Expires',
-      value: formatDate(cookie.expires)
+      value: formatDateTime(cookie.expires, {
+      utc: true,
+      fallback: '—',
+      invalidFallback: 'Not available'
+      })
     },
     {
       label: 'Max-Age',
