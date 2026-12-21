@@ -1,43 +1,19 @@
-
 import dns.resolver
 import dns.exception
-import socket
 
 
-DNS_RESOLVERS = {
-    "cloudflare": {
-        "name": "Cloudflare",
-        "address": "1.1.1.1"
-    },
-    "google": {
-        "name": "Google",
-        "address": "8.8.8.8"
-    },
-    "quad9": {
-        "name": "Quad9",
-        "address": "9.9.9.9"
-    },
-    "opendns": {
-        "name": "OpenDNS",
-        "address": "208.67.222.222"
-    },
-    "system": {
-        "name": "System DNS",
-        "address": None
-    }
-}
+from services.dns.resolver import (
+    DNS_RESOLVERS,
+    create_named_resolver,
+    get_system_answers
+)
 
 
 def get_system_addresses(domain):
 
     try:
 
-        answers = socket.getaddrinfo(
-            domain,
-            443,
-            family=socket.AF_UNSPEC,
-            type=socket.SOCK_STREAM
-        )
+        answers = get_system_answers(domain)
 
         return list(dict.fromkeys(
             item[4][0]
@@ -70,24 +46,11 @@ def get_dns_info(domain, resolver_name="cloudflare"):
         "SOA"
     ]
 
-    if resolver_name == "system":
-
-        resolver = dns.resolver.Resolver(
-            configure=True
-        )
-
-    else:
-
-        resolver = dns.resolver.Resolver(
-            configure=False
-        )
-
-        resolver.nameservers = [
-            selected["address"]
-        ]
-
-    resolver.timeout = 3
-    resolver.lifetime = 5
+    resolver = create_named_resolver(
+        resolver_name,
+        timeout=3,
+        lifetime=5
+    )
 
     for record_type in record_types:
 

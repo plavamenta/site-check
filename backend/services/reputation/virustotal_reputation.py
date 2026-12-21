@@ -1,15 +1,13 @@
 import os
 import base64
 import requests
-from collections import OrderedDict
-from threading import Lock
-from time import monotonic
-from copy import deepcopy
 
 from pathlib import Path
 from datetime import datetime, timezone
 from dotenv import load_dotenv
 from urllib.parse import quote
+
+from services.reputation.cache import ReputationCache
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
@@ -98,27 +96,13 @@ def _fetch_virustotal_reputation(target: str, kind: str = "domain"):
     except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError):
         return {**result, "status": "error", "error": "VirusTotal lookup failed"}
 
-CACHE_TTL = 20 * 60
-CACHE_MAX_ENTRIES = 256
-_cache = OrderedDict()
-_cache_lock = Lock()
+_cache = ReputationCache()
 
 
 def get_virustotal_reputation(target: str, kind: str = "domain", refresh: bool = False):
     key = (kind, target)
-    with _cache_lock:
-        now = monotonic()
-        # Remove expired entries and bound memory usage.
-        for old_key, (expires, _) in list(_cache.items()):
-            if expires <= now:
-                del _cache[old_key]
-        if not refresh and key in _cache:
-            _cache.move_to_end(key)
-            return {**deepcopy(_cache[key][1]), "cached": True}
-        report = _fetch_virustotal_reputation(target, kind)
-        if report.get("status") in ("ok", "no_data"):
-            _cache[key] = (monotonic() + CACHE_TTL, deepcopy(report))
-            _cache.move_to_end(key)
-            while len(_cache) > CACHE_MAX_ENTRIES:
-                _cache.popitem(last=False)
-        return {**report, "cached": False}
+    return _cache.get_or_fetch(
+        key,
+        lambda: _fetch_virustotal_reputation(target, kind),
+        refresh=refresh
+    )

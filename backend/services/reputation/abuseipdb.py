@@ -4,17 +4,12 @@ import requests
 from pathlib import Path
 from dotenv import load_dotenv
 from datetime import datetime, timezone
-from collections import OrderedDict
-from threading import Lock
-from time import monotonic
-from copy import deepcopy
+
+from services.reputation.cache import ReputationCache
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
-CACHE_TTL = 20 * 60
-CACHE_MAX_ENTRIES = 256
-_cache = OrderedDict()
-_lock = Lock()
+_cache = ReputationCache(cacheable_statuses=("ok",))
 
 
 def _fetch(ip):
@@ -67,18 +62,4 @@ def get_abuseipdb_reputation(ip: str, refresh: bool = False):
     if not address.is_global or address.is_multicast:
         raise ValueError("Only public unicast addresses are supported")
     ip = str(address)
-    with _lock:
-        now = monotonic()
-        for key, (expires, _) in list(_cache.items()):
-            if expires <= now:
-                del _cache[key]
-        if not refresh and ip in _cache:
-            _cache.move_to_end(ip)
-            return {**deepcopy(_cache[ip][1]), "cached": True}
-        result = _fetch(ip)
-        if result.get("status") == "ok":
-            _cache[ip] = (monotonic() + CACHE_TTL, deepcopy(result))
-            _cache.move_to_end(ip)
-            while len(_cache) > CACHE_MAX_ENTRIES:
-                _cache.popitem(last=False)
-        return {**result, "cached": False}
+    return _cache.get_or_fetch(ip, lambda: _fetch(ip), refresh=refresh)

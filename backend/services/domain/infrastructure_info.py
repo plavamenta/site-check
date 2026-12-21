@@ -1,10 +1,9 @@
-
 import ipaddress
-
 from concurrent.futures import ThreadPoolExecutor
 
+from services.common.network import is_public_ip
 from services.dns.dns_comparison import compare_dns_resolvers
-from services.domain.ssl_info import get_ssl_info, is_public_ip
+from services.domain.ssl_info import get_ssl_info
 from services.domain.hosting_info import get_hosting_info
 
 
@@ -12,135 +11,56 @@ MAX_ANALYZED_IPS = 8
 
 
 def analyze_tls(domain, address):
-
-    result = get_ssl_info(
-        domain,
-        [address]
-    )
-
-    return result
+    return get_ssl_info(domain, [address])
 
 
-def get_infrastructure_info(domain):
-
-    # Query all DNS resolvers
-
-    dns_comparison = compare_dns_resolvers(domain)
-
-    # Map every IP address to its discovery sources
-
+def collect_ip_sources(resolvers):
     ip_sources = {}
 
-    for resolver in dns_comparison["resolvers"]:
-
-        addresses = (
-            resolver["ipv4"] +
-            resolver["ipv6"]
-        )
-
-        for address in addresses:
-
+    for resolver in resolvers:
+        for address in resolver["ipv4"] + resolver["ipv6"]:
             try:
-
-                normalized = str(
-                    ipaddress.ip_address(address)
-                )
-
+                normalized = str(ipaddress.ip_address(address))
             except ValueError:
                 continue
 
-            if normalized not in ip_sources:
-                ip_sources[normalized] = []
-
+            sources = ip_sources.setdefault(normalized, [])
             source = resolver["resolver"]
 
-            if source not in ip_sources[normalized]:
-                ip_sources[normalized].append(source)
+            if source not in sources:
+                sources.append(source)
 
-    # All discovered addresses
+    return ip_sources
 
-    addresses = list(ip_sources.keys())
 
-    ipv4 = [
-        address for address in addresses
-        if ipaddress.ip_address(address).version == 4
-    ]
-
-    ipv6 = [
-        address for address in addresses
-        if ipaddress.ip_address(address).version == 6
-    ]
-
-    # Only public IP addresses can be analyzed
-
-    public_addresses = [
-        address for address in addresses
-        if is_public_ip(address)
-    ]
-
-    # Prioritize at least one address per resolver
-
+def prioritize_addresses(resolvers, public_addresses, ip_sources):
     prioritized = []
 
-    for resolver in dns_comparison["resolvers"]:
-
+    # Preserve resolver order and the selection of its first public address.
+    for resolver in resolvers:
         for address in public_addresses:
-
             if resolver["resolver"] in ip_sources[address]:
-
                 if address not in prioritized:
                     prioritized.append(address)
-
                 break
 
-    prioritized = list(dict.fromkeys(
-        prioritized + public_addresses
-    ))
+    return list(dict.fromkeys(prioritized + public_addresses))
 
-    selected = prioritized[:MAX_ANALYZED_IPS]
 
-    # Hosting and ASN information
-
-    hosting = get_hosting_info(selected)
-
-    # Individual TLS checks
-
-    with ThreadPoolExecutor(max_workers=4) as executor:
-
-        tls_results = list(
-            executor.map(
-                lambda ip: analyze_tls(domain, ip),
-                selected
-            )
-        )
-
-    tls_by_ip = dict(
-        zip(selected, tls_results)
-    )
-
-    hosting_by_ip = {
-        item["ip"]: item
-        for item in hosting["ip_details"]
-    }
-
+def build_endpoints(ip_sources, tls_by_ip, hosting_by_ip):
     endpoints = []
 
-    for address in addresses:
-
+    for address, sources in ip_sources.items():
         tls = tls_by_ip.get(address)
 
         if tls is None:
-
             if not is_public_ip(address):
-
                 tls = {
                     "status": "Blocked",
                     "valid": None,
                     "error": "Non-public IP address"
                 }
-
             else:
-
                 tls = {
                     "status": "Not checked",
                     "valid": None,
@@ -149,68 +69,74 @@ def get_infrastructure_info(domain):
 
         endpoints.append({
             "ip": address,
-
-            "ip_version": ipaddress.ip_address(
-                address
-            ).version,
-
-            "sources": ip_sources[address],
-
+            "ip_version": ipaddress.ip_address(address).version,
+            "sources": sources,
             "hosting": hosting_by_ip.get(address),
-
             "ssl": tls
         })
 
-    tls_summary = {
-        "valid": sum(
-            item["ssl"]["status"] == "Valid"
-            for item in endpoints
-        ),
+    return endpoints
 
-        "invalid": sum(
-            item["ssl"]["status"] == "Invalid"
-            for item in endpoints
-        ),
 
-        "unavailable": sum(
-            item["ssl"]["status"] == "Unavailable"
-            for item in endpoints
-        ),
-
-        "blocked": sum(
-            item["ssl"]["status"] == "Blocked"
-            for item in endpoints
-        ),
-
-        "not_checked": sum(
-            item["ssl"]["status"] == "Not checked"
-            for item in endpoints
-        )
+def summarize_tls(endpoints):
+    statuses = {
+        "valid": "Valid",
+        "invalid": "Invalid",
+        "unavailable": "Unavailable",
+        "blocked": "Blocked",
+        "not_checked": "Not checked"
     }
 
     return {
-        "ipv4": ipv4,
+        key: sum(item["ssl"]["status"] == status for item in endpoints)
+        for key, status in statuses.items()
+    }
 
-        "ipv6": ipv6,
 
-        "public_addresses": public_addresses,
+def get_infrastructure_info(domain):
+    dns_comparison = compare_dns_resolvers(domain)
+    resolvers = dns_comparison["resolvers"]
+    ip_sources = collect_ip_sources(resolvers)
+    addresses = list(ip_sources)
 
-        "endpoints": endpoints,
+    ipv4 = [
+        address for address in addresses
+        if ipaddress.ip_address(address).version == 4
+    ]
+    ipv6 = [
+        address for address in addresses
+        if ipaddress.ip_address(address).version == 6
+    ]
+    public_addresses = [address for address in addresses if is_public_ip(address)]
 
-        "hosting": hosting,
+    prioritized = prioritize_addresses(resolvers, public_addresses, ip_sources)
+    selected = prioritized[:MAX_ANALYZED_IPS]
 
-        "dns_comparison": dns_comparison,
+    hosting = get_hosting_info(selected)
 
-        "tls_summary": tls_summary,
-
-        "total_ips": len(addresses),
-
-        "analyzed_ips": len(selected),
-
-        "analysis_limit": MAX_ANALYZED_IPS,
-
-        "truncated": (
-            len(public_addresses) >
-            MAX_ANALYZED_IPS
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        tls_results = list(
+            executor.map(lambda ip: analyze_tls(domain, ip), selected)
         )
+
+    tls_by_ip = dict(zip(selected, tls_results))
+    hosting_by_ip = {
+        item["ip"]: item
+        for item in hosting["ip_details"]
+    }
+
+    endpoints = build_endpoints(ip_sources, tls_by_ip, hosting_by_ip)
+
+    return {
+        "ipv4": ipv4,
+        "ipv6": ipv6,
+        "public_addresses": public_addresses,
+        "endpoints": endpoints,
+        "hosting": hosting,
+        "dns_comparison": dns_comparison,
+        "tls_summary": summarize_tls(endpoints),
+        "total_ips": len(addresses),
+        "analyzed_ips": len(selected),
+        "analysis_limit": MAX_ANALYZED_IPS,
+        "truncated": len(public_addresses) > MAX_ANALYZED_IPS
     }

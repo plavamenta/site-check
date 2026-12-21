@@ -74,9 +74,7 @@ useEffect(() => {
 
     <section className="panel">
 
-      <div className="section-heading">
-
-        <h3>DNS Records</h3>
+      <div className="section-heading dns-panel-heading">
 
         <select
           className="dns-resolver-select"

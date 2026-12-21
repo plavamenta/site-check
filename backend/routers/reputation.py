@@ -1,0 +1,68 @@
+from urllib.parse import urlsplit
+
+from fastapi import APIRouter, HTTPException
+
+from services.reputation.virustotal_reputation import get_virustotal_reputation
+from services.reputation.abuseipdb import get_abuseipdb_reputation
+from services.reputation.urlhaus import get_urlhaus_reputation
+from services.reputation.urlscan import get_urlscan_reputation
+from validators import validate_domain
+
+router = APIRouter(prefix="/api/reputation")
+
+
+@router.get("/virustotal/{domain}")
+def virustotal_reputation(
+    domain: str,
+    url: str | None = None,
+    refresh: bool = False
+):
+    domain = validate_domain(domain)
+
+    if url is None:
+        return get_virustotal_reputation(domain, "domain", refresh=refresh)
+
+    try:
+        parsed = urlsplit(url)
+
+        if (
+            parsed.scheme not in ("http", "https")
+            or parsed.hostname != domain
+            or parsed.username
+            or parsed.password
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ValueError()
+
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Enter a public HTTP(S) URL belonging "
+                "to the selected hostname, without "
+                "credentials, query parameters or fragments."
+            )
+        )
+
+    return get_virustotal_reputation(url, "url", refresh=refresh)
+
+
+@router.get("/abuseipdb/{ip}")
+def abuseipdb_reputation(ip: str, refresh: bool = False):
+    try:
+        return get_abuseipdb_reputation(ip, refresh=refresh)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@router.get("/urlhaus/{domain}")
+def urlhaus_reputation(domain: str, refresh: bool = False):
+    domain = validate_domain(domain)
+    return get_urlhaus_reputation(domain, refresh)
+
+
+@router.get("/urlscan/{domain}")
+def urlscan_reputation(domain: str, refresh: bool = False):
+    domain = validate_domain(domain)
+    return get_urlscan_reputation(domain, refresh)

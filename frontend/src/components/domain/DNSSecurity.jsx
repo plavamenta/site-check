@@ -138,9 +138,7 @@ function DNSSecurity({ domain }) {
 
     <section className="panel">
 
-      <div className="section-heading">
-
-        <h3>DNS Security</h3>
+      <div className="section-heading dns-panel-heading">
 
         <span className="dns-source-badge">
           Google DoH

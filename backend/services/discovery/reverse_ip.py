@@ -1,4 +1,3 @@
-
 import os
 import requests
 import ipaddress
@@ -9,7 +8,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from functools import lru_cache
 
-from services.domain.ssl_info import is_public_ip
+from services.common.network import is_public_ip
 
 
 load_dotenv(
@@ -61,8 +60,10 @@ def lookup_domains(address, cache_period):
             f"VirusTotal returned HTTP {response.status_code}"
         )
 
-    data = response.json()
+    return parse_resolutions(response.json())
 
+
+def parse_resolutions(data):
     resolutions = {}
 
     for item in data.get("data", []):

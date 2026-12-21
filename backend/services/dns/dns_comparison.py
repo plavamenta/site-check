@@ -1,4 +1,3 @@
-
 import dns.resolver
 import dns.exception
 import socket
@@ -7,25 +6,18 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 
-DNS_SERVERS = {
-    "Cloudflare": "1.1.1.1",
-    "Google": "8.8.8.8",
-    "Quad9": "9.9.9.9",
-    "OpenDNS": "208.67.222.222"
-}
+from services.dns.resolver import (
+    DNS_SERVERS,
+    create_resolver,
+    get_system_answers
+)
 
 
 def query_resolver(domain, name, server):
 
     start = time.perf_counter()
 
-    resolver = dns.resolver.Resolver(
-        configure=False
-    )
-
-    resolver.nameservers = [server]
-    resolver.timeout = 2
-    resolver.lifetime = 5
+    resolver = create_resolver([server], timeout=2, lifetime=5)
 
     result = {
         "resolver": name,
@@ -93,12 +85,7 @@ def query_system_resolver(domain):
 
     try:
 
-        answers = socket.getaddrinfo(
-            domain,
-            443,
-            family=socket.AF_UNSPEC,
-            type=socket.SOCK_STREAM
-        )
+        answers = get_system_answers(domain)
 
         result["ipv4"] = sorted({
             item[4][0]
