@@ -1,11 +1,10 @@
-
 import dns.resolver
 import dns.exception
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
-from services.dns.dns_info import DNS_RESOLVERS
+from services.dns.resolver import DNS_RESOLVERS, create_named_resolver
 
 
 RECORD_TYPES = [
@@ -22,7 +21,8 @@ RECORD_TYPES = [
 
 def query_record(domain, resolver_name, record_type):
 
-    selected = DNS_RESOLVERS[resolver_name]
+    if resolver_name not in DNS_RESOLVERS:
+        raise KeyError(resolver_name)
 
     result = {
         "type": record_type,
@@ -35,24 +35,11 @@ def query_record(domain, resolver_name, record_type):
 
     try:
 
-        if resolver_name == "system":
-
-            resolver = dns.resolver.Resolver(
-                configure=True
-            )
-
-        else:
-
-            resolver = dns.resolver.Resolver(
-                configure=False
-            )
-
-            resolver.nameservers = [
-                selected["address"]
-            ]
-
-        resolver.timeout = 2
-        resolver.lifetime = 5
+        resolver = create_named_resolver(
+            resolver_name,
+            timeout=2,
+            lifetime=5
+        )
 
         answers = resolver.resolve(
             domain,

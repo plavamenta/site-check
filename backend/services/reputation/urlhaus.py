@@ -3,17 +3,12 @@ import requests
 from pathlib import Path
 from dotenv import load_dotenv
 from datetime import datetime, timezone
-from collections import OrderedDict
-from threading import Lock
-from time import monotonic
-from copy import deepcopy
+
+from services.reputation.cache import ReputationCache
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
-CACHE_TTL = 20 * 60
-CACHE_MAX_ENTRIES = 256
-_cache = OrderedDict()
-_lock = Lock()
+_cache = ReputationCache()
 
 
 def _fetch(domain):
@@ -81,19 +76,4 @@ def _fetch(domain):
 
 def get_urlhaus_reputation(domain: str, refresh: bool = False):
     domain = domain.lower().strip().rstrip(".")
-    with _lock:
-        now = monotonic()
-        for key, (expires, _) in list(_cache.items()):
-            if expires <= now:
-                del _cache[key]
-        if not refresh and domain in _cache:
-            _cache.move_to_end(domain)
-            return {**deepcopy(_cache[domain][1]), "cached": True}
-        result = _fetch(domain)
-        if result["status"] in ("ok", "no_data"):
-            _cache[domain] = (monotonic() + CACHE_TTL, deepcopy(result))
-            _cache.move_to_end(domain)
-            while len(_cache) > CACHE_MAX_ENTRIES:
-                _cache.popitem(last=False)
-        return {**result, "cached": False}
-
+    return _cache.get_or_fetch(domain, lambda: _fetch(domain), refresh=refresh)

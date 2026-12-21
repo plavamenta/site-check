@@ -1,9 +1,12 @@
-
 import requests
 import tldextract
 from services.domain.whois_info import get_rs_whois_info
-from datetime import datetime, timezone
 from functools import lru_cache
+
+from services.domain.registration_utils import (
+    empty_registration,
+    calculate_domain_age as calculate_age
+)
 
 
 IANA_RDAP_URL = "https://data.iana.org/rdap/dns.json"
@@ -74,25 +77,7 @@ def get_registrar(data):
 
 
 def calculate_domain_age(registration_date):
-
-    if not registration_date:
-        return None
-
-    try:
-        created = datetime.fromisoformat(
-            registration_date.replace("Z", "+00:00")
-        )
-
-        now = datetime.now(timezone.utc)
-
-        return round(
-            (now - created).total_seconds()
-            / (365.2425 * 86400),
-            2
-        )
-
-    except (ValueError, TypeError):
-        return None
+    return calculate_age(registration_date, normalize_z=True)
 
 
 def get_rdap_domain_info(hostname):
@@ -102,14 +87,7 @@ def get_rdap_domain_info(hostname):
     domain = extracted.top_domain_under_public_suffix
 
     result = {
-        "registered_domain": domain or None,
-        "registration_date": None,
-        "expiration_date": None,
-        "last_updated": None,
-        "domain_age": None,
-        "registrar": None,
-        "domain_status": [],
-        "rdap_server": None,
+        **empty_registration(domain or None),
         "error": None
     }
 

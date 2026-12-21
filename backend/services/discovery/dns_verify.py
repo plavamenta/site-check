@@ -1,24 +1,22 @@
-
 import dns.resolver
 import dns.exception
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
+from services.dns.resolver import DNS_RESOLVERS, create_resolver
+
 
 def verify_subdomain(hostname):
 
-    resolver = dns.resolver.Resolver(
-        configure=False
+    resolver = create_resolver(
+        [
+            DNS_RESOLVERS["cloudflare"]["address"],
+            DNS_RESOLVERS["google"]["address"]
+        ],
+        timeout=2,
+        lifetime=4
     )
-
-    resolver.nameservers = [
-        "1.1.1.1",
-        "8.8.8.8"
-    ]
-
-    resolver.timeout = 2
-    resolver.lifetime = 4
 
     result = {
         "domain": hostname,

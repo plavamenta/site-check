@@ -1,4 +1,3 @@
-
 import socket
 import re
 import time
@@ -6,6 +5,11 @@ import time
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from functools import lru_cache
+
+from services.domain.registration_utils import (
+    empty_registration,
+    calculate_domain_age
+)
 
 
 WHOIS_SERVER = "whois.rnids.rs"
@@ -48,26 +52,7 @@ def parse_whois_date(value):
 
 
 def calculate_age(registration_date):
-
-    if not registration_date:
-        return None
-
-    try:
-
-        registered = datetime.fromisoformat(
-            registration_date
-        )
-
-        now = datetime.now(timezone.utc)
-
-        return round(
-            (now - registered).total_seconds()
-            / (365.2425 * 86400),
-            2
-        )
-
-    except (ValueError, TypeError):
-        return None
+    return calculate_domain_age(registration_date)
 
 
 def query_whois(domain):
@@ -230,14 +215,7 @@ def get_rs_whois_info(domain):
     domain = domain.lower().strip().rstrip(".")
 
     result = {
-        "registered_domain": domain,
-        "registration_date": None,
-        "expiration_date": None,
-        "last_updated": None,
-        "domain_age": None,
-        "registrar": None,
-        "domain_status": [],
-        "rdap_server": None,
+        **empty_registration(domain),
         "whois_server": WHOIS_SERVER,
         "registration_source": "WHOIS (RNIDS)",
         "error": None

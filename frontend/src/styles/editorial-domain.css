@@ -69,4 +69,7 @@
   cursor: not-allowed;
 }
 
+.editorial-dashboard .dns-panel-heading {
+  justify-content: flex-end;
+}
 

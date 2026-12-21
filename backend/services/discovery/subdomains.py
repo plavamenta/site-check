@@ -1,14 +1,14 @@
-
 import subprocess
 import shutil
 import json
-import re
 import time
 import tldextract
 
 from pathlib import Path
 from functools import lru_cache
 from threading import BoundedSemaphore
+
+from services.common.domains import DOMAIN_PATTERN
 
 
 MAX_SUBDOMAINS = 1000
@@ -28,14 +28,6 @@ extract_domain = tldextract.TLDExtract(
 )
 
 scan_slots = BoundedSemaphore(2)
-
-DOMAIN_PATTERN = re.compile(
-    r"(?=.{1,253}$)"
-    r"(?:[a-z0-9](?:[a-z0-9-]{0,61}"
-    r"[a-z0-9])?\.)+"
-    r"[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?"
-)
-
 
 @lru_cache(maxsize=128)
 def run_subfinder(domain, cache_period):
@@ -77,9 +69,13 @@ def run_subfinder(domain, cache_period):
             "Subfinder execution failed"
         )
 
+    return parse_subfinder_output(process.stdout, domain)
+
+
+def parse_subfinder_output(output, domain):
     discovered = {}
 
-    for line in process.stdout.splitlines():
+    for line in output.splitlines():
 
         try:
             item = json.loads(line)

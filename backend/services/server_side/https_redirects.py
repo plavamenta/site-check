@@ -4,7 +4,7 @@ from urllib.parse import (
     urlunsplit
 )
 
-from services.web_security.http_client import (
+from services.server_side.http_client import (
     fetch_http_response,
     validate_destination,
     DestinationBlocked,
