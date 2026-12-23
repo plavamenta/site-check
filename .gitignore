@@ -15,3 +15,6 @@ __pycache__/
 
 # Editor
 .vscode/
+
+
+.pytest_cache/

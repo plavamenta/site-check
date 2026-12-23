@@ -6,6 +6,8 @@ import re
 
 from urllib.parse import urlsplit, parse_qsl
 
+from services.common.network import classify_ip
+
 
 # ==================== CONFIGURATION ====================
 
@@ -45,47 +47,6 @@ class DestinationBlocked(ValueError):
         self.address = address
 
 
-# ==================== IP ADDRESS CLASSIFICATION ====================
-
-def classify_ip(address):
-
-    ip = ipaddress.ip_address(address)
-
-    if isinstance(ip, ipaddress.IPv6Address):
-
-        if ip.ipv4_mapped:
-            return classify_ip(str(ip.ipv4_mapped))
-
-        if ip.sixtofour or ip.teredo:
-            return "Transition address"
-
-        if ip not in ipaddress.ip_network("2000::/3"):
-            return "Non-public IPv6 address"
-
-    if ip.is_loopback:
-        return "Loopback"
-
-    if ip.is_link_local:
-        return "Link-local"
-
-    if ip.is_multicast:
-        return "Multicast"
-
-    if ip.is_unspecified:
-        return "Unspecified"
-
-    if ip.is_private:
-        return "Private / non-public"
-
-    if ip.is_reserved:
-        return "Reserved"
-
-    if not ip.is_global:
-        return "Non-public"
-
-    return "Public"
-
-
 # ==================== PUBLIC IP RESOLUTION ====================
 
 def resolve_public_addresses(domain, port=443):
@@ -101,10 +62,6 @@ def resolve_public_addresses(domain, port=443):
     for record in records:
 
         ip = ipaddress.ip_address(record[4][0])
-
-        if isinstance(ip, ipaddress.IPv6Address):
-            if ip.ipv4_mapped:
-                ip = ip.ipv4_mapped
 
         category = classify_ip(str(ip))
 
