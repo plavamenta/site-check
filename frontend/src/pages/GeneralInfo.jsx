@@ -16,7 +16,6 @@ function GeneralInfo() {
 
   return (
     <div className="general-info">
-      <h2>Domain Intelligence</h2>
 
       {loading && <p>Retrieving domain information...</p>}
       {error && <ErrorNotice message={error} />}
