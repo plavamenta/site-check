@@ -2,6 +2,7 @@ import { useParams } from 'react-router'
 import { useClientSideAnalysis, normalizeClientHostname } from '../hooks/useClientSideAnalysis'
 import ClientSideResults from '../components/client-side/ClientSideResults'
 import ErrorNotice from '../components/shared/ErrorNotice'
+import TargetURLPanel from '../components/shared/TargetURLPanel'
 import '../styles/editorial-client-side.css'
 
 function ReportStatus({ report }) {
@@ -47,39 +48,32 @@ function ReportStatus({ report }) {
 }
 
 function ClientSideDashboard({ domain }) {
-  const { report, loading, error, analyzePage } = useClientSideAnalysis(domain)
+  const { report, loading, error, targetURL, changeTarget, analyzePage } = useClientSideAnalysis(domain)
 
   return (
     <div className="client-side-page">
       <h2>Client-Side Analysis</h2>
 
-      <section className="panel client-target">
-        <div className="client-target-row">
-          <div className="client-target-text">
-            <h3>Inspect homepage</h3>
-            <p className="client-url">{domain || 'Invalid hostname'}</p>
-          </div>
-          <button type="button" onClick={analyzePage} disabled={loading || !domain}>
-            {loading ? 'Analyzing…' : 'Analyze page'}
-          </button>
-        </div>
-
-        <p className="panel-description">
-          HTTPS is preferred. HTTP is supported when HTTPS is unavailable. Static HTML inspection only. JavaScript is not executed and external resources are not fetched.
-          Forms are never submitted.
+      <TargetURLPanel
+        targetURL={targetURL}
+        onTargetChange={changeTarget}
+        loading={loading}
+        error={error}
+        onCheck={analyzePage}
+        inputType="text"
+        scopeNotice="Static HTML analysis of the selected page. JavaScript is not executed, external resources are not fetched and forms are never submitted."
+      >
+        <p className="data-source">
+          HTTP and HTTPS are supported. Complete reports may be reused for up to 10 minutes.
         </p>
-
-        <p className="data-source">Complete reports may be reused for up to 10 minutes.</p>
 
         {loading && (
           <p className="pending" role="status">
             Retrieving and analyzing the page…
           </p>
         )}
-
-        <ErrorNotice message={error} />
         <ReportStatus report={report} />
-      </section>
+      </TargetURLPanel>
 
       <ClientSideResults report={report} />
     </div>

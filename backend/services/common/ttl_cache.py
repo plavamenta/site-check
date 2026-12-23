@@ -14,7 +14,7 @@ class TTLCache:
         self._pending = {}
         self._lock = Lock()
 
-    def get_or_fetch(self, key, fetch):
+    def get_or_fetch(self, key, fetch, *, refresh=False):
         with self._lock:
             now = monotonic()
 
@@ -22,11 +22,17 @@ class TTLCache:
                 if expires <= now:
                     del self._entries[old_key]
 
-            if key in self._entries:
+            future = self._pending.get(key)
+
+            # An explicit refresh evicts a completed result. If the same
+            # request is already running, share that in-flight operation.
+            if refresh and future is None:
+                self._entries.pop(key, None)
+
+            if not refresh and key in self._entries:
                 self._entries.move_to_end(key)
                 return deepcopy(self._entries[key][1])
 
-            future = self._pending.get(key)
             owner = future is None
 
             if owner:
@@ -46,7 +52,6 @@ class TTLCache:
                         monotonic() + self._ttl,
                         snapshot
                     )
-
                     self._entries.move_to_end(key)
 
                     while len(self._entries) > self._max_entries:
