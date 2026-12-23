@@ -1,20 +1,34 @@
 import { useParams } from 'react-router'
+import { useMemo } from 'react'
 import ErrorNotice from '../components/shared/ErrorNotice'
 import DomainPanel from '../components/domain/DomainPanel'
 import NetworkInfrastructure from '../components/domain/NetworkInfrastructure'
 import IPIntelligence from '../components/domain/IPIntelligence'
 import IPPrivacy from '../components/domain/IPPrivacy'
 import { useDomainInfo } from '../hooks/useDomainInfo'
+import { useNetworkInventory } from '../hooks/useNetworkInventory'
+import { buildInfrastructureRows } from '../utils/infrastructureMapping'
 import BGPInfo from '../components/network/BGPInfo'
+import InfrastructureMapping from '../components/network/InfrastructureMapping'
 
 import '../styles/editorial-domain.css'
 
 function NetworkIntelligence() {
   const { domain } = useParams()
   const { data, loading, error } = useDomainInfo()
+  const { verification, bgpReports } = useNetworkInventory()
+
+  const mappingRows = useMemo(
+    () => buildInfrastructureRows(domain, data, verification, bgpReports),
+    [domain, data, verification, bgpReports]
+  )
+  const publicMappingIPs = mappingRows
+    .filter(row => row.addressScope === 'Public')
+    .map(row => row.ip)
 
   return (
     <div className="general-info network-intelligence">
+      <h2>Network Intelligence</h2>
 
       {loading && <p>Retrieving network information...</p>}
       {error && <ErrorNotice message={error} />}
@@ -34,9 +48,16 @@ function NetworkIntelligence() {
 
       <BGPInfo
         key={`bgp-${domain}`}
-        addresses={data?.public_addresses || []}
+        addresses={publicMappingIPs}
         hostingDetails={data?.hosting?.ip_details || []}
         domainLoading={loading}
+      />
+
+      <InfrastructureMapping
+        key={`mapping-${domain}`}
+        rows={mappingRows}
+        verifiedCount={Object.keys(verification).length}
+        loading={loading}
       />
 
       <DomainPanel

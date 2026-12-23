@@ -1,4 +1,5 @@
 import ErrorNotice from '../shared/ErrorNotice'
+import { useNetworkInventory } from '../../hooks/useNetworkInventory'
 import { useState, useEffect } from 'react'
 import { apiRequest } from '../../api/client'
 import {
@@ -17,7 +18,8 @@ function Subdomains({
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
 
-  const [verification, setVerification] = useState({})
+  const { verification, setVerification } = useNetworkInventory()
+
   const [verifying, setVerifying] = useState(false)
   const [verifyError, setVerifyError] = useState(null)
 
