@@ -13,6 +13,7 @@ from services.server_side.http_client import (
     DEFAULT_PORTS, PublicHTTPConnection, PublicHTTPSConnection,
     resolve_public_addresses, validate_destination,
 )
+from services.server_side.document_connection import connect_document
 
 
 def normalize_target(hostname, url):
@@ -71,12 +72,18 @@ def fetch_document(hostname, url, limit, media_types):
     if parsed.query:
         path += "?" + parsed.query
 
-    # DNS is verified and the socket is pinned separately at every hop.
-    address = next((ip for ip in addresses if ":" not in ip), addresses[0])
     connection_class = (
-        PublicHTTPSConnection if parsed.scheme == "https" else PublicHTTPConnection
+        PublicHTTPSConnection
+        if parsed.scheme == "https"
+        else PublicHTTPConnection
     )
-    connection = connection_class(parsed.hostname, address, port)
+
+    connection = connect_document(
+        connection_class,
+        parsed.hostname,
+        addresses,
+        port
+    )
 
     try:
         connection.request(

@@ -1,4 +1,11 @@
 from fastapi import FastAPI
+from pathlib import Path
+from dotenv import load_dotenv
+
+load_dotenv(
+    Path(__file__).resolve().parent / ".env",
+    override=False
+)
 
 from routers import domain, dns, discovery, reputation, server_side, client_side, network
 

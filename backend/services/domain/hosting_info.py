@@ -1,17 +1,10 @@
 
 import os
 import requests
-
-from pathlib import Path
-from dotenv import load_dotenv
 from concurrent.futures import ThreadPoolExecutor
 
 from services.common.network import is_public_ip
 
-
-load_dotenv(
-    Path(__file__).resolve().parent.parent / ".env"
-)
 
 IPINFO_URL = "https://api.ipinfo.io/lite"
 

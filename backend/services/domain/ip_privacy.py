@@ -1,15 +1,10 @@
 import os
 import requests
 
-from pathlib import Path
-from dotenv import load_dotenv
+
 from datetime import datetime, timezone
 
 from services.common.ttl_cache import TTLCache
-
-load_dotenv(
-    Path(__file__).resolve().parents[2] / ".env"
-)
 
 
 def _fetch_ip_privacy(ip: str):

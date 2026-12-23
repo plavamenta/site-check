@@ -1,13 +1,9 @@
 import os
 import ipaddress
 import requests
-from pathlib import Path
-from dotenv import load_dotenv
 from datetime import datetime, timezone
 
 from services.reputation.cache import ReputationCache
-
-load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 _cache = ReputationCache(cacheable_statuses=("ok",))
 
