@@ -13,6 +13,7 @@ from validators import validate_domain, validate_public_ip
 from services.discovery.cloud_storage import get_cloud_storage
 from services.discovery.content_discovery import get_content_discovery
 from services.discovery.dangling_dns import get_dangling_dns
+from services.discovery.wildcard_dns import get_wildcard_dns
 
 router = APIRouter(prefix="/api")
 
@@ -124,3 +125,8 @@ def dangling_dns_lookup(domain: str, hostname: str):
         )
 
     return get_dangling_dns(domain, hostname)
+
+@router.get("/wildcard-dns/{domain}")
+def wildcard_dns_lookup(domain: str):
+    domain = validate_domain(domain)
+    return get_wildcard_dns(domain)

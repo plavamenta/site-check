@@ -1,6 +1,11 @@
 import ErrorNotice from '../shared/ErrorNotice'
 import { useState, useEffect } from 'react'
 import { apiRequest } from '../../api/client'
+import {
+  useWildcardDNS,
+  matchesWildcard,
+  WILDCARD_STATUSES
+} from '../../hooks/useWildcardDNS'
 
 function Subdomains({
   domain,
@@ -15,6 +20,8 @@ function Subdomains({
   const [verification, setVerification] = useState({})
   const [verifying, setVerifying] = useState(false)
   const [verifyError, setVerifyError] = useState(null)
+
+  const wildcard = useWildcardDNS(domain)
 
   const pageSize = 15
 
@@ -204,7 +211,7 @@ function Subdomains({
               className="verify-button"
               onClick={handleVerify}
               disabled={
-                verifying ||
+                verifying || wildcard.loading ||
                 visibleSubdomains.length === 0
               }
             >
@@ -213,7 +220,78 @@ function Subdomains({
                 : 'Verify DNS'}
             </button>
 
+            <button
+              type="button"
+              className="verify-button"
+              onClick={wildcard.check}
+              disabled={wildcard.loading || verifying}
+            >
+              {wildcard.loading ? 'Checking wildcard…' : 'Check wildcard DNS'}
+            </button>
+
           </div>
+
+          {wildcard.error && <ErrorNotice message={wildcard.error} />}
+
+          {wildcard.loading && (
+            <p className="pending">Checking DNS responses for synthetic names...</p>
+          )}
+
+          {wildcard.report && (
+            <div>
+              <span className={`dns-status-badge ${WILDCARD_STATUSES[wildcard.report.status][1]}`}>
+                {WILDCARD_STATUSES[wildcard.report.status][0]}
+              </span>
+              <p className="data-source">{wildcard.report.note}</p>
+              <p className="data-source">
+                Checked: {new Date(wildcard.report.checked_at).toLocaleString()}
+                {' · '}DNS cache: {wildcard.report.cache_ttl / 60} min
+              </p>
+              {wildcard.report.signature && (
+                <p className="data-source">
+                  Signature: {[
+                    ...wildcard.report.signature.ipv4,
+                    ...wildcard.report.signature.ipv6
+                  ].join(', ')}
+                  {' · '}
+                  {checked.filter(item =>
+                    matchesWildcard(item.domain, item, wildcard.report)
+                  ).length} verified wildcard matches
+                </p>
+              )}
+              {wildcard.report.resolvers.length > 0 && (
+                <details>
+                  <summary>DNS samples</summary>
+                  <div className="dns-table-wrapper">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Resolver</th>
+                          <th>Synthetic hostname</th>
+                          <th>Status</th>
+                          <th>IPv4</th>
+                          <th>IPv6</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {wildcard.report.resolvers.flatMap(item =>
+                          item.samples.map(sample => (
+                            <tr key={item.resolver + ':' + sample.hostname}>
+                              <td>{item.resolver}</td>
+                              <td>{sample.hostname}</td>
+                              <td>{sample.status.replaceAll('_', ' ')}</td>
+                              <td>{sample.ipv4.join(', ') || '—'}</td>
+                              <td>{sample.ipv6.join(', ') || '—'}</td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+              )}
+            </div>
+          )}
 
           {verifyError && (
             <ErrorNotice message={verifyError} />
@@ -302,6 +380,17 @@ function Subdomains({
                         >
                           {status}
                         </span>
+
+                        {matchesWildcard(name, info, wildcard.report) && (
+                          <div>
+                            <span
+                              className="dns-status-badge dns-unknown"
+                              title="Same address sets as synthetic DNS names; not proof of a wildcard"
+                            >
+                              Wildcard match
+                            </span>
+                          </div>
+                        )}
 
                         {info?.errors &&
                           Object.entries(info.errors).map(
