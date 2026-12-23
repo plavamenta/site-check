@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
 from services.dns.resolver import DNS_RESOLVERS, create_resolver
+from services.common.network import is_public_ip
 
 
 def verify_subdomain(hostname):
@@ -93,7 +94,16 @@ def verify_subdomain(hostname):
 
         result["status"] = "No A/AAAA"
 
+
+    result["public_addresses"] = [
+        address
+        for address in dict.fromkeys(result["ipv4"] + result["ipv6"])
+        if is_public_ip(address)
+    ]
+
     return result
+
+
 
 
 def verify_subdomains(hostnames):

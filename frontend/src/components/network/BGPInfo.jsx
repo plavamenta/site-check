@@ -3,12 +3,16 @@ import { apiRequest } from '../../api/client'
 import DomainPanel from '../domain/DomainPanel'
 import InfoGrid from '../domain/InfoGrid'
 import ErrorNotice from '../shared/ErrorNotice'
+import { useNetworkInventory } from '../../hooks/useNetworkInventory'
 
 const STATUSES = new Set(['observed', 'not_observed', 'unavailable'])
 
 function BGPInfo({ addresses = [], hostingDetails = [], domainLoading = false }) {
   const [selectedIP, setSelectedIP] = useState('')
-  const [reports, setReports] = useState({})
+  const {
+    bgpReports: reports,
+    setBGPReports: setReports
+  } = useNetworkInventory()
   const [pending, setPending] = useState(false)
   const requestRef = useRef(null)
 
