@@ -3,6 +3,7 @@
 import http.client
 import json
 import logging
+import re
 import ssl
 import subprocess
 import sys
@@ -45,9 +46,37 @@ CACHE = TTLCache(
 )
 
 
-def new_report(hostname):
+def validate_page_target(hostname, path="/", scheme="https"):
+    """Validate an initial page path; redirects use the existing document policy."""
+    if not isinstance(hostname, str) or not DOMAIN_PATTERN.fullmatch(hostname):
+        raise ValueError("Invalid hostname")
+    if scheme not in ("http", "https"):
+        raise ValueError("Only HTTP and HTTPS are supported")
+    if (
+        not isinstance(path, str)
+        or len(path) > 2048
+        or not path.startswith("/")
+        or path.startswith("//")
+        or "\\" in path
+        or "?" in path
+        or "#" in path
+        or not path.isascii()
+        or any(ord(char) <= 32 or ord(char) == 127 for char in path)
+        or re.search(r"%(?![0-9a-fA-F]{2})", path)
+    ):
+        raise ValueError("Invalid or unsupported URL path")
+
+    return normalize_target(hostname, f"{scheme}://{hostname}{path}")
+
+
+def new_report(hostname, target_url=None):
     return {
         "hostname": hostname,
+        "target_url": target_url or (
+            f"https://{hostname}/"
+            if isinstance(hostname, str) and DOMAIN_PATTERN.fullmatch(hostname)
+            else None
+        ),
         "page_url": None,
         "source": "Static HTML analysis",
         "checked_at": datetime.now(timezone.utc).isoformat(),
@@ -72,13 +101,13 @@ def new_report(hostname):
     }
 
 
-def _analyze_page(hostname, scheme):
-    """Inspect one homepage and bounded same-host HTTP(S) redirects."""
-    report = new_report(hostname)
+def _analyze_page(hostname, scheme, path):
+    """Inspect one page and bounded same-host HTTP(S) redirects."""
+    report = new_report(hostname, f"{scheme}://{hostname}{path}")
     report["start_protocol"] = scheme.upper()
     robots_by_scheme = {}
     try:
-        url = normalize_target(hostname, f"{scheme}://{hostname}/")
+        url = validate_page_target(hostname, path, scheme)
         visited = {url}
 
         for hop in range(MAX_REDIRECTS + 1):
@@ -149,22 +178,31 @@ def _analyze_page(hostname, scheme):
     return report, False
 
 
-def analyze_page(hostname):
-    """Prefer HTTPS, independently of the scheme entered on the home page."""
-    report, retry_http = _analyze_page(hostname, "https")
+def analyze_page(hostname, path="/", scheme="https"):
+    """Analyze the selected path and scheme, with the existing HTTPS fallback."""
+    try:
+        target_url = validate_page_target(hostname, path, scheme)
+    except (ValueError, ContentUnavailable):
+        report = new_report(hostname)
+        report["error"] = "Invalid or unsupported page target"
+        return report
+
+    report, retry_http = _analyze_page(hostname, scheme, path)
     if not retry_http:
         return report
 
-    report, _ = _analyze_page(hostname, "http")
+    report, _ = _analyze_page(hostname, "http", path)
+    report["target_url"] = target_url
     report["http_fallback"] = True
-    note = "HTTPS connection unavailable; HTTP homepage attempted."
+    note = "HTTPS connection unavailable; HTTP page attempted."
     report["note"] = " ".join(filter(None, [note, report["note"]]))
     return report
 
 
-def run_worker(hostname):
+def run_worker(hostname, path="/", scheme="https"):
     """Run an isolated static analysis with a hard subprocess timeout."""
-    report = new_report(hostname)
+    target_url = validate_page_target(hostname, path, scheme)
+    report = new_report(hostname, target_url)
 
     if not WORKERS.acquire(blocking=False):
         report["error"] = "Client-side analysis is busy. Try again later."
@@ -177,6 +215,8 @@ def run_worker(hostname):
                 "-m",
                 "services.client_side.page_analysis",
                 hostname,
+                path,
+                scheme,
             ],
             cwd=Path(__file__).resolve().parents[2],
             capture_output=True,
@@ -197,6 +237,7 @@ def run_worker(hostname):
                 if (
                     isinstance(data, dict)
                     and data.get("hostname") == hostname
+                    and data.get("target_url") == target_url
                     and data.get("status") in {"ok", "partial"}
                     and all(isinstance(data.get(key), list) for key in (
                         "scripts", "external_hosts", "mixed_content", "forms",
@@ -229,20 +270,31 @@ def run_worker(hostname):
     return report
 
 
-def get_page_analysis(hostname):
-    """Reuse complete reports and deduplicate concurrent requests per host."""
-    if not isinstance(hostname, str) or not DOMAIN_PATTERN.fullmatch(hostname):
+def get_page_analysis(hostname, path="/", scheme="https", refresh=False):
+    """Cache complete results per selected URL and coalesce concurrent requests."""
+    try:
+        target_url = validate_page_target(hostname, path, scheme)
+    except (ValueError, ContentUnavailable) as error:
         report = new_report(hostname)
-        report["error"] = "Invalid hostname"
+        report["error"] = str(error)
         return report
 
-    return CACHE.get_or_fetch(hostname, lambda: run_worker(hostname))
+    return CACHE.get_or_fetch(
+        target_url,
+        lambda: run_worker(hostname, path=path, scheme=scheme),
+        refresh=refresh,
+    )
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or not DOMAIN_PATTERN.fullmatch(sys.argv[1]):
+    if len(sys.argv) != 4:
         sys.exit(2)
 
-    # No Crawlee instance: one bounded HTML document is enough.
-    report = analyze_page(sys.argv[1])
+    hostname, path, scheme = sys.argv[1:]
+    try:
+        validate_page_target(hostname, path, scheme)
+    except (ValueError, ContentUnavailable):
+        sys.exit(2)
+
+    report = analyze_page(hostname, path=path, scheme=scheme)
     print(RESULT_PREFIX + json.dumps(report, ensure_ascii=True))

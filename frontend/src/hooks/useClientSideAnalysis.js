@@ -17,9 +17,54 @@ export function normalizeClientHostname(value) {
   }
 }
 
-function isValidReport(data, hostname) {
+export function validateClientTarget(value, domain) {
+  const input = value.trim()
+  if (!input || input.includes('?') || input.includes('#') ||
+      input.includes('\\') || Array.from(input).some(char =>
+        char.charCodeAt(0) <= 32 || char.charCodeAt(0) === 127)) {
+    throw new Error('Enter an HTTP(S) URL without query parameters or fragments.')
+  }
+
+  let target
+  try {
+    const hasScheme = /^[a-z][a-z\d+.-]*:\/\//i.test(input)
+    if (input.startsWith('//')) throw new Error('Invalid URL')
+    target = new URL(input.startsWith('/') ? `https://${domain}${input}`
+      : hasScheme ? input : 'https://' + input)
+  } catch {
+    throw new Error('Enter a valid HTTP or HTTPS URL.')
+  }
+
+  if (!['http:', 'https:'].includes(target.protocol)) {
+    throw new Error('Only HTTP and HTTPS URLs are supported.')
+  }
+
+  if (target.hostname !== domain) {
+    throw new Error('The URL must belong to the selected hostname.')
+  }
+
+  if (target.username || target.password || target.port ||
+      target.search || target.hash) {
+    throw new Error('Credentials, query parameters, fragments and non-standard ports are not supported.')
+  }
+
+  const path = target.pathname || '/'
+  if (path.length > 2048 || path.startsWith('//') ||
+      /%(?![0-9a-fA-F]{2})/.test(path)) {
+    throw new Error('Invalid or unsupported URL path.')
+  }
+
+  return {
+    url: target.origin + path,
+    path,
+    scheme: target.protocol.slice(0, -1)
+  }
+}
+
+function isValidReport(data, hostname, target) {
   return !!data &&
     data.hostname === hostname &&
+    data.target_url === target &&
     ['ok', 'partial'].includes(data.status) &&
     Array.isArray(data.scripts) &&
     Array.isArray(data.external_hosts) &&
@@ -36,6 +81,7 @@ function isValidReport(data, hostname) {
 }
 
 export function useClientSideAnalysis(domain) {
+  const [targetURL, setTargetURL] = useState(domain ? `https://${domain}/` : '')
   const [report, setReport] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -45,7 +91,13 @@ export function useClientSideAnalysis(domain) {
     return () => requestRef.current?.abort()
   }, [])
 
-  async function analyzePage() {
+  function changeTarget(value) {
+    setTargetURL(value)
+    setReport(null)
+    setError(null)
+  }
+
+  async function analyzePage(refresh = false) {
     if (requestRef.current || !domain) return
 
     const hostname = normalizeClientHostname(domain)
@@ -53,6 +105,15 @@ export function useClientSideAnalysis(domain) {
       setError('Invalid hostname.')
       return
     }
+    let target
+    try {
+      target = validateClientTarget(targetURL, hostname)
+    } catch (err) {
+      setError(err.message)
+      return
+    }
+
+    setTargetURL(target.url)
     const controller = new AbortController()
     requestRef.current = controller
 
@@ -61,15 +122,22 @@ export function useClientSideAnalysis(domain) {
     setReport(null)
 
     try {
+      const params = new URLSearchParams({
+        path: target.path,
+        scheme: target.scheme
+      })
+      if (refresh) params.set('refresh', 'true')
+
       const data = await apiRequest(
-        `/api/client-side/${encodeURIComponent(hostname)}`,
+        `/api/client-side/${encodeURIComponent(hostname)}?${params}`,
         {
           signal: controller.signal,
+          cache: 'no-store',
           errorMessage: 'Client-side analysis failed'
         }
       )
 
-      if (!isValidReport(data, hostname)) {
+      if (!isValidReport(data, hostname, target.url)) {
         throw new Error('Backend returned an unexpected analysis result.')
       }
 
@@ -91,5 +159,5 @@ export function useClientSideAnalysis(domain) {
     }
   }
 
-  return { report, loading, error, analyzePage }
+  return { report, loading, error, targetURL, changeTarget, analyzePage }
 }

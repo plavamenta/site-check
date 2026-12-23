@@ -203,7 +203,7 @@ class CacheAndRouteTests(OfflineTests):
         first = page.get_page_analysis(HOST)
         second = page.get_page_analysis(HOST)
         self.assertEqual(first, second)
-        self.worker.assert_called_once_with(HOST)
+        self.worker.assert_called_once_with(HOST, path="/", scheme="https")
 
     def test_partial_results_are_not_cached(self):
         self.worker.return_value = page.new_report(HOST)
@@ -221,7 +221,7 @@ class CacheAndRouteTests(OfflineTests):
             lookup.return_value = {"status": "ok"}
             self.assertEqual(client_side.client_side_analysis("EXAMPLE.COM."),
                              {"status": "ok"})
-            lookup.assert_called_once_with(HOST)
+            lookup.assert_called_once_with(HOST, path="/", scheme="https", refresh=False)
 
     def test_route_rejects_invalid_domain(self):
         with patch.object(client_side, "get_page_analysis") as lookup:
@@ -229,6 +229,127 @@ class CacheAndRouteTests(OfflineTests):
                 client_side.client_side_analysis("https://example.com")
             self.assertEqual(error.exception.status_code, 400)
             lookup.assert_not_called()
+
+
+class TargetURLTests(OfflineTests):
+    def test_initial_targets(self):
+        for path, scheme in (("/", "https"), ("/about", "http"),
+                             ("/some%20page", "https")):
+            with self.subTest(path=path, scheme=scheme):
+                self.assertEqual(
+                    page.validate_page_target(HOST, path, scheme),
+                    f"{scheme}://{HOST}{path}",
+                )
+
+    def test_rejects_invalid_paths_and_schemes(self):
+        for path in ("", "about", "//example.net/", "/a?x=1", "/a#fragment",
+                     "/a\\b", "/a\n", "/a b", "/a%GG", "/a%2",
+                     "/" + "a" * 2048, "/ć"):
+            with self.subTest(path=path):
+                with self.assertRaises(ValueError):
+                    page.validate_page_target(HOST, path)
+
+        with self.assertRaises(ValueError):
+            page.validate_page_target(HOST, "/", "file")
+
+    def test_route_forwards_path_scheme_and_refresh(self):
+        with patch.object(client_side, "get_page_analysis") as lookup:
+            lookup.return_value = {"status": "ok"}
+            result = client_side.client_side_analysis(
+                HOST, path="/about", scheme="http", refresh=True
+            )
+            self.assertEqual(result, {"status": "ok"})
+            lookup.assert_called_once_with(
+                HOST, path="/about", scheme="http", refresh=True
+            )
+
+    def test_invalid_path_does_not_invoke_worker(self):
+        with patch.object(client_side, "get_page_analysis") as lookup:
+            with self.assertRaises(HTTPException) as error:
+                client_side.client_side_analysis(HOST, path="//example.net/")
+            self.assertEqual(error.exception.status_code, 400)
+            lookup.assert_not_called()
+
+    def test_analysis_uses_the_requested_path_and_protocol(self):
+        with patch.object(page, "load_robots_policy", return_value=None):
+            with patch.object(page, "fetch_document",
+                              return_value=(200, b"<html></html>", False, None)) as fetch:
+                with patch.object(page, "analyze_html", return_value=parsed_result()):
+                    result = page.analyze_page(HOST, path="/about", scheme="http")
+        self.assertEqual(result["target_url"], "http://example.com/about")
+        self.assertEqual(result["final_protocol"], "HTTP")
+        fetch.assert_called_once_with(
+            HOST, "http://example.com/about", page.HTML_LIMIT, page.HTML_MEDIA_TYPES
+        )
+
+    def test_https_fallback_preserves_selected_path(self):
+        with patch.object(page, "load_robots_policy", return_value=None):
+            with patch.object(page, "fetch_document", side_effect=[
+                ConnectionRefusedError(), (200, b"<html></html>", False, None),
+            ]) as fetch:
+                with patch.object(page, "analyze_html", return_value=parsed_result()):
+                    result = page.analyze_page(HOST, path="/about")
+        self.assertEqual(result["target_url"], "https://example.com/about")
+        self.assertTrue(result["http_fallback"])
+        self.assertEqual([c.args[1] for c in fetch.call_args_list], [
+            "https://example.com/about", "http://example.com/about"
+        ])
+
+    def test_cache_keys_include_path_and_protocol_and_refresh(self):
+        cache = TTLCache(ttl=60, max_entries=10,
+                         cacheable=lambda r: r["status"] == "ok")
+        with patch.object(page, "CACHE", cache):
+            with patch.object(page, "run_worker", return_value={"status": "ok"}) as worker:
+                page.get_page_analysis(HOST, path="/about")
+                page.get_page_analysis(HOST, path="/about")
+                self.assertEqual(worker.call_count, 1)
+                page.get_page_analysis(HOST, path="/contact")
+                page.get_page_analysis(HOST, path="/about", scheme="http")
+                self.assertEqual(worker.call_count, 3)
+                page.get_page_analysis(HOST, path="/about", refresh=True)
+                self.assertEqual(worker.call_count, 4)
+                page.get_page_analysis(HOST, path="/about")
+                self.assertEqual(worker.call_count, 4)
+
+    def test_refresh_replaces_completed_cache_entry(self):
+        cache = TTLCache(ttl=60, max_entries=10,
+                         cacheable=lambda r: r["status"] == "ok")
+        first = {"status": "ok", "version": 1}
+        second = {"status": "ok", "version": 2}
+        fetch = Mock(side_effect=[first, second])
+        self.assertEqual(cache.get_or_fetch("key", fetch), first)
+        self.assertEqual(cache.get_or_fetch("key", fetch, refresh=True), second)
+        self.assertEqual(cache.get_or_fetch("key", fetch), second)
+        self.assertEqual(fetch.call_count, 2)
+
+
+class TargetWorkerTests(OfflineTests):
+    """Also verify worker arguments and target-bound result validation."""
+
+    def setUp(self):
+        super().setUp()
+        self.slots = Mock()
+        self.slots.acquire.return_value = True
+        self.enterContext(patch.object(page, "WORKERS", self.slots))
+        self.run = self.enterContext(patch.object(page.subprocess, "run"))
+
+    def test_worker_passes_path_and_scheme(self):
+        target = "http://example.com/about"
+        data = {**page.new_report(HOST, target), **parsed_result(), "status": "ok"}
+        self.run.return_value = SimpleNamespace(
+            returncode=0, stdout=page.RESULT_PREFIX + json.dumps(data)
+        )
+        self.assertEqual(page.run_worker(HOST, path="/about", scheme="http"), data)
+        self.assertEqual(self.run.call_args.args[0][-3:], [HOST, "/about", "http"])
+
+    def test_worker_rejects_result_for_wrong_target(self):
+        data = {**page.new_report(HOST), **parsed_result(), "status": "ok"}
+        self.run.return_value = SimpleNamespace(
+            returncode=0, stdout=page.RESULT_PREFIX + json.dumps(data)
+        )
+        with self.assertLogs("uvicorn.error", level="ERROR"):
+            result = page.run_worker(HOST, path="/about")
+        self.assertEqual(result["error"], "Client-side analysis worker failed")
 
 
 if __name__ == "__main__":
