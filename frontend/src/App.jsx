@@ -13,6 +13,7 @@ import InfrastructureDiscovery from './pages/InfrastructureDiscovery'
 import Reputation from './pages/Reputation'
 import ServerSide from './pages/ServerSide'
 import ClientSide from './pages/ClientSide'
+import NetworkIntelligence from './pages/NetworkIntelligence'
 
 function App() {
   return (
@@ -23,6 +24,7 @@ function App() {
         <Route path="/scan/:domain" element={<Dashboard />}>
           <Route index element={<Navigate to="general" replace />} />
           <Route path="general" element={<GeneralInfo />} />
+          <Route path="network" element={<NetworkIntelligence />} />
           <Route path="discovery" element={<InfrastructureDiscovery />}/>
           <Route path="reputation" element={<Reputation />} />
           <Route path="server-side" element={<ServerSide />} />
