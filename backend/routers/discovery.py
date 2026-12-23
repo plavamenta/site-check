@@ -10,6 +10,8 @@ from services.discovery.reverse_ip import get_reverse_ip
 from services.dns.dns_comparison import compare_dns_resolvers
 from services.common.network import is_public_ip
 from validators import validate_domain, validate_public_ip
+from services.discovery.cloud_storage import get_cloud_storage
+from services.discovery.content_discovery import get_content_discovery
 
 router = APIRouter(prefix="/api")
 
@@ -79,3 +81,32 @@ def discovery_info(domain: str):
 @router.get("/reverse-ip/{ip}")
 def reverse_ip_lookup(ip: str):
     return get_reverse_ip(validate_public_ip(ip))
+
+@router.get("/cloud-storage/{domain}")
+def cloud_storage_lookup(domain: str, hostname: str | None = None):
+    domain = validate_domain(domain)
+    hostname = validate_domain(hostname or domain)
+
+    if hostname != domain and not hostname.endswith("." + domain):
+        raise HTTPException(
+            status_code=400,
+            detail="Hostname does not belong to the target domain"
+        )
+
+    return get_cloud_storage(domain, hostname)
+
+@router.get("/cloud-storage/{domain}/content")
+def cloud_content_lookup(
+    domain: str,
+    hostname: str | None = None
+):
+    domain = validate_domain(domain)
+    hostname = validate_domain(hostname or domain)
+
+    if hostname != domain and not hostname.endswith("." + domain):
+        raise HTTPException(
+            status_code=400,
+            detail="Hostname does not belong to the target domain"
+        )
+
+    return get_content_discovery(hostname)

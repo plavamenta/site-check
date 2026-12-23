@@ -5,8 +5,8 @@ import { useParams } from 'react-router'
 import Subdomains from '../components/discovery/Subdomains'
 import ReverseIP from '../components/discovery/ReverseIP'
 import DomainPanel from '../components/domain/DomainPanel'
-import { apiRequest } from '../api/client'
 import { getDiscovery } from '../api/discovery'
+import CloudStorage from '../components/discovery/CloudStorage'
 
 import '../styles/editorial-domain.css'
 import '../styles/editorial-discovery.css'
@@ -104,6 +104,14 @@ function InfrastructureDiscovery() {
 
         )}
 
+      </DomainPanel>
+
+      <DomainPanel
+        key={`cloud-storage-${domain}`}
+        title="Cloud Storage Discovery"
+        accent="#F2D479"
+      >
+        <CloudStorage domain={domain} />
       </DomainPanel>
 
     </div>
