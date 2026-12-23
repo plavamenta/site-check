@@ -1,5 +1,7 @@
 # SiteCheck
 
+[![SiteCheck CI](https://github.com/plavamenta/site-check/actions/workflows/ci.yml/badge.svg)](https://github.com/plavamenta/site-check/actions/workflows/ci.yml)
+
 SiteCheck is a web security and infrastructure analysis tool that brings domain intelligence, DNS information, infrastructure discovery, reputation data, and server-side security observations together in a single dashboard.
 
 It is built with **React and Vite** on the frontend and **Python and FastAPI** on the backend. SiteCheck is designed for security research, troubleshooting, and learning about publicly visible web infrastructure.
