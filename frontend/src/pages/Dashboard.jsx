@@ -1,9 +1,11 @@
 import { Link, NavLink, useOutlet, useParams, useLocation} from 'react-router'
 import '../styles/editorial-dashboard.css'
 import { useState } from 'react'
+import DomainInfoProvider from '../context/DomainInfoProvider'
 
 const tabs = [
   { to: 'general', label: 'Domain Intelligence' },
+  { to: 'network', label: 'Network Intelligence' },
   { to: 'discovery', label: 'Infrastructure Discovery' },
   { to: 'reputation', label: 'Reputation' },
   { to: 'server-side', label: 'Server-Side Analysis' },
@@ -107,10 +109,11 @@ const sectionName =
             <h1>{domain}</h1>
           </div>
         </header>
-        <PersistentOutlet
-          key={domain}
-          activeTab={activeTab?.to}
-        />
+        <DomainInfoProvider key={domain} domain={domain}>
+          <PersistentOutlet
+            activeTab={activeTab?.to}
+          />
+        </DomainInfoProvider>
       </main>
     </div>
   )
