@@ -19,6 +19,7 @@ from services.server_side.http_client import (
     resolve_public_addresses,
     validate_destination,
 )
+from services.server_side.document_connection import connect_document
 
 
 HTML_LIMIT = 512 * 1024
@@ -226,9 +227,12 @@ def fetch_document(hostname, url, limit, media_types):
     if parsed.query:
         path += "?" + parsed.query
 
-    # DNS is verified and the socket is pinned separately at every hop.
-    address = next((ip for ip in addresses if ":" not in ip), addresses[0])
-    connection = PublicHTTPSConnection(parsed.hostname, address, port)
+    connection = connect_document(
+        PublicHTTPSConnection,
+        parsed.hostname,
+        addresses,
+        port
+    )
 
     try:
         connection.request(

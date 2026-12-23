@@ -1,15 +1,11 @@
 import os
 import base64
 import requests
-
-from pathlib import Path
 from datetime import datetime, timezone
-from dotenv import load_dotenv
 from urllib.parse import quote
 
 from services.reputation.cache import ReputationCache
 
-load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 
 def _fetch_virustotal_reputation(target: str, kind: str = "domain"):

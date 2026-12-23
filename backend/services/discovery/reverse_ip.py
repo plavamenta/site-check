@@ -4,16 +4,10 @@ import ipaddress
 import time
 
 from datetime import datetime, timezone
-from pathlib import Path
-from dotenv import load_dotenv
 from functools import lru_cache
 
 from services.common.network import is_public_ip
 
-
-load_dotenv(
-    Path(__file__).resolve().parent.parent / ".env"
-)
 
 VIRUSTOTAL_URL = "https://www.virustotal.com/api/v3"
 

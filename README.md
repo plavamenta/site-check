@@ -2,7 +2,7 @@
 
 [![SiteCheck CI](https://github.com/plavamenta/site-check/actions/workflows/ci.yml/badge.svg)](https://github.com/plavamenta/site-check/actions/workflows/ci.yml)
 
-SiteCheck is a web security and infrastructure analysis tool that brings domain intelligence, DNS information, infrastructure discovery, reputation data, and server-side security observations together in a single dashboard.
+SiteCheck is a web security and infrastructure analysis tool that brings domain intelligence, infrastructure discovery, network intelligence, reputation data, and server-side and client-side security observations together in a single dashboard.
 
 It is built with **React and Vite** on the frontend and **Python and FastAPI** on the backend. SiteCheck is designed for security research, troubleshooting, and learning about publicly visible web infrastructure.
 
@@ -10,12 +10,21 @@ It is built with **React and Vite** on the frontend and **Python and FastAPI** o
 
 | Module | What it provides |
 | --- | --- |
-| **Domain Intelligence** | Domain registration information, IP addresses, hosting and ASN information, TLS certificates, DNS records, resolver comparison, DNS security, and IP privacy indicators. |
-| **Infrastructure Discovery** | Passive subdomain discovery with Subfinder, DNS verification of discovered hostnames, reverse IP lookup, and cloud storage reference discovery. |
-| **Cloud Storage Discovery** | Amazon S3 and Google Cloud Storage references identified from DNS CNAME records or public HTML using Crawlee and BeautifulSoup. |
+| **Domain Intelligence** | Domain registration through RDAP and RNIDS WHOIS fallback for .rs domains, TLS certificates, DNS records, resolver comparison, DNSSEC, SPF, DKIM, DMARC, CAA and MX observations. |
+| **Infrastructure Discovery** | Passive subdomain discovery with Subfinder, on-demand DNS verification, wildcard A/AAAA detection, dangling CNAME indicators, reverse IP lookup, and cloud storage references from DNS and public HTML. |
+| **Network Intelligence** | Root-domain IP addresses and hosting information, IP intelligence and privacy indicators, BGP prefix and origin ASN checks, and infrastructure mapping grouped by IP, prefix, ASN or provider. |
 | **Reputation** | Existing reports from VirusTotal, AbuseIPDB, URLhaus, and urlscan.io, subject to provider availability and API quotas. |
-| **Server-Side Analysis** | HTTP/HTTPS redirect analysis, security headers, cookie security, and response accessibility observations. |
-| **Client-Side Analysis** | Work in progress. |
+| **Server-Side Analysis** | HTTP/HTTPS redirects, hostname changes, security headers, cookie attributes, and response accessibility observations for a selected URL. |
+| **Client-Side Analysis** | Static HTML analysis for a selected same-host URL, including script inventory, SRI attribute presence, external hosts, mixed content, forms, inline scripts, and observed HTML redirect indicators. |
+
+### Infrastructure and network workflow
+
+1. Open **Infrastructure Discovery** and discover subdomains.
+2. Use **Verify DNS** on the desired subdomain pages. Discovery alone does not establish current IP addresses.
+3. Open **Network Intelligence** to view the initial domain addresses together with DNS-verified subdomains.
+4. Run the available BGP checks for public IP addresses to enrich the network grouping.
+
+Only verified results already collected in the current analysis can populate the subdomain mapping. Unchecked routing information is not a routing failure; non-public addresses are not sent to public-IP enrichment providers.
 
 Cloud storage references are not proof that a bucket exists, belongs to the target, or permits public access. Content discovery inspects public HTML; it does not enumerate guessed buckets, list objects, or download discovered bucket contents.
 
@@ -34,36 +43,47 @@ FastAPI + Uvicorn (127.0.0.1:8000)
   |
   +-- Domain and DNS services
   +-- Infrastructure discovery (Subfinder, Crawlee)
+  +-- Network intelligence and routing information
   +-- Reputation provider integrations
   +-- Server-side HTTP/TLS analysis
+  +-- Client-side static HTML analysis
 ```
 
 ### Project structure
 
 ```text
 site-check/
+├── .github/
+│   └── workflows/
+│       └── ci.yml
 ├── backend/
 │   ├── main.py
 │   ├── validators.py
 │   ├── error_handlers.py
 │   ├── routers/
 │   ├── services/
+│   │   ├── client_side/
 │   │   ├── common/
 │   │   ├── discovery/
 │   │   ├── dns/
 │   │   ├── domain/
+│   │   ├── network/
 │   │   ├── reputation/
 │   │   └── server_side/
+│   ├── tests/
 │   ├── .env.example
-│   └── requirements.txt
+│   ├── requirements.txt
+│   └── requirements-dev.txt
 ├── frontend/
 │   ├── src/
 │   │   ├── api/
 │   │   ├── components/
+│   │   ├── context/
 │   │   ├── hooks/
 │   │   ├── pages/
 │   │   ├── styles/
 │   │   └── utils/
+│   ├── tests/
 │   ├── package.json
 │   └── vite.config.js
 └── README.md
@@ -230,6 +250,7 @@ If port 8000 or 5173 is already in use, stop the previous development server bef
 From `frontend/`:
 
 ```bash
+node --test tests/infrastructureMapping.test.js
 npm run lint
 npm run build
 ```
@@ -241,11 +262,15 @@ The production frontend build is written to `frontend/dist/`. A production deplo
 From `backend/` with the virtual environment active:
 
 ```bash
+python -m pip install -r requirements-dev.txt
 python -m pip check
+python -m pytest tests/ -q
 python -c "from main import app; print('Backend OK')"
 ```
 
-Automated backend regression tests are planned. These checks are not a substitute for security tests.
+Regression tests exercise network validation, error handling, redirect handling, header analysis, discovery, client-side analysis, and related logic. External network operations are mocked where appropriate.
+
+The GitHub Actions CI workflow runs backend dependency checks and pytest, and frontend lint and production build checks. These checks complement, but do not replace, security review.
 
 ## Scope and limitations
 
@@ -254,10 +279,14 @@ Automated backend regression tests are planned. These checks are not a substitut
 - Domain discovery and reputation providers may return historical or incomplete data. Results can differ between providers and DNS resolvers.
 - The server-side HTTP client is designed to restrict requests to permitted public network destinations. Content discovery uses the same destination checks, bounded response sizes, timeouts, and limited HTTPS redirects. These protections are not a security audit of SiteCheck itself.
 - Cloud Storage Content Discovery currently reads the selected site's public HTML, respects robots policy, and follows only limited same-host HTTPS redirects. It does not execute JavaScript or perform bucket access tests.
+- Wildcard DNS checks sample A/AAAA responses; they do not prove the absence of a wildcard for every name or record type. A dangling CNAME or NXDOMAIN is a potential configuration issue, not proof of an exploitable subdomain takeover.
+- Network mapping reflects observed and verified DNS records; ASN, routing prefix, and hosting-provider data can be incomplete or change over time. Shared IP infrastructure does not establish common ownership.
+- SPF, DKIM, and DMARC observations describe published DNS records, not complete mail authentication or signature validation.
+- Client-Side Analysis inspects static HTML over HTTP or HTTPS using bounded same-host requests. It does not execute JavaScript, load external scripts, verify their SRI hashes, submit forms, or reproduce runtime browser behavior.
 - SiteCheck is a development and analysis tool, not a guarantee of website security.
 
 ## Roadmap
 
-- Backend unit tests for network validation, redirect handling, and header analysis.
-- More consistent error logging and shared network validation.
-- Additional server-side and client-side analysis modules.
+- Extend regression-test coverage as modules evolve.
+- Expand server-side observations and client-side analysis.
+- Improve result summaries, exports, and operational safeguards before a public deployment.
