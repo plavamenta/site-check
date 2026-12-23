@@ -5,6 +5,7 @@ import NetworkInfrastructure from '../components/domain/NetworkInfrastructure'
 import IPIntelligence from '../components/domain/IPIntelligence'
 import IPPrivacy from '../components/domain/IPPrivacy'
 import { useDomainInfo } from '../hooks/useDomainInfo'
+import BGPInfo from '../components/network/BGPInfo'
 
 import '../styles/editorial-domain.css'
 
@@ -14,7 +15,6 @@ function NetworkIntelligence() {
 
   return (
     <div className="general-info network-intelligence">
-      <h2>Network Intelligence</h2>
 
       {loading && <p>Retrieving network information...</p>}
       {error && <ErrorNotice message={error} />}
@@ -30,6 +30,13 @@ function NetworkIntelligence() {
         key={`ip-intelligence-${domain}`}
         data={data}
         loading={loading}
+      />
+
+      <BGPInfo
+        key={`bgp-${domain}`}
+        addresses={data?.public_addresses || []}
+        hostingDetails={data?.hosting?.ip_details || []}
+        domainLoading={loading}
       />
 
       <DomainPanel
