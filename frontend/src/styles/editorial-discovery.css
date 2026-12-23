@@ -69,3 +69,18 @@
 .infrastructure-discovery .section-heading:empty {
   display: none;
 }
+
+.editorial-dashboard .subdomain-table .subdomain-cname-action {
+  background: transparent;
+  color: #F38C9B;
+  border: 1px solid var(--ed-line);
+  box-shadow: none;
+  padding: 6px 9px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.editorial-dashboard .subdomain-table .subdomain-cname-action:hover:not(:disabled) {
+  background: #F38C9B;
+  color: var(--ed-bg);
+}
