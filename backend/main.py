@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from routers import domain, dns, discovery, reputation, server_side, client_side
+from routers import domain, dns, discovery, reputation, server_side, client_side, network
 
 from error_handlers import register_exception_handlers
 
@@ -20,3 +20,4 @@ app.include_router(discovery.router)
 app.include_router(reputation.router)
 app.include_router(server_side.router)
 app.include_router(client_side.router)
+app.include_router(network.router)
