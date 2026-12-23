@@ -12,6 +12,7 @@ from services.common.network import is_public_ip
 from validators import validate_domain, validate_public_ip
 from services.discovery.cloud_storage import get_cloud_storage
 from services.discovery.content_discovery import get_content_discovery
+from services.discovery.dangling_dns import get_dangling_dns
 
 router = APIRouter(prefix="/api")
 
@@ -110,3 +111,16 @@ def cloud_content_lookup(
         )
 
     return get_content_discovery(hostname)
+
+@router.get("/dangling-dns/{domain}")
+def dangling_dns_lookup(domain: str, hostname: str):
+    domain = validate_domain(domain)
+    hostname = validate_domain(hostname)
+
+    if hostname != domain and not hostname.endswith("." + domain):
+        raise HTTPException(
+            status_code=400,
+            detail="Hostname must belong to the selected domain"
+        )
+
+    return get_dangling_dns(domain, hostname)

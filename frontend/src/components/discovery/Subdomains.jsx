@@ -2,7 +2,11 @@ import ErrorNotice from '../shared/ErrorNotice'
 import { useState, useEffect } from 'react'
 import { apiRequest } from '../../api/client'
 
-function Subdomains({ domain }) {
+function Subdomains({
+  domain,
+  onInspectCNAME,
+  inspectDisabled = false
+}) {
 
   const [result, setResult] = useState(null)
   const [search, setSearch] = useState('')
@@ -263,6 +267,7 @@ function Subdomains({ domain }) {
                   <th>IPv4 Addresses</th>
                   <th>IPv6 Addresses</th>
                   <th>Source</th>
+                  {onInspectCNAME && <th>CNAME</th>}
                 </tr>
               </thead>
 
@@ -323,6 +328,20 @@ function Subdomains({ domain }) {
                       <td>
                         Subfinder
                       </td>
+
+                      {onInspectCNAME && (
+                        <td>
+                          <button
+                            type="button"
+                            className="subdomain-cname-action"
+                            disabled={inspectDisabled}
+                            aria-label={`Inspect CNAME for ${name}`}
+                            onClick={() => onInspectCNAME(name)}
+                          >
+                            Inspect CNAME
+                          </button>
+                        </td>
+                      )}
 
                     </tr>
 
