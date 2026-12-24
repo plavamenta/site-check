@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import { parseAnalysisTarget } from '../utils/analysisTarget'
 import '../styles/editorial-home.css'
 
 function Home() {
@@ -19,18 +20,12 @@ function Home() {
     }
 
     try {
-      const hasScheme = /^[a-z][a-z\d+.-]*:\/\//i.test(value)
-      const parsed = new URL(hasScheme ? value : 'https://' + value)
-
-      if (!['http:', 'https:'].includes(parsed.protocol) ||
-          parsed.username || parsed.password ||
-          !parsed.hostname.includes('.')) {
-        throw new Error('Invalid domain')
-      }
-
-      navigate('/scan/' + encodeURIComponent(parsed.hostname))
-    } catch {
-      setError('Please enter a valid domain or HTTP(S) URL.')
+      const { hostname, targetURL } = parseAnalysisTarget(value)
+      navigate('/scan/' + encodeURIComponent(hostname) + '/general', {
+        state: { initialTargetURL: targetURL }
+      })
+    } catch (err) {
+      setError(err.message)
     }
   }
 
@@ -80,7 +75,7 @@ function Home() {
               <button type="submit">CHECK</button>
             </form>
             <p id="eh-hint" className={error ? 'eh-error' : 'eh-hint'} aria-live="polite">
-              {error || 'e.g. example.com'}
+              {error || 'e.g. example.com — query parameters and fragments are ignored.'}
             </p>
           </div>
         </section>

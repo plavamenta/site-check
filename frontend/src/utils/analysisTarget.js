@@ -1,0 +1,45 @@
+export function parseAnalysisTarget(value) {
+  const input = typeof value === 'string' ? value.trim() : ''
+  if (!input || input.includes('\\') || Array.from(input).some(char =>
+    char.charCodeAt(0) <= 32 || char.charCodeAt(0) === 127)) {
+    throw new Error('Please enter a valid domain or HTTP(S) URL.')
+  }
+
+  let parsed
+  try {
+    const hasScheme = /^[a-z][a-z\d+.-]*:\/\//i.test(input)
+    parsed = new URL(hasScheme ? input : 'https://' + input)
+  } catch {
+    throw new Error('Please enter a valid domain or HTTP(S) URL.')
+  }
+
+  const hostname = parsed.hostname.toLowerCase().replace(/\.$/, '')
+  if (!['http:', 'https:'].includes(parsed.protocol) ||
+      parsed.username || parsed.password || !hostname.includes('.')) {
+    throw new Error('Please enter a valid domain or HTTP(S) URL without credentials.')
+  }
+
+  if (parsed.port) {
+    throw new Error('Non-standard ports are not supported.')
+  }
+
+  const path = parsed.pathname || '/'
+  if (path.length > 2048 || path.startsWith('//') || /%(?![0-9a-fA-F]{2})/.test(path)) {
+    throw new Error('Invalid or unsupported URL path.')
+  }
+
+  // Keep the scheme and path but never forward query parameters or fragments.
+  return { hostname, targetURL: parsed.protocol + '//' + hostname + path }
+}
+
+export function getInitialTargetURL(domain, candidate) {
+  if (!domain) return ''
+  const hostname = domain.toLowerCase().replace(/\.$/, '')
+  try {
+    const target = parseAnalysisTarget(candidate)
+    if (target.hostname === hostname) return target.targetURL
+  } catch {
+    // A direct dashboard visit may not have navigation state.
+  }
+  return 'https://' + hostname + '/'
+}

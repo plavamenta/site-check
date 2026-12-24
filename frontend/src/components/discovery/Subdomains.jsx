@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import ErrorNotice from '../shared/ErrorNotice'
 import { ExportButtons } from '../shared/ExportButtons'
 import { buildHostExport } from '../../utils/resultExport'
@@ -63,6 +63,7 @@ function CNAMEEvidence({ report, error }) {
 }
 
 function Subdomains({ domain }) {
+  const { state } = useLocation()
   const scope = normalizeHostname(domain)
   const {
     discovery, setDiscovery, manualHostnames, setManualHostnames,
@@ -419,7 +420,7 @@ function Subdomains({ domain }) {
       </div>
       <p className="data-source">
         {cnameCount}/{rows.length} CNAME checks complete or inconclusive ·{' '}
-        <Link to="../network">View Infrastructure Mapping →</Link>
+        <Link to="../network" state={state}>View Infrastructure Mapping →</Link>
       </p>
 
       <div className="dns-table-wrapper">
