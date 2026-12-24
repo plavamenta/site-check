@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 
 from services.dns.resolver import DNS_RESOLVERS, create_resolver
 from services.common.network import is_public_ip
+from services.discovery.cloud_storage import storage_alias_references
 
 
 def observed_aliases(answers, record_type):
@@ -118,6 +119,8 @@ def verify_subdomain(hostname):
         for address in dict.fromkeys(result["ipv4"] + result["ipv6"])
         if is_public_ip(address)
     ]
+
+    result["storage_references"] = storage_alias_references(result["dns_aliases"])
 
     return result
 

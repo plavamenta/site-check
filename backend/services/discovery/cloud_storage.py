@@ -29,8 +29,64 @@ GCS_ENDPOINT = re.compile(
 )
 
 
+# Provider service endpoints, not guesses based on brand names.
+AZURE_BLOB = re.compile(r"(?P<account>[a-z0-9]{3,24})\.blob\.core\.windows\.net")
+SPACES = re.compile(
+    rf"(?:(?P<bucket>{BUCKET})\.)?(?P<region>[a-z]{{2,8}}[0-9]+)"
+    r"(?P<cdn>\.cdn)?\.digitaloceanspaces\.com"
+)
+R2_API = re.compile(r"(?P<account>[0-9a-f]{32})\.r2\.cloudflarestorage\.com")
+R2_PUBLIC = re.compile(r"pub-[0-9a-f]{32}\.r2\.dev")
+
+
 def identify_storage(hostname):
+    if not isinstance(hostname, str):
+        return None
     hostname = hostname.lower().rstrip(".")
+    if len(hostname) > 253 or not all(
+        re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+        for label in hostname.split(".")
+    ):
+        return None
+
+    match = AZURE_BLOB.fullmatch(hostname)
+    if match:
+        return {
+            "provider": "Azure Blob Storage",
+            "account": match["account"],
+            "bucket": None,
+            "region": None,
+            "endpoint_type": "Blob endpoint",
+        }
+
+    match = SPACES.fullmatch(hostname)
+    if match and (match["bucket"] is None or 3 <= len(match["bucket"]) <= 63):
+        # A regional API endpoint has no bucket name in DNS.
+        if not match["cdn"] or match["bucket"]:
+            return {
+                "provider": "DigitalOcean Spaces",
+                "bucket": match["bucket"],
+                "region": match["region"],
+                "endpoint_type": "CDN endpoint" if match["cdn"] else "REST API",
+            }
+
+    match = R2_API.fullmatch(hostname)
+    if match:
+        return {
+            "provider": "Cloudflare R2",
+            "account": match["account"],
+            "bucket": None,
+            "region": None,
+            "endpoint_type": "S3-compatible API",
+        }
+
+    if R2_PUBLIC.fullmatch(hostname):
+        return {
+            "provider": "Cloudflare R2",
+            "bucket": None,
+            "region": None,
+            "endpoint_type": "Public development URL",
+        }
 
     for pattern, endpoint_type in (
         (S3_WEBSITE, "Website"),
@@ -68,6 +124,30 @@ def identify_storage(hostname):
         }
 
     return None
+
+
+def storage_alias_references(aliases):
+    """Classify already-observed DNS hops; never resolve or access storage."""
+    references = {}
+    for hop in aliases:
+        target = hop.get("target")
+        storage = identify_storage(target)
+        if storage is None:
+            continue
+        key = (hop["hostname"], target)
+        if key not in references:
+            references[key] = {
+                **storage,
+                "hostname": hop["hostname"],
+                "endpoint": target,
+                "source": "DNS address response",
+                "record_types": [],
+                "access_status": "not_verified",
+            }
+        record_type = hop.get("record_type")
+        if record_type in {"A", "AAAA"} and record_type not in references[key]["record_types"]:
+            references[key]["record_types"].append(record_type)
+    return list(references.values())
 
 
 def get_cloud_storage(domain, hostname):
