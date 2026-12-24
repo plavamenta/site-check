@@ -1,10 +1,14 @@
 from schemas.api import API_ERROR_RESPONSES, APIResponse, DomainData, ReportResponse
+from schemas.domain_history import CertificateHistoryData, DNSHistoryData
 from services.common.api_result import wrap, dns_address_statuses
 from fastapi import APIRouter, HTTPException
 
 from concurrent.futures import ThreadPoolExecutor
 
 from services.domain.domain_info import get_domain_info
+from services.domain.certificate_history import get_certificate_history
+from services.domain.dns_history import get_dns_history
+from services.common.investigation_scope import describe_scope
 from services.domain.infrastructure_info import get_infrastructure_info
 from services.domain.ip_privacy import get_ip_privacy
 from services.dns.dns_info import get_dns_info
@@ -52,3 +56,21 @@ def domain_info(domain: str):
 def ip_privacy(ip: str):
     ip = validate_public_ip(ip)
     return wrap(ip, "ProxyCheck.io", get_ip_privacy(ip), "privacy")
+
+
+def validate_history_hostname(domain):
+    hostname = validate_domain(domain)
+    try:
+        return describe_scope(hostname)["target_hostname"]
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.get("/domain/{domain}/certificate-history", response_model=APIResponse[CertificateHistoryData])
+def certificate_history(domain: str, refresh: bool = False):
+    return get_certificate_history(validate_history_hostname(domain), refresh=refresh)
+
+
+@router.get("/domain/{domain}/dns-history", response_model=APIResponse[DNSHistoryData])
+def dns_history(domain: str, refresh: bool = False):
+    return get_dns_history(validate_history_hostname(domain), refresh=refresh)

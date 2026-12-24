@@ -10,13 +10,22 @@ It is built with **React and Vite** on the frontend and **Python and FastAPI** o
 
 | Module | What it provides |
 | --- | --- |
-| **Domain Intelligence** | Domain registration through RDAP and RNIDS WHOIS fallback for .rs domains, TLS certificates, DNS records, resolver comparison, DNSSEC, SPF, DKIM, DMARC, CAA and MX observations. |
+| **Domain Intelligence** | Domain registration through RDAP and RNIDS WHOIS fallback for .rs domains, TLS certificates, expiration indicators, Certificate Transparency history, historical DNS IP resolutions, DNS records, resolver comparison, DNSSEC, SPF, DKIM, DMARC, CAA and MX observations. |
 | **Infrastructure Discovery** | Passive subdomain discovery with Subfinder, page or bulk DNS verification (15-name batches with progress and cancellation), wildcard A/AAAA detection, dangling CNAME indicators, hostname labels, reverse IP lookup, CDN/WAF indicators, and cloud storage references from DNS and public HTML (Amazon S3, Google Cloud Storage, Azure Blob, DigitalOcean Spaces, Cloudflare R2). |
 | **Network Intelligence** | Root-domain IP addresses and hosting information, IP intelligence and privacy indicators, BGP prefix and origin ASN checks, and infrastructure mapping grouped by IP, prefix, ASN or provider. |
 | **Reputation** | Existing reports from VirusTotal, AbuseIPDB, URLhaus, and urlscan.io, subject to provider availability and API quotas. |
 | **Server-Side Analysis** | Ranked security findings and coverage, HTTP/HTTPS redirects (up to five redirects), security headers, cookie attributes, CORS, information disclosure, technology indicators, HTTP/2 and HTTP/3 advertisements, HSTS preload status, standard public web documents, TLS version and negotiated cipher observations. |
 | **Client-Side Analysis** | Static HTML analysis for a selected same-host URL, including script inventory, SRI attribute presence, external hosts, mixed content, forms, inline scripts, and observed HTML redirect indicators. |
 | **Script Threat Hunting** | Dedicated client-side analysis workspace for future malicious JavaScript detection. Currently under development. |
+
+### Domain history and expiration workflow
+
+- **Domain Registration** and **SSL/TLS Certificates** show expiration indicators in their panel headings and details, using the dates already collected during analysis. Expiration within 30 days is a warning, within seven days is critical, and past expiration is marked explicitly. Missing dates remain unknown. The TLS heading summarizes the most severe finding across observed TLS endpoints, not just the selected endpoint. Indicators reflect the analysis time; there is no background monitoring or notification service.
+- **Certificate Transparency History** performs an on-demand [crt.sh](https://crt.sh/) lookup of the original hostname and its descendants. It combines exact and descendant queries, deduplicates by crt.sh entry ID, and displays up to 200 recent matching certificate entries, issuers, logged DNS names, validity periods and source links. Precertificates and final certificates can have distinct IDs. Logged names are not a complete SAN extraction or proof of current DNS, ownership, certificate trust or deployment. No API key is required.
+- **Historical DNS Resolutions** performs an on-demand [VirusTotal domain resolutions](https://docs.virustotal.com/reference/domain-resolutions) lookup for the original hostname, using the existing `VIRUSTOTAL_API_KEY`. It shows the first provider page (up to 40 observations), including IP addresses, observed dates and resolver information where available. Historical IPs are compared with the current DNS analysis; incomplete current DNS is distinguished from a nonmatch. This is passive A/AAAA resolution history, not a complete history of every DNS record type or a scan of historical addresses.
+- Both history panels have search, filters, pagination, refresh, source and cache metadata. Incomplete, truncated or failed provider responses are explicitly labeled; successful empty results are not treated as failures. Lookups only run when requested, use bounded responses, and do not contact historical hosts or addresses directly. The original target remains unchanged when the infrastructure investigation scope changes.
+
+History API endpoints: `GET /api/domain/{domain}/certificate-history` and `GET /api/domain/{domain}/dns-history`. Both use the standard response envelope with typed history data and accept `?refresh=true` to bypass their backend caches. Cache lifetimes are one hour for CT history and 20 minutes for DNS history.
 
 ### Infrastructure and network workflow
 
@@ -130,7 +139,7 @@ For example, a DNS lookup with incomplete evidence and no confirmed public addre
 - DNS timeouts are not negative DNS answers. Incomplete address-family checks
   are displayed as incomplete rather than "No records found".
 - The generic envelope is modeled for every endpoint; the core domain, scope,
-  DNS and subdomain payloads also have explicit Pydantic schemas. Other complex
+  DNS, subdomain and domain history payloads also have explicit Pydantic schemas. Other complex
   provider payloads retain their existing object shape inside the typed envelope.
 - This is a wire-format change: update and restart the backend and frontend
   together. External API consumers must read result fields from `data`.
@@ -225,7 +234,7 @@ Edit `backend/.env` with your own credentials. Do not put secrets in frontend co
 | Environment variable | Provider | Used by |
 | --- | --- | --- |
 | `IPINFO_TOKEN` | [IPinfo](https://ipinfo.io/) | IP location, ASN, and hosting information |
-| `VIRUSTOTAL_API_KEY` | [VirusTotal](https://www.virustotal.com/) | Domain/URL reputation and reverse IP lookups |
+| `VIRUSTOTAL_API_KEY` | [VirusTotal](https://www.virustotal.com/) | Domain/URL reputation, reverse IP lookups and historical DNS resolutions |
 | `PROXYCHECK_API_KEY` | [ProxyCheck](https://proxycheck.io/) | IP privacy and proxy/VPN indicators |
 | `ABUSEIPDB_API_KEY` | [AbuseIPDB](https://www.abuseipdb.com/) | IP abuse reputation |
 | `URLHAUS_API_KEY` | [URLhaus](https://urlhaus.abuse.ch/) | Malware-related URL reputation |

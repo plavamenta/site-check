@@ -26,7 +26,7 @@
   color: var(--domain-accent);
 }
 
-.domain-panel-toggle span:last-child {
+.domain-panel-toggle > span:last-child {
   color: var(--domain-accent);
 }
 
@@ -73,3 +73,79 @@
   justify-content: flex-end;
 }
 
+
+/* Read-only history and lifecycle indicators in existing domain panels. */
+.editorial-dashboard .domain-panel-toggle > .domain-panel-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+.editorial-dashboard .domain-panel-toggle > span:last-child {
+  color: var(--domain-accent);
+}
+.editorial-dashboard .expiry-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3px 7px;
+  border: 1px solid currentColor;
+  font-family: var(--ed-sans, inherit);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: normal;
+}
+.editorial-dashboard .expiry-later { color: #91C995; }
+.editorial-dashboard .expiry-soon { color: #F2D479; }
+.editorial-dashboard .expiry-critical,
+.editorial-dashboard .expiry-expired { color: #f38c9b; }
+.editorial-dashboard .expiry-unknown { color: var(--ed-muted); }
+.editorial-dashboard .history-panel .history-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 16px 0;
+}
+.editorial-dashboard .history-actions input {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.editorial-dashboard .history-actions select {
+  max-width: 100%;
+}
+.editorial-dashboard .history-table table {
+  min-width: 700px;
+  table-layout: auto;
+}
+.editorial-dashboard .history-table td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.editorial-dashboard .history-table td:first-child {
+  min-width: 130px;
+}
+.editorial-dashboard .history-table td .data-source {
+  margin: 6px 0;
+}
+.editorial-dashboard .history-names,
+.editorial-dashboard .history-expiry-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.editorial-dashboard .history-expiry-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 5px 0;
+}
+.editorial-dashboard .history-expiry-details {
+  margin: 12px 0;
+}

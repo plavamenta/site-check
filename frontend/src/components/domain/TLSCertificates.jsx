@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import DomainPanel from './DomainPanel'
 import InfoGrid from './InfoGrid'
+import ExpirationBadge from './ExpirationBadge'
+import { endpointExpirySummary, expirationStatus } from '../../utils/expiration'
 import { formatDateOnly } from '../../utils/formatters'
 
 function getTLSStatus(ssl) {
@@ -12,7 +14,7 @@ function getTLSStatus(ssl) {
   return ssl.status || 'Not checked'
 }
 
-function TLSCertificates({ domain, endpoints, loading, error }) {
+function TLSCertificates({ domain, endpoints, loading, error, checkedAt }) {
   const [selectedIP, setSelectedIP] = useState(null)
 
   const currentEndpoint =
@@ -27,6 +29,9 @@ function TLSCertificates({ domain, endpoints, loading, error }) {
     || endpoints.find((item) => item.ssl?.status === 'Unavailable')
     || endpoints[0]
 
+  const now = Date.parse(checkedAt)
+  const expirySummary = endpointExpirySummary(error ? [] : endpoints, now)
+  const selectedExpiry = expirationStatus(error ? null : currentEndpoint?.ssl?.expiration_date, now)
   const ssl = currentEndpoint?.ssl
   const certificateReceived =
     ssl?.certificate_present ??
@@ -58,7 +63,7 @@ function TLSCertificates({ domain, endpoints, loading, error }) {
     },
     { label: 'Subject', value: displaySSL(ssl?.subject) },
     { label: 'Issuer', value: displaySSL(ssl?.issuer) },
-    { label: 'Days Remaining', value: displaySSL(ssl?.days_remaining) },
+    { label: 'Days Remaining', value: displaySSL(selectedExpiry.days) },
     { label: 'Valid From', value: formatSSLDate(ssl?.valid_from) },
     { label: 'Valid Until', value: formatSSLDate(ssl?.expiration_date) },
     { label: 'Connected IP', value: displaySSL(ssl?.connected_ip) },
@@ -93,7 +98,9 @@ function TLSCertificates({ domain, endpoints, loading, error }) {
   ]
 
   return (
-    <DomainPanel title="SSL/TLS Certificates" accent="#F9D66D">
+    <DomainPanel title="SSL/TLS Certificates" accent="#F9D66D"
+      indicator={!loading && <ExpirationBadge status={expirySummary.status}
+        count={expirySummary.count || null} />}>
       <div className="domain-inner-content">
         <div className="section-heading">
           <span className={`ssl-badge ${
@@ -105,6 +112,7 @@ function TLSCertificates({ domain, endpoints, loading, error }) {
           }`}>
             {displaySSL(getTLSStatus(ssl))}
           </span>
+          {!loading && <ExpirationBadge {...selectedExpiry} />}
         </div>
 
         {endpoints.length > 0 && (
@@ -149,6 +157,17 @@ function TLSCertificates({ domain, endpoints, loading, error }) {
             An intermediate certificate may be missing, or the
             required issuer may not be available in the local trust store.
           </p>
+        )}
+
+        {expirySummary.entries.length > 1 && (
+          <details className="history-expiry-details">
+            <summary>Expiration by endpoint ({expirySummary.entries.length})</summary>
+            <ul className="history-expiry-list">
+              {expirySummary.entries.map(item => <li key={item.ip}>
+                <span>{item.ip}</span><ExpirationBadge {...item} />
+              </li>)}
+            </ul>
+          </details>
         )}
 
         <InfoGrid fields={sslFields} />
