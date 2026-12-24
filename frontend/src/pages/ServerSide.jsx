@@ -13,6 +13,9 @@ import CORSAnalysis from '../components/server-side/CORSAnalysis'
 import { InformationDisclosure, ProtocolAndHSTS } from '../components/server-side/ResponseInsights'
 import '../styles/editorial-server-side.css'
 import '../styles/editorial-response-insights.css'
+import '../styles/editorial-final-analysis.css'
+import { PublicDocuments, TLSCapabilities } from '../components/server-side/AdditionalChecks'
+import { validateTargetURL } from '../hooks/useServerSecurity'
 
 function ServerSideDashboard({ domain }) {
   const {
@@ -24,10 +27,25 @@ function ServerSideDashboard({ domain }) {
     checkSecurity
   } = useServerSecurity(domain)
 
+  const [supplemental, setSupplemental] = useState({})
+  function updateReport(key, data) {
+    setSupplemental(previous => ({ ...previous, [key]: data }))
+  }
+
+  function changeTarget(value) {
+    setTargetURL(value)
+    updateReport('cors', null)
+  }
+
+  let selectedPath = null
+  try { selectedPath = validateTargetURL(targetURL, domain).pathname || '/' } catch { /* Invalid input */ }
+  const currentResult = selectedPath && result?.requested_path === selectedPath ? result : null
+
   const [expandedPanels, setExpandedPanels] = useState({
     headers: false,
     cookies: false,
-    redirects: false
+    redirects: false,
+    cors: false, information: false, protocols: false, documents: false, tls: false
   })
 
   function openPanel(panel) {
@@ -55,11 +73,9 @@ function ServerSideDashboard({ domain }) {
 
   return (
     <div className="web-security-page">
-      <h2>Server-Side Analysis</h2>
-
       <SecurityTarget
         targetURL={targetURL}
-        onTargetChange={setTargetURL}
+        onTargetChange={changeTarget}
         loading={loading}
         error={error}
         onCheck={checkSecurity}
@@ -71,14 +87,16 @@ function ServerSideDashboard({ domain }) {
         defaultExpanded={true}
       >
         <SecurityOverview
-          result={result}
+          domain={domain}
+          supplemental={supplemental}
+          result={currentResult}
           loading={loading}
           onOpen={openPanel}
         />
       </ServerSidePanel>
 
-      <ServerSidePanel title="Information Disclosure & Technology Detection" accent="information">
-         <InformationDisclosure result={result} loading={loading} />
+      <ServerSidePanel title="Information Disclosure & Technology Detection" accent="information" expanded={expandedPanels.information} onToggle={() => togglePanel('information')}>
+        <InformationDisclosure result={currentResult} loading={loading} />
       </ServerSidePanel>
 
       <ServerSidePanel
@@ -86,14 +104,14 @@ function ServerSideDashboard({ domain }) {
         accent="cookies"
         expanded={expandedPanels.cookies}
         onToggle={() => togglePanel('cookies')}
-       >
+      >
         <CookieSecurity
-          key={`cookies-${result?.checked_at || domain}`}
-          report={result?.cookie_security}
+          key={`cookies-${currentResult?.checked_at || domain}`}
+          report={currentResult?.cookie_security}
           loading={loading}
         />
       </ServerSidePanel>
-      
+
       <ServerSidePanel
         title="HTTP Security Headers"
         accent="headers"
@@ -101,12 +119,11 @@ function ServerSideDashboard({ domain }) {
         onToggle={() => togglePanel('headers')}
       >
         <SecurityHeaders
-          headers={result?.security_headers}
-          summary={result?.summary}
+          headers={currentResult?.security_headers}
+          summary={currentResult?.summary}
           loading={loading}
         />
       </ServerSidePanel>
-
 
       <ServerSidePanel
         title="HTTPS & Server-Side Redirects"
@@ -116,17 +133,26 @@ function ServerSideDashboard({ domain }) {
       >
         <HTTPSRedirects
           key={`redirects-${domain}`}
-          report={result?.https_redirects}
+          report={currentResult?.https_redirects}
           loading={loading}
         />
       </ServerSidePanel>
-      <ServerSidePanel title="CORS Configuration" accent="cors">
-        <CORSAnalysis key={`${domain}-${targetURL}`} domain={domain} targetURL={targetURL} />
+      <ServerSidePanel title="CORS Configuration" accent="cors" expanded={expandedPanels.cors} onToggle={() => togglePanel('cors')}>
+        <CORSAnalysis key={`${domain}-${targetURL}`} domain={domain} targetURL={targetURL} onReport={data => updateReport('cors', data)} />
       </ServerSidePanel>
 
-
-      <ServerSidePanel title="HTTP Protocols & HSTS Preload" accent="protocols">
-        <ProtocolAndHSTS domain={domain} result={result} loading={loading} />
+      <ServerSidePanel title="HTTP Protocols & HSTS Preload" accent="protocols" expanded={expandedPanels.protocols} onToggle={() => togglePanel('protocols')}>
+        <ProtocolAndHSTS domain={domain} result={currentResult} loading={loading} onReport={data => updateReport('preload', data)} />
+      </ServerSidePanel>
+      <ServerSidePanel title="Public Web Documents" accent="documents"
+        expanded={expandedPanels.documents} onToggle={() => togglePanel('documents')}>
+        <PublicDocuments domain={domain} report={supplemental.documents}
+          onReport={data => updateReport('documents', data)} />
+      </ServerSidePanel>
+      <ServerSidePanel title="TLS Versions & Cipher Suites" accent="tls"
+        expanded={expandedPanels.tls} onToggle={() => togglePanel('tls')}>
+        <TLSCapabilities domain={domain} report={supplemental.tls}
+          onReport={data => updateReport('tls', data)} />
       </ServerSidePanel>
     </div>
   )

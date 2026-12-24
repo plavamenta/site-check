@@ -1,0 +1,76 @@
+/* Scoped compact tables: do not inherit the fixed heights of existing grids. */
+.sitecheck-compact-table {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 12px 0;
+}
+.sitecheck-compact-table table {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  table-layout: auto;
+  border-collapse: collapse;
+}
+.sitecheck-compact-table thead,
+.sitecheck-compact-table tbody,
+.sitecheck-compact-table tr,
+.sitecheck-compact-table th,
+.sitecheck-compact-table td {
+  height: auto;
+  min-height: 0;
+  max-width: none;
+}
+.sitecheck-compact-table th,
+.sitecheck-compact-table td {
+  padding: 12px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid #474a51;
+  overflow-wrap: anywhere;
+}
+.sitecheck-compact-table th {
+  background: #30313a;
+  font-size: .78rem;
+  font-weight: 500;
+}
+.sitecheck-severity-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin: 18px 0;
+}
+.sitecheck-severity {
+  background: #292d37;
+  border: 1px solid #555964;
+  border-top: 3px solid currentColor;
+  display: grid;
+  padding: 14px;
+  gap: 6px;
+}
+.sitecheck-severity strong { font-size: 1.65rem; }
+.sitecheck-critical { color: #f18c9b; }
+.sitecheck-high { color: #f1a17c; }
+.sitecheck-warning { color: #f2d479; }
+.sitecheck-info { color: #84b8ed; }
+.sitecheck-pill { display: inline-block; background: #30313a; padding: 4px 7px; font-size: .8rem; white-space: nowrap; }
+.sitecheck-coverage {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.sitecheck-coverage button {
+  color: inherit; text-align: left; background: transparent;
+  border: 1px solid #555964; padding: 10px; cursor: pointer;
+  display: grid; gap: 5px;
+}
+.sitecheck-coverage small { color: #a6aab4; }
+.sitecheck-export { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+.sitecheck-export button { padding: 9px 15px; border: 1px solid #777b86; background: transparent; color: #66d9c7; cursor: pointer; }
+.sitecheck-export button:disabled { opacity: .45; cursor: not-allowed; }
+.sitecheck-doc-sample { margin: 6px 0; }
+.sitecheck-doc-sample summary { cursor: pointer; color: #84b8ed; }
+.sitecheck-doc-sample li { overflow-wrap: anywhere; }
+.web-documents { --accent: #f2d479; border-top-color: #f2d479; }
+.web-tls { --accent: #84b8ed; border-top-color: #84b8ed; }

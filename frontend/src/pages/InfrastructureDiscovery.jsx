@@ -10,6 +10,7 @@ import CloudStorage from '../components/discovery/CloudStorage'
 
 import '../styles/editorial-domain.css'
 import '../styles/editorial-discovery.css'
+import '../styles/editorial-final-analysis.css'
 
 function InfrastructureDiscovery() {
   const { domain } = useParams()

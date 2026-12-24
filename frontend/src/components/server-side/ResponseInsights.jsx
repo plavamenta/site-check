@@ -64,8 +64,8 @@ export function InformationDisclosure({ result, loading }) {
           <ResponseContext result={result} />
 
           {headers.length ? (
-            <div className="dns-table-wrapper">
-              <table className="web-header-table">
+            <div className="sitecheck-compact-table">
+              <table className="sitecheck-response-table">
                 <thead>
                   <tr>
                     <th>Header</th>
@@ -148,7 +148,7 @@ export function InformationDisclosure({ result, loading }) {
   )
 }
 
-export function ProtocolAndHSTS({ domain, result, loading }) {
+export function ProtocolAndHSTS({ domain, result, loading, onReport }) {
   const [preload, setPreload] = useState(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(null)
@@ -172,6 +172,7 @@ export function ProtocolAndHSTS({ domain, result, loading }) {
           throw new Error('Unexpected preload status result')
         }
         setPreload(data)
+        onReport?.(data)
       }
     } catch (err) {
       if (!controller.signal.aborted) setError(err.message)
@@ -192,8 +193,8 @@ export function ProtocolAndHSTS({ domain, result, loading }) {
       {!protocols || !hsts ? <EmptyResponse loading={loading} /> : (
         <>
           <ResponseContext result={result} />
-          <div className="dns-table-wrapper">
-            <table className="web-header-table">
+          <div className="sitecheck-compact-table">
+            <table className="sitecheck-response-table">
               <thead><tr><th>HTTP protocol</th><th>Observation</th></tr></thead>
               <tbody>
                 <tr><td>HTTP/2 (h2)</td><td>{protocolLabels[protocols.http2]}</td></tr>
@@ -208,8 +209,8 @@ export function ProtocolAndHSTS({ domain, result, loading }) {
             No HTTP/2 or QUIC connection is negotiated by this analysis.
           </p>
           <h3>Strict-Transport-Security</h3>
-          <div className="dns-table-wrapper">
-            <table className="web-header-table">
+          <div className="sitecheck-compact-table">
+            <table className="sitecheck-response-table">
               <thead><tr><th>Directive</th><th>Observation</th></tr></thead>
               <tbody>
                 <tr><td>HSTS</td><td>{hstsLabels[hsts.status]}</td></tr>

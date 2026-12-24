@@ -18,7 +18,7 @@ function HeaderValues({ values }) {
     : '—'
 }
 
-export default function CORSAnalysis({ domain, targetURL }) {
+export default function CORSAnalysis({ domain, targetURL, onReport }) {
   const [report, setReport] = useState(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(null)
@@ -41,7 +41,7 @@ export default function CORSAnalysis({ domain, targetURL }) {
     const controller = new AbortController()
     activeRequest.current = controller
     setPending(true)
-    setReport(null)
+    // Preserve the last successful observation during a refresh.
 
     try {
       const params = new URLSearchParams({
@@ -54,7 +54,10 @@ export default function CORSAnalysis({ domain, targetURL }) {
         `/api/server-side/cors/${encodeURIComponent(domain)}?${params}`,
         { signal: controller.signal, errorMessage: 'CORS check failed' }
       )
-      if (!controller.signal.aborted) setReport(data)
+      if (!controller.signal.aborted) {
+        setReport(data)
+        onReport?.(data)
+      }
     } catch (err) {
       if (!controller.signal.aborted && err.name !== 'AbortError') {
         setError(err.message)

@@ -5,6 +5,8 @@ import { normalizeIP } from '../../utils/infrastructureMapping'
 import DomainPanel from '../domain/DomainPanel'
 import InfoGrid from '../domain/InfoGrid'
 import ErrorNotice from '../shared/ErrorNotice'
+import { ExportButtons } from '../shared/ExportButtons'
+import { buildBGPExport } from '../../utils/resultExport'
 
 const STATUSES = new Set(['observed', 'not_observed', 'unavailable'])
 
@@ -87,6 +89,8 @@ function BGPInfo({
       }
     }
   }
+
+  const exportData = buildBGPExport(currentIP, report, currentHostnames, hosting)
 
   const fields = report?.status === 'observed' ? [
     { label: 'IP Address', value: report.ip },
@@ -180,6 +184,11 @@ function BGPInfo({
             Checked: {new Date(report.checked_at).toLocaleString()}
             {' · '}Cache: {report.cache_ttl / 60} min
           </p>
+        )}
+
+        {currentIP && (
+          <ExportButtons name={currentIP + '-asn-prefix'}
+            data={exportData.json} rows={exportData.csv} disabled={!report || pending} />
         )}
 
         <p className="data-source">

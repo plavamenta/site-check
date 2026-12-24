@@ -11,23 +11,53 @@ It is built with **React and Vite** on the frontend and **Python and FastAPI** o
 | Module | What it provides |
 | --- | --- |
 | **Domain Intelligence** | Domain registration through RDAP and RNIDS WHOIS fallback for .rs domains, TLS certificates, DNS records, resolver comparison, DNSSEC, SPF, DKIM, DMARC, CAA and MX observations. |
-| **Infrastructure Discovery** | Passive subdomain discovery with Subfinder, on-demand DNS verification, wildcard A/AAAA detection, dangling CNAME indicators, reverse IP lookup, and cloud storage references from DNS and public HTML. |
+| **Infrastructure Discovery** | Passive subdomain discovery with Subfinder, page or bulk DNS verification (15-name batches with progress and cancellation), wildcard A/AAAA detection, dangling CNAME indicators, hostname labels, reverse IP lookup, CDN/WAF indicators, and cloud storage references from DNS and public HTML (Amazon S3, Google Cloud Storage, Azure Blob, DigitalOcean Spaces, Cloudflare R2). |
 | **Network Intelligence** | Root-domain IP addresses and hosting information, IP intelligence and privacy indicators, BGP prefix and origin ASN checks, and infrastructure mapping grouped by IP, prefix, ASN or provider. |
 | **Reputation** | Existing reports from VirusTotal, AbuseIPDB, URLhaus, and urlscan.io, subject to provider availability and API quotas. |
-| **Server-Side Analysis** | HTTP/HTTPS redirect chains (up to five redirects), HTTPS upgrades and downgrades, hostname changes, security headers, cookie attributes, CORS configuration, and response accessibility observations for a selected URL. |
+| **Server-Side Analysis** | Ranked security findings and coverage, HTTP/HTTPS redirects (up to five redirects), security headers, cookie attributes, CORS, information disclosure, technology indicators, HTTP/2 and HTTP/3 advertisements, HSTS preload status, standard public web documents, TLS version and negotiated cipher observations. |
 | **Client-Side Analysis** | Static HTML analysis for a selected same-host URL, including script inventory, SRI attribute presence, external hosts, mixed content, forms, inline scripts, and observed HTML redirect indicators. |
+| **Script Threat Hunting** | Dedicated client-side analysis workspace for future malicious JavaScript detection. Currently under development. |
 
 ### Infrastructure and network workflow
 
 1. Open **Infrastructure Discovery** and discover subdomains.
-2. Use **Verify DNS** on the desired subdomain pages. Discovery alone does not establish current IP addresses.
+2. Use **Verify DNS** on a page or **Verify all DNS** to verify discovered hostnames in batches of 15. Existing verified results are reused. Discovery alone does not establish current IP addresses.
 3. Open **Network Intelligence** to view the initial domain addresses together with DNS-verified subdomains.
-4. Run the available BGP checks for public IP addresses to enrich the network grouping.
+4. Run the available BGP and hosting checks for selected public IP addresses to enrich the network grouping.
 
 Only verified results already collected in the current analysis can populate the subdomain mapping. Unchecked routing information is not a routing failure; non-public addresses are not sent to public-IP enrichment providers.
 
 Cloud storage references are not proof that a bucket exists, belongs to the target, or permits public access. Content discovery inspects public HTML; it does not enumerate guessed buckets, list objects, or download discovered bucket contents.
 
+### Server-side workflow
+
+1. Open **Server-Side Analysis**, choose a same-host target URL and click **CHECK**.
+2. Review the **Security Overview** findings ordered by severity. Click a finding or coverage entry to open the source panel.
+3. Run CORS, HSTS preload, public documents and TLS checks on demand. Completed observations update the overview; unchecked or failed analyses stay distinguishable.
+4. Export the current findings, coverage and selected observations as JSON or CSV.
+
+The public documents check retrieves `/.well-known/security.txt` (falls back to `/security.txt` only on 404/410), `/robots.txt` and `/sitemap.xml`. It reports recognized documents, response failures and bounded samples of their published metadata. References are not fetched, and robots.txt is not authorization to access a resource. See [RFC 9116](https://www.rfc-editor.org/rfc/rfc9116.html), [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.html) and the [Sitemaps protocol](https://www.sitemaps.org/protocol.html).
+
+TLS capabilities use a DNS-validated public address, SNI and certificate verification, with one handshake constrained to each of TLS 1.0, 1.1, 1.2 and 1.3. Results include the negotiated cipher for each successful version and up to four additional modern TLS 1.2 cipher-suite samples. TLS 1.0/1.1 are deprecated ([RFC 8996](https://www.rfc-editor.org/rfc/rfc8996.html)); a rejected version and an inconclusive connection are distinct. The check does not enumerate every cipher or probe every address.
+
+### Export collected results
+
+JSON and CSV exports are available directly below the
+corresponding analysis tables:
+
+- **Discovered Subdomains** — hostnames, DNS verification,
+  CNAME observations and delivery indicators.
+- **ASN & Network Prefix Information** — routing information
+  for the selected public IP address.
+- **Infrastructure Mapping** — collected hostname-to-IP
+  mappings, ASN, BGP prefix and provider information.
+- **External Hosts** — observed hostnames, reference counts
+  and resource types.
+- **Security Overview** — severity-ranked findings,
+  analysis coverage and collected security observations.
+
+Exports are generated locally in the browser without
+additional network requests.
 ## Architecture
 
 The React dashboard communicates with the FastAPI backend through a JSON API. During local development, Vite proxies requests under `/api` to the backend.
@@ -255,8 +285,6 @@ npm run lint
 npm run build
 ```
 
-The frontend test script uses the Node.js built-in test runner and discovers test files under `tests/`. Current regression tests cover infrastructure mapping, address normalization, grouping, and exact-IP association of DNS and routing observations.
-
 The production frontend build is written to `frontend/dist/`. A production deployment requires a suitable API routing configuration; the Vite development server is not intended for production hosting.
 
 ### Backend checks
@@ -270,9 +298,9 @@ python -m pytest tests/ -q
 python -c "from main import app; print('Backend OK')"
 ```
 
-Regression tests exercise network validation, error handling, redirect handling, security headers, cookie analysis, CORS configuration, DNS security, domain registration, infrastructure discovery, document connection handling, and client-side analysis. External network operations are mocked where appropriate.
+Regression tests exercise network validation, error handling, redirect handling, header analysis, discovery, client-side analysis, and related logic. External network operations are mocked where appropriate.
 
-The GitHub Actions CI workflow runs backend dependency checks and pytest, as well as frontend tests (`npm test`), ESLint, and production build checks. These checks complement, but do not replace, security review.
+The GitHub Actions CI workflow runs backend dependency checks and pytest, and frontend unit tests, lint and production build checks. These checks complement, but do not replace, security review.
 
 ## Scope and limitations
 
@@ -280,16 +308,20 @@ The GitHub Actions CI workflow runs backend dependency checks and pytest, as wel
 - Missing data, timeouts, TLS validation failures, rate limits, and access restrictions are reported as limitations rather than proof that a target is secure.
 - Domain discovery and reputation providers may return historical or incomplete data. Results can differ between providers and DNS resolvers.
 - The server-side HTTP client is designed to restrict requests to permitted public network destinations. Content discovery uses the same destination checks, bounded response sizes, timeouts, and limited HTTPS redirects. These protections are not a security audit of SiteCheck itself.
-- Server-side redirect analysis follows up to five redirects per entry point, subject to destination validation. CORS analysis uses unauthenticated GET requests with two synthetic origins and follows up to five same-host redirects, including HTTPS-to-HTTP redirects. It reviews the final response headers when available, not complete browser CORS enforcement. It does not send credentials or perform preflight requests; findings are not proof of exploitability.
 - Cloud Storage Content Discovery currently reads the selected site's public HTML, respects robots policy, and follows only limited same-host HTTPS redirects. It does not execute JavaScript or perform bucket access tests.
 - Wildcard DNS checks sample A/AAAA responses; they do not prove the absence of a wildcard for every name or record type. A dangling CNAME or NXDOMAIN is a potential configuration issue, not proof of an exploitable subdomain takeover.
 - Network mapping reflects observed and verified DNS records; ASN, routing prefix, and hosting-provider data can be incomplete or change over time. Shared IP infrastructure does not establish common ownership.
 - SPF, DKIM, and DMARC observations describe published DNS records, not complete mail authentication or signature validation.
 - Client-Side Analysis inspects static HTML over HTTP or HTTPS using bounded same-host requests. It does not execute JavaScript, load external scripts, verify their SRI hashes, submit forms, or reproduce runtime browser behavior.
+- CORS checks sample two synthetic origins without credentials; they do not establish authenticated access or browser exploitability. Alt-Svc and HSTS preload observations are not protocol handshake tests.
+- Public document checks stay on the chosen HTTPS hostname and port 443, follow a maximum of five redirects per retrieval, and limit bodies to 256 KiB. Missing, unavailable or unrecognized documents are not vulnerabilities.
+- TLS capability results cover one selected public address (IPv4 preferred when available) and the local TLS client's configuration. Each successful version reports one negotiated cipher, with four additional TLS 1.2 cipher probes when applicable; this is not a full cipher inventory. TLS verification failures and generic handshake failures remain inconclusive.
+- Ranked findings are configuration observations, not CVSS scores or verified exploits. A zero finding count is not evidence that every check was run or that a website is secure.
 - SiteCheck is a development and analysis tool, not a guarantee of website security.
 
 ## Roadmap
 
 - Extend regression-test coverage as modules evolve.
-- Expand server-side observations and client-side analysis.
-- Improve result summaries, exports, and operational safeguards before a public deployment.
+- Implement static JavaScript threat hunting, including obfuscation indicators, suspicious API usage and potentially malicious script behavior.
+- Add centralized rate limiting and operational safeguards before any public deployment.
+
