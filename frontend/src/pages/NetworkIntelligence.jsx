@@ -8,6 +8,7 @@ import IPPrivacy from '../components/domain/IPPrivacy'
 import { useDomainInfo } from '../hooks/useDomainInfo'
 import { useNetworkInventory } from '../hooks/useNetworkInventory'
 import { buildInfrastructureRows } from '../utils/infrastructureMapping'
+import { buildHostInventory, normalizeHostname } from '../utils/hostInventory'
 import BGPInfo from '../components/network/BGPInfo'
 import InfrastructureMapping from '../components/network/InfrastructureMapping'
 
@@ -16,11 +17,17 @@ import '../styles/editorial-domain.css'
 function NetworkIntelligence() {
   const { domain } = useParams()
   const { data, loading, error } = useDomainInfo()
-  const { verification, bgpReports } = useNetworkInventory()
+  const { verification, bgpReports, hostingReports, discovery, manualHostnames, cnameReports } = useNetworkInventory()
+  const scope = normalizeHostname(domain)
+  const inventory = useMemo(
+    () => buildHostInventory(scope, discovery?.domain === scope
+      ? discovery.data?.subdomains : [], manualHostnames, verification, cnameReports),
+    [scope, discovery, manualHostnames, verification, cnameReports]
+  )
 
   const mappingRows = useMemo(
-    () => buildInfrastructureRows(domain, data, verification, bgpReports),
-    [domain, data, verification, bgpReports]
+    () => buildInfrastructureRows(domain, data, verification, bgpReports, hostingReports),
+    [domain, data, verification, bgpReports, hostingReports]
   )
   const publicMappingIPs = mappingRows
     .filter(row => row.addressScope === 'Public')
@@ -49,6 +56,7 @@ function NetworkIntelligence() {
       <BGPInfo
         key={`bgp-${domain}`}
         addresses={publicMappingIPs}
+        mappingRows={mappingRows}
         hostingDetails={data?.hosting?.ip_details || []}
         domainLoading={loading}
       />
@@ -56,7 +64,7 @@ function NetworkIntelligence() {
       <InfrastructureMapping
         key={`mapping-${domain}`}
         rows={mappingRows}
-        verifiedCount={Object.keys(verification).length}
+        inventory={inventory}
         loading={loading}
       />
 

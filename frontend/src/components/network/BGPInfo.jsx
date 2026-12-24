@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../api/client'
+import { useNetworkInventory } from '../../hooks/useNetworkInventory'
+import { normalizeIP } from '../../utils/infrastructureMapping'
 import DomainPanel from '../domain/DomainPanel'
 import InfoGrid from '../domain/InfoGrid'
 import ErrorNotice from '../shared/ErrorNotice'
-import { useNetworkInventory } from '../../hooks/useNetworkInventory'
 
 const STATUSES = new Set(['observed', 'not_observed', 'unavailable'])
 
-function BGPInfo({ addresses = [], hostingDetails = [], domainLoading = false }) {
+function BGPInfo({
+  addresses = [], hostingDetails = [], mappingRows = [], domainLoading = false
+}) {
   const [selectedIP, setSelectedIP] = useState('')
-  const {
-    bgpReports: reports,
-    setBGPReports: setReports
-  } = useNetworkInventory()
+  const { bgpReports: reports, setBGPReports: setReports, hostingReports } = useNetworkInventory()
   const [pending, setPending] = useState(false)
   const requestRef = useRef(null)
 
@@ -21,9 +21,23 @@ function BGPInfo({ addresses = [], hostingDetails = [], domainLoading = false })
     ? selectedIP
     : uniqueAddresses[0] || ''
 
+  // Mapping rows already join root and DNS-verified subdomain names by
+  // exact IP. Do not treat the BGP prefix as hostname ownership evidence.
+  const hostnamesByIP = new Map(mappingRows.map(row => [normalizeIP(row.ip), row.hostnames]))
+  const currentHostnames = hostnamesByIP.get(currentIP) || []
+
+  function addressLabel(ip) {
+    const names = hostnamesByIP.get(ip) || []
+    return names.length
+      ? `${ip} — ${names[0]}${names.length > 1 ? ` (+${names.length - 1})` : ''}`
+      : ip
+  }
+
   const current = reports[currentIP]
   const report = current?.report
-  const hosting = hostingDetails.find(item => item.ip === currentIP)
+  const enriched = hostingReports[currentIP]?.report
+  const hosting = enriched && normalizeIP(enriched.ip) === currentIP && !enriched.error
+    ? enriched : hostingDetails.find(item => normalizeIP(item.ip) === currentIP)
 
   useEffect(() => () => {
     requestRef.current?.abort()
@@ -48,7 +62,7 @@ function BGPInfo({ addresses = [], hostingDetails = [], domainLoading = false })
         }
       )
 
-      if (!data || data.ip !== ip || !STATUSES.has(data.status) ||
+      if (!data || normalizeIP(data.ip) !== ip || !STATUSES.has(data.status) ||
           !Array.isArray(data.origin_asns) ||
           (data.status === 'observed' && (
             typeof data.prefix !== 'string' || !data.origin_asns.length
@@ -103,7 +117,7 @@ function BGPInfo({ addresses = [], hostingDetails = [], domainLoading = false })
               onChange={e => setSelectedIP(e.target.value)}
             >
               {uniqueAddresses.map(ip => (
-                <option key={ip} value={ip}>{ip}</option>
+                <option key={ip} value={ip}>{addressLabel(ip)}</option>
               ))}
             </select>
             <button
@@ -118,6 +132,19 @@ function BGPInfo({ addresses = [], hostingDetails = [], domainLoading = false })
           <p className="pending">
             {domainLoading ? 'Resolving IP addresses...' : 'No public IP addresses available.'}
           </p>
+        )}
+
+        {currentIP && (
+          <div className="info-card" style={{ marginBottom: '16px', overflowWrap: 'anywhere' }}>
+            <span>Associated hostnames · {currentIP}</span>
+            <strong>{currentHostnames.slice(0, 3).join(', ') || 'No verified hostname association'}</strong>
+            {currentHostnames.length > 3 && (
+              <details>
+                <summary>{currentHostnames.length - 3} more hostnames</summary>
+                {currentHostnames.slice(3).map(name => <div key={name}>{name}</div>)}
+              </details>
+            )}
+          </div>
         )}
 
         {pending && <p className="pending">Retrieving BGP routing information...</p>}
