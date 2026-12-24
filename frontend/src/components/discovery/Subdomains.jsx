@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import ErrorNotice from '../shared/ErrorNotice'
+import DeliveryIndicators from '../shared/DeliveryIndicators'
+import {
+  hostDeliveryIndicators, matchesDeliveryFilter, deliverySearchText
+} from '../../utils/deliveryIndicators'
 import { apiRequest } from '../../api/client'
 import { useNetworkInventory } from '../../hooks/useNetworkInventory'
 import {
@@ -101,7 +105,14 @@ function Subdomains({ domain }) {
   const current = discovery?.domain === scope ? discovery : null
   const rows = buildHostInventory(scope, current?.data?.subdomains, manualHostnames,
     verification, cnameReports)
-  const filtered = filterHosts(rows, search, filter)
+  const withDelivery = rows.map(row => ({
+    ...row, deliveryIndicators: hostDeliveryIndicators(row)
+  }))
+  const needle = search.trim().toLowerCase()
+  const filtered = filterHosts(withDelivery, '', filter).filter(row =>
+    matchesDeliveryFilter(row.deliveryIndicators, filter) &&
+    (filterHosts([row], search).length > 0 ||
+      deliverySearchText(row.deliveryIndicators).some(value => value.toLowerCase().includes(needle))))
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const currentPage = Math.min(page, totalPages)
   const visible = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
@@ -255,7 +266,7 @@ function Subdomains({ domain }) {
 
       <div className="subdomain-controls" style={{ flexWrap: 'wrap' }}>
         <input className="subdomain-search" aria-label="Filter hostnames"
-          placeholder="Filter hostnames, labels or IPs..." value={search}
+          placeholder="Filter hostnames, labels, IPs or CDN providers..." value={search}
           disabled={disabled && !bulkRunning}
           onChange={e => { setSearch(e.target.value); setPage(1) }} />
         <select aria-label="Filter inventory" value={filter} disabled={disabled && !bulkRunning}
@@ -263,6 +274,8 @@ function Subdomains({ domain }) {
           <option value="all">All hostnames</option>
           <option value="interesting">Interesting names</option>
           <option value="resolved">Resolved</option>
+          <option value="edge">CDN / edge references</option>
+          <option value="waf">WAF service references</option>
           <option value="dangling">Potential dangling CNAME</option>
           <option value="unchecked">Missing DNS or CNAME result</option>
         </select>
@@ -439,7 +452,12 @@ function Subdomains({ domain }) {
                   </td>
                   <td className="subdomain-ip">{info?.ipv4?.join('\n') || '—'}</td>
                   <td className="subdomain-ip">{info?.ipv6?.join('\n') || '—'}</td>
-                  <td><CNAMEEvidence report={row.cname} error={row.cnameError} /></td>
+                  <td>
+                    <CNAMEEvidence report={row.cname} error={row.cnameError} />
+                    {row.deliveryIndicators.length > 0 && (
+                      <DeliveryIndicators indicators={row.deliveryIndicators} />
+                    )}
+                  </td>
                   <td>
                     <button className="subdomain-cname-action" type="button"
                       disabled={disabled} onClick={() => analyze([row.hostname], true)}
@@ -509,7 +527,8 @@ function Subdomains({ domain }) {
 
       <p className="data-source">
         Name labels are heuristics, not evidence of exposed services. CNAME findings are DNS-only:
-        a dangling target does not establish exploitability. No HTTP requests are made by this check.
+        a dangling target does not establish exploitability. Delivery indicators use observed DNS aliases.
+        They do not prove active CDN or WAF protection. No HTTP requests are made by this check.
       </p>
     </div>
   )

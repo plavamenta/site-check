@@ -5,6 +5,10 @@ import '../../styles/editorial-infrastructure-mapping.css'
 import { Link } from 'react-router'
 import { enrichInfrastructureGroups } from '../../utils/hostInventory'
 import DomainPanel from '../domain/DomainPanel'
+import DeliveryIndicators from '../shared/DeliveryIndicators'
+import {
+  enrichDeliveryGroups, matchesDeliveryFilter, deliverySearchText
+} from '../../utils/deliveryIndicators'
 import {
   GROUP_MODES,
   groupInfrastructureRows,
@@ -37,20 +41,27 @@ function InfrastructureMapping({ rows = [], inventory = [], loading = false }) {
   const requestRef = useRef(null)
   const [mode, setMode] = useState('ip')
   const [query, setQuery] = useState('')
+  const [deliveryFilter, setDeliveryFilter] = useState('all')
   const [page, setPage] = useState(1)
 
   const groups = useMemo(
-    () => enrichInfrastructureGroups(groupInfrastructureRows(rows, mode), inventory),
+    () => enrichDeliveryGroups(
+      enrichInfrastructureGroups(groupInfrastructureRows(rows, mode), inventory),
+      rows, inventory
+    ),
     [rows, mode, inventory]
   )
   const filtered = useMemo(
     () => {
       const matching = new Set(filterInfrastructureGroups(groups, query).map(group => group.key))
       const needle = query.trim().toLowerCase()
-      return groups.filter(group => matching.has(group.key) ||
-        [...group.labels, ...group.cnameStatuses].some(value => value.toLowerCase().includes(needle)))
+      return groups.filter(group =>
+        matchesDeliveryFilter(group.deliveryIndicators, deliveryFilter, group.deliveryChecked) &&
+        (matching.has(group.key) ||
+          [...group.labels, ...group.cnameStatuses, ...deliverySearchText(group.deliveryIndicators)]
+            .some(value => value.toLowerCase().includes(needle))))
     },
-    [groups, query]
+    [groups, query, deliveryFilter]
   )
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const currentPage = Math.min(page, totalPages)
@@ -184,6 +195,15 @@ function InfrastructureMapping({ rows = [], inventory = [], loading = false }) {
                   <option value={value} key={value}>Group by {label}</option>
                 ))}
               </select>
+              <select aria-label="Filter delivery indicators" value={deliveryFilter}
+                onChange={e => { setDeliveryFilter(e.target.value); setPage(1) }}>
+                <option value="all">All delivery indicators</option>
+                <option value="edge">CDN / edge indicators</option>
+                <option value="waf">WAF references / networks</option>
+                <option value="cloud">Cloud provider networks</option>
+                <option value="none">No matching indicator</option>
+                <option value="not_checked">Not checked</option>
+              </select>
               <input
                 className="subdomain-search"
                 placeholder="Filter hosts, labels, IPs, ASNs..."
@@ -208,6 +228,7 @@ function InfrastructureMapping({ rows = [], inventory = [], loading = false }) {
                     <th>Origin ASN(s)</th>
                     <th>IPinfo Provider / ASN</th>
                     <th>Routing Status</th>
+                    <th>CDN / WAF indicators</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -251,6 +272,8 @@ function InfrastructureMapping({ rows = [], inventory = [], loading = false }) {
                           </details>
                         )}
                       </td>
+                      <td><DeliveryIndicators indicators={group.deliveryIndicators}
+                        empty={group.deliveryChecked ? 'No matching indicator' : 'Not checked'} /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -306,6 +329,8 @@ function InfrastructureMapping({ rows = [], inventory = [], loading = false }) {
           Use Check network details to enrich public IPs in batches. Unknown groups are kept
           separate; IPinfo ASN is not assumed to be a BGP origin. Wildcard-like
           DNS answers may appear and do not establish distinct services.
+          CDN/WAF labels describe DNS service references or IP network affiliations.
+          They do not establish that a CDN or WAF is active; no match is not proof of absence.
         </p>
       </div>
     </DomainPanel>

@@ -8,6 +8,20 @@ from services.dns.resolver import DNS_RESOLVERS, create_resolver
 from services.common.network import is_public_ip
 
 
+def observed_aliases(answers, record_type):
+    """Only CNAME hops already followed in this A/AAAA response."""
+    chain = getattr(getattr(answers, "chaining_result", None), "cnames", ())
+    aliases = []
+    for rrset in chain:
+        for record in rrset:
+            aliases.append({
+                "record_type": record_type,
+                "hostname": str(rrset.name).lower().rstrip("."),
+                "target": str(record.target).lower().rstrip("."),
+            })
+    return aliases
+
+
 def verify_subdomain(hostname):
 
     resolver = create_resolver(
@@ -24,6 +38,7 @@ def verify_subdomain(hostname):
         "status": "Unverified",
         "ipv4": [],
         "ipv6": [],
+        "dns_aliases": [],
         "errors": {},
         "verified_at": datetime.now(
             timezone.utc
@@ -51,6 +66,10 @@ def verify_subdomain(hostname):
                 answer.to_text()
                 for answer in answers
             ]
+
+            result["dns_aliases"].extend(
+                observed_aliases(answers, record_type)
+            )
 
         except dns.resolver.NXDOMAIN:
 
@@ -94,7 +113,6 @@ def verify_subdomain(hostname):
 
         result["status"] = "No A/AAAA"
 
-
     result["public_addresses"] = [
         address
         for address in dict.fromkeys(result["ipv4"] + result["ipv6"])
@@ -102,8 +120,6 @@ def verify_subdomain(hostname):
     ]
 
     return result
-
-
 
 
 def verify_subdomains(hostnames):
