@@ -1,0 +1,45 @@
+/* Isolate mapping pagination from the generic panel button accent. */
+.editorial-dashboard .network-intelligence .infrastructure-mapping-pagination button.pagination-arrow {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  min-width: 0;
+  padding: 0;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0;
+  filter: drop-shadow(3px 3px 0 #101117);
+}
+
+.editorial-dashboard .network-intelligence .infrastructure-mapping-pagination button.pagination-arrow::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.editorial-dashboard .network-intelligence .infrastructure-mapping-pagination button.pagination-prev::before {
+  background: #F38C9B;
+  clip-path: polygon(0 50%, 100% 0, 100% 100%);
+}
+
+.editorial-dashboard .network-intelligence .infrastructure-mapping-pagination button.pagination-next::before {
+  background: #66D9C7;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.editorial-dashboard .network-intelligence .infrastructure-mapping-pagination button.pagination-arrow:disabled {
+  opacity: 0.25;
+  cursor: not-allowed;
+  filter: none;
+}
+
+.editorial-dashboard .network-intelligence .infrastructure-mapping-pagination button.pagination-arrow:hover:not(:disabled)::before {
+  background: #F9D66D;
+}
+
+.editorial-dashboard .network-intelligence .infrastructure-mapping-pagination .pagination-counter {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}

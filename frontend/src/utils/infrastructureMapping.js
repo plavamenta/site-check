@@ -46,7 +46,7 @@ function ipSet(value) {
   return new Set(array(value).map(normalizeIP).filter(Boolean))
 }
 
-export function buildInfrastructureRows(domain, domainData, verification, bgpReports) {
+export function buildInfrastructureRows(domain, domainData, verification, bgpReports, hostingReports = {}) {
   const scope = normalizeHostname(domain)
   if (!scope) return []
 
@@ -106,6 +106,12 @@ export function buildInfrastructureRows(domain, domainData, verification, bgpRep
       .filter(([ip]) => ip)
   )
 
+  const enrichmentByIP = new Map(
+    Object.entries(hostingReports || {})
+      .map(([ip, entry]) => [normalizeIP(ip), entry])
+      .filter(([ip]) => ip)
+  )
+
   const bgpByIP = new Map(
     Object.entries(bgpReports || {})
       .map(([ip, entry]) => [normalizeIP(ip), entry])
@@ -113,7 +119,11 @@ export function buildInfrastructureRows(domain, domainData, verification, bgpRep
   )
 
   return [...rows.values()].map(row => {
-    const hosting = hostingByIP.get(row.ip)
+    const baseHosting = hostingByIP.get(row.ip)
+    const hostingEntry = enrichmentByIP.get(row.ip)
+    const newHosting = hostingEntry?.report &&
+      normalizeIP(hostingEntry.report.ip) === row.ip ? hostingEntry.report : null
+    const hosting = newHosting && !newHosting.error ? newHosting : baseHosting
     const entry = bgpByIP.get(row.ip)
     const report = entry?.report
     const matchingReport = report && normalizeIP(report.ip) === row.ip
@@ -128,13 +138,25 @@ export function buildInfrastructureRows(domain, domainData, verification, bgpRep
       typeof matchingReport.prefix === 'string' &&
       array(matchingReport.origin_asns).length > 0
 
+    const hostingStatus = addressScope === 'Non-public' ? 'Not applicable'
+      : addressScope !== 'Public' ? 'Not checked'
+      : hosting?.provider || hosting?.asn ? 'Observed'
+      : hostingEntry?.error || newHosting?.error || baseHosting?.error ? 'Unavailable'
+      : newHosting || baseHosting ? 'No data' : 'Not checked'
+
     return {
       ip: row.ip,
       hostnames: sorted([...row.hostnames]),
       partialHostnames: sorted([...row.partialHostnames]),
       addressScope,
-      provider: hosting?.provider || null,
-      ipinfoASN: hosting?.asn || null,
+      provider: addressScope === 'Public' ? hosting?.provider || null : null,
+      ipinfoASN: addressScope === 'Public' ? hosting?.asn || null : null,
+      hostingStatus,
+      hostingError: hostingStatus === 'Unavailable'
+        ? hostingEntry?.error || newHosting?.error || baseHosting?.error || 'IPinfo unavailable'
+        : null,
+      routingError: addressScope === 'Public' && !observed
+        ? entry?.error || matchingReport?.error || null : null,
       bgpPrefix: addressScope === 'Public' && observed ? matchingReport.prefix : null,
       originAsns: addressScope === 'Public' && observed
         ? sorted(matchingReport.origin_asns)
@@ -172,7 +194,8 @@ export function groupInfrastructureRows(rows, mode = 'ip') {
 
     // Keep unknown results separate: a shared "Not checked" label does
     // not show that two IPs belong to the same network.
-    const label = value || 'Not checked'
+    const label = value || (mode === 'provider' ? row.hostingStatus
+      : mode === 'prefix' || mode === 'asn' ? row.routingStatus : null) || 'Not checked'
     const key = value ? `${mode}:${value}` : `${mode}:unknown:${row.ip}`
 
     if (!groups.has(key)) groups.set(key, { key, label, rows: [] })
@@ -186,32 +209,16 @@ export function groupInfrastructureRows(rows, mode = 'ip') {
     hostnames: sorted(group.rows.flatMap(row => row.hostnames)),
     partialHostnames: sorted(group.rows.flatMap(row => row.partialHostnames)),
     publicScopes: sorted(group.rows.map(row => row.addressScope)),
-    prefixes: sorted(group.rows.map(row =>
-      row.bgpPrefix ||
-      (row.addressScope === 'Non-public'
-         ? 'Not applicable'
-         : 'Not checked')
-    )),
-    originAsns: sorted(group.rows.flatMap(row =>
-      row.originAsns.length
-        ? row.originAsns
-        : [row.addressScope === 'Non-public'
-          ? 'Not applicable'
-          : 'Not checked']
-    )),
-  providers: sorted(group.rows.map(row =>
-      row.provider ||
-      (row.addressScope === 'Non-public'
-        ? 'Not applicable'
-        : 'Not checked')
-  )),
-  ipinfoAsns: sorted(group.rows.map(row =>
-      row.ipinfoASN ||
-      (row.addressScope === 'Non-public'
-        ? 'Not applicable'
-        : 'Not checked')
-  )),
-    routingStatuses: sorted(group.rows.map(row => row.routingStatus))
+    prefixes: sorted(group.rows.map(row => row.bgpPrefix || row.routingStatus)),
+    originAsns: sorted(group.rows.flatMap(row => row.originAsns.length
+      ? row.originAsns : [row.routingStatus])),
+    providers: sorted(group.rows.map(row => row.provider || (row.hostingStatus === 'Observed' ? 'No data' : row.hostingStatus))),
+    ipinfoAsns: sorted(group.rows.map(row => row.ipinfoASN || (row.hostingStatus === 'Observed' ? 'No data' : row.hostingStatus))),
+    routingStatuses: sorted(group.rows.map(row => row.routingStatus)),
+    hostingErrors: sorted(group.rows.filter(row => row.hostingError)
+      .map(row => `${row.ip}: ${row.hostingError}`)),
+    routingErrors: sorted(group.rows.filter(row => row.routingError)
+      .map(row => `${row.ip}: ${row.routingError}`))
   })).sort((a, b) => a.label.localeCompare(b.label, 'en', { numeric: true }))
 }
 
@@ -230,4 +237,26 @@ export function filterInfrastructureGroups(groups, query) {
     ...group.publicScopes,
     ...group.routingStatuses
   ].some(value => String(value).toLowerCase().includes(needle)))
+}
+
+// Work from already classified and deduplicated mapping rows, never guessed
+// address ranges. Keep quota usage bounded; retry failures only on request.
+export function selectEnrichmentBatch(rows, retry = false, limit = 10) {
+  const eligible = new Map()
+  const status = retry ? 'Unavailable' : 'Not checked'
+  for (const row of rows) {
+    if (row.addressScope !== 'Public') continue
+    const ip = normalizeIP(row.ip)
+    if (!ip) continue
+    const routing = row.routingStatus === status
+    const hosting = row.hostingStatus === status
+    if (!routing && !hosting) continue
+    const existing = eligible.get(ip)
+    eligible.set(ip, {
+      ip,
+      routing: routing || Boolean(existing?.routing),
+      hosting: hosting || Boolean(existing?.hosting)
+    })
+  }
+  return [...eligible.values()].slice(0, Math.max(0, Math.min(10, limit)))
 }

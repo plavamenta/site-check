@@ -4,7 +4,8 @@ import {
   normalizeIP,
   buildInfrastructureRows,
   groupInfrastructureRows,
-  filterInfrastructureGroups
+  filterInfrastructureGroups,
+  selectEnrichmentBatch
 } from '../src/utils/infrastructureMapping.js'
 
 const scope = 'example.com'
@@ -122,7 +123,8 @@ test('does not infer public status when legacy verification lacks classification
 test('keeps unknown groups separate', () => {
   const groups = groupInfrastructureRows(rows, 'prefix')
   assert.equal(groups.length, 5)
-  assert.equal(groups.filter(group => group.label === 'Not checked').length, 4)
+  assert.equal(groups.filter(group => group.label === 'Not checked').length, 3)
+  assert.equal(groups.filter(group => group.label === 'Not applicable').length, 1)
 })
 
 test('groups only actual matching BGP observations', () => {
@@ -153,4 +155,48 @@ test('does not attach a mismatched BGP report to an IP', () => {
       prefix: '192.0.2.0/24', origin_asns: ['AS64496'] } }
   })
   assert.equal(result.find(row => row.ip === '192.0.2.1').routingStatus, 'Not checked')
+})
+
+test('merges IPinfo enrichment only by exact public IP', () => {
+  const result = buildInfrastructureRows(scope, root, verification, routing, {
+    '192.0.2.2': { report: { ip: '192.0.2.2', provider: 'Mail Network', asn: 'AS64500' } },
+    '192.0.2.3': { report: { ip: '192.0.2.99', provider: 'Wrong IP', asn: 'AS64501' } },
+    '10.0.0.1': { report: { ip: '10.0.0.1', provider: 'Do not use', asn: 'AS64502' } }
+  })
+  const find = ip => result.find(row => row.ip === ip)
+  assert.equal(find('192.0.2.1').provider, 'Example Networks')
+  assert.equal(find('192.0.2.2').provider, 'Mail Network')
+  assert.equal(find('192.0.2.2').ipinfoASN, 'AS64500')
+  assert.equal(find('192.0.2.2').hostingStatus, 'Observed')
+  assert.equal(find('192.0.2.3').provider, null)
+  assert.equal(find('192.0.2.3').hostingStatus, 'Not checked')
+  assert.equal(find('10.0.0.1').provider, null)
+  assert.equal(find('10.0.0.1').hostingStatus, 'Not applicable')
+  assert.equal(groupInfrastructureRows(result, 'provider').find(group =>
+    group.label === 'Mail Network').ips[0], '192.0.2.2')
+})
+
+test('unavailable and no-data hosting results are distinct from unchecked', () => {
+  const result = buildInfrastructureRows(scope, root, verification, routing, {
+    '192.0.2.2': { report: { ip: '192.0.2.2', provider: null, asn: null, error: 'Rate limited' } },
+    '192.0.2.3': { report: { ip: '192.0.2.3', provider: null, asn: null, error: null } }
+  })
+  assert.equal(result.find(row => row.ip === '192.0.2.2').hostingStatus, 'Unavailable')
+  assert.equal(result.find(row => row.ip === '192.0.2.3').hostingStatus, 'No data')
+  assert.equal(selectEnrichmentBatch(result).find(item => item.ip === '192.0.2.2').hosting, false)
+  assert.equal(selectEnrichmentBatch(result, true).find(item => item.ip === '192.0.2.2').hosting, true)
+})
+
+test('batch checks only missing details of unique classified public IPs, up to 10', () => {
+  const batch = selectEnrichmentBatch(rows)
+  assert(!batch.some(item => item.ip === '10.0.0.1'))
+  assert(!batch.some(item => item.ip === '192.0.2.1'))
+  assert.deepEqual(batch.find(item => item.ip === '192.0.2.2'),
+    { ip: '192.0.2.2', routing: true, hosting: true })
+  const many = Array.from({ length: 25 }, (_, index) => ({
+    ip: `192.0.2.${index + 1}`, addressScope: 'Public',
+    routingStatus: 'Not checked', hostingStatus: 'Observed'
+  }))
+  assert.equal(selectEnrichmentBatch([...many, ...many], false, 50).length, 10)
+  assert(selectEnrichmentBatch(many).every(item => item.routing && !item.hosting))
 })
