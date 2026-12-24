@@ -1,0 +1,13 @@
+.web-security-page .web-dropdown.web-information {
+  --panel-accent: #F38C9B;
+}
+
+.web-security-page .web-dropdown.web-protocols {
+  --panel-accent: #91C98D;
+}
+
+.web-security-page .web-information .web-header-value,
+.web-security-page .web-protocols .web-header-value {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}

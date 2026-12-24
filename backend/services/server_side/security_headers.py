@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 from services.server_side.cookie_security import get_cookie_security
+from services.server_side.response_insights import analyze_response_insights
 from services.server_side.cache import (
     CACHE_TTL,
     get_cached_result,
@@ -113,7 +114,8 @@ def _fetch_security_headers(domain, path="/"):
             if response else False
         ),
         "https_redirects": redirect_security,
-        "access_status": access_status
+        "access_status": access_status,
+        "response_insights": analyze_response_insights(response)
     })
 
     if access_warning is not None:
@@ -172,7 +174,7 @@ def get_security_headers(
     domain = domain.lower().strip().rstrip(".")
 
     cache_key = (
-        "server-side-v3",
+        "server-side-v4",
         domain,
         path
     )

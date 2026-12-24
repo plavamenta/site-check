@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { apiRequest } from '../../api/client'
 import ErrorNotice from '../shared/ErrorNotice'
+import { useNetworkInventory } from '../../hooks/useNetworkInventory'
+import { buildStorageInventory } from '../../utils/storageInventory'
 
 const STATUS_LABELS = {
   found: 'Storage reference found',
@@ -25,6 +27,13 @@ const METHODS = {
 }
 
 export default function CloudStorage({ domain }) {
+  const { discovery, manualHostnames, verification, cnameReports } = useNetworkInventory()
+  const inventory = buildStorageInventory(domain, discovery, manualHostnames, verification, cnameReports)
+  const [inventoryPage, setInventoryPage] = useState(1)
+  const pageSize = 15
+  const totalPages = Math.max(1, Math.ceil(inventory.references.length / pageSize))
+  const page = Math.min(inventoryPage, totalPages)
+  const visible = inventory.references.slice((page - 1) * pageSize, page * pageSize)
   const [hostname, setHostname] = useState(domain)
   const [method, setMethod] = useState('dns')
   const [reports, setReports] = useState({})
@@ -111,6 +120,52 @@ export default function CloudStorage({ domain }) {
 
   return (
     <div className="cloud-storage-content">
+      <h3>Discovered subdomains</h3>
+      <p className="panel-description">
+        Storage references from existing DNS verification. Run Verify all DNS in
+        Discovered Subdomains to populate this table. No additional lookups are required.
+      </p>
+      <p className="data-source" role="status">
+        {inventory.checked} / {inventory.total} hostnames checked · {inventory.incomplete} partial or failed · {inventory.references.length} references
+      </p>
+      {visible.length ? (
+        <>
+          <div className="dns-table-wrapper">
+            <table className="subdomain-table">
+              <thead><tr>
+                <th>Discovered hostname</th><th>Provider</th><th>Storage resource</th>
+                <th>Endpoint</th><th>Region</th><th>DNS status</th>
+              </tr></thead>
+              <tbody>
+                {visible.map(item => (
+                  <tr key={JSON.stringify([item.discovered_hostname, item.hostname, item.endpoint, item.bucket])}>
+                    <td className="subdomain-name">{item.discovered_hostname}</td>
+                    <td>{item.provider}</td>
+                    <td>{item.bucket || (item.account ? 'Account: ' + item.account : 'Not identified')}</td>
+                    <td className="subdomain-name">{item.endpoint}</td>
+                    <td>{item.region || 'Not identified'}</td>
+                    <td>{item.dns_status}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {totalPages > 1 && (
+            <div className="pagination">
+              <button type="button" className="pagination-arrow pagination-prev" aria-label="Previous storage page" disabled={page === 1}
+                onClick={() => setInventoryPage(page - 1)} />
+              <span className="pagination-counter">{page} / {totalPages}</span>
+              <button type="button" className="pagination-arrow pagination-next" aria-label="Next storage page" disabled={page === totalPages}
+                onClick={() => setInventoryPage(page + 1)} />
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="pending">{inventory.checked
+          ? 'No storage references in collected address responses.'
+          : 'No DNS verification results with storage evidence yet.'}</p>
+      )}
+      <h3>Individual hostname lookup</h3>
       <div className="section-heading">
         <label htmlFor={methodId}>Discovery method</label>
         <select
@@ -200,7 +255,7 @@ export default function CloudStorage({ domain }) {
                   <thead>
                     <tr>
                       <th>Provider</th>
-                      <th>Bucket candidate</th>
+                      <th>Storage resource</th>
                       <th>Endpoint</th>
                       <th>Region</th>
                       <th>Evidence</th>
@@ -213,7 +268,7 @@ export default function CloudStorage({ domain }) {
                         item.provider, item.bucket, item.endpoint
                       ])}>
                         <td>{item.provider}</td>
-                        <td>{item.bucket || 'Not identified'}</td>
+                        <td>{item.bucket || (item.account ? 'Account: ' + item.account : 'Not identified')}</td>
                         <td className="subdomain-name">{item.endpoint}</td>
                         <td>{item.region || 'Not identified'}</td>
                         <td>{item.evidence || item.source || '—'}</td>
