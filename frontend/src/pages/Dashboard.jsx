@@ -10,7 +10,12 @@ const tabs = [
   { to: 'network', label: 'Network Intelligence' },
   { to: 'reputation', label: 'Reputation' },
   { to: 'server-side', label: 'Server-Side Analysis' },
-  { to: 'client-side', label: 'Client-Side Analysis' }
+  { to: 'client-side', label: 'Client-Side Analysis' },
+  {
+    to: 'threat-hunting',
+    label: 'Script Threat Hunting',
+    child: true
+  }
   
 ]
 
@@ -85,11 +90,15 @@ const sectionName =
       <aside className="sidebar editorial-sidebar">
         <p className="editorial-eyebrow">ANALYSIS </p>
         <nav aria-label="Analysis sections">
-          {tabs.map(({ to, label }) => (
-           <NavLink key={to} to={to}>
-             <span>{label}</span>
-          </NavLink>
-        ))}
+          {tabs.map(({ to, label, child }) => (
+            <NavLink
+              key={to}
+              to={to}
+              className={child ? 'editorial-subtab' : undefined}
+            >
+              <span>{label}</span>
+            </NavLink>
+          ))}
         </nav>
         <Link className="editorial-new" to="/">← New analysis</Link>
       </aside>

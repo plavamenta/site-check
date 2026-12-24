@@ -5,6 +5,7 @@ import '../../styles/editorial-infrastructure-mapping.css'
 import { Link } from 'react-router'
 import { enrichInfrastructureGroups } from '../../utils/hostInventory'
 import DomainPanel from '../domain/DomainPanel'
+import { ExportButtons } from '../shared/ExportButtons'
 import DeliveryIndicators from '../shared/DeliveryIndicators'
 import {
   enrichDeliveryGroups, matchesDeliveryFilter, deliverySearchText
@@ -35,7 +36,7 @@ function Values({ values, empty = '—' }) {
   )
 }
 
-function InfrastructureMapping({ rows = [], inventory = [], loading = false }) {
+function InfrastructureMapping({ rows = [], inventory = [], loading = false, exportData }) {
   const { setBGPReports, setHostingReports } = useNetworkInventory()
   const [progress, setProgress] = useState(null)
   const requestRef = useRef(null)
@@ -141,7 +142,7 @@ function InfrastructureMapping({ rows = [], inventory = [], loading = false }) {
   }
 
   return (
-    <DomainPanel title="Infrastructure Mapping" accent="#84B8ED">
+    <DomainPanel title="Infrastructure Mapping" accent="#F2D479">
       <div className="domain-inner-content">
         <p className="panel-description">
           Group the selected domain and DNS-verified subdomains by IP address,
@@ -321,6 +322,13 @@ function InfrastructureMapping({ rows = [], inventory = [], loading = false }) {
             )}
 
             <p className="data-source">{filtered.length} matching groups</p>
+            {exportData && (
+              <>
+                <ExportButtons name={exportData.json.domain + '-network-mapping'}
+                  data={exportData.json} rows={exportData.csv} disabled={!rows.length} />
+                <p className="data-source">Export includes all collected IP mappings across pages and filters.</p>
+              </>
+            )}
           </>
         )}
 

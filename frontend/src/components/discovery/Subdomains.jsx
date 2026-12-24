@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import ErrorNotice from '../shared/ErrorNotice'
+import { ExportButtons } from '../shared/ExportButtons'
+import { buildHostExport } from '../../utils/resultExport'
 import DeliveryIndicators from '../shared/DeliveryIndicators'
 import {
   hostDeliveryIndicators, matchesDeliveryFilter, deliverySearchText
@@ -108,6 +110,7 @@ function Subdomains({ domain }) {
   const withDelivery = rows.map(row => ({
     ...row, deliveryIndicators: hostDeliveryIndicators(row)
   }))
+  const exportData = buildHostExport(scope, withDelivery)
   const needle = search.trim().toLowerCase()
   const filtered = filterHosts(withDelivery, '', filter).filter(row =>
     matchesDeliveryFilter(row.deliveryIndicators, filter) &&
@@ -524,6 +527,10 @@ function Subdomains({ domain }) {
           />
         </div>
       )}
+
+      <ExportButtons name={scope + '-host-inventory'}
+        data={exportData.json} rows={exportData.csv} disabled={!rows.length} />
+      <p className="data-source">Export includes all collected host rows across pages and filters.</p>
 
       <p className="data-source">
         Name labels are heuristics, not evidence of exposed services. CNAME findings are DNS-only:

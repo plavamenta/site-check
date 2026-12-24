@@ -14,6 +14,7 @@ import Reputation from './pages/Reputation'
 import ServerSide from './pages/ServerSide'
 import ClientSide from './pages/ClientSide'
 import NetworkIntelligence from './pages/NetworkIntelligence'
+import ThreatHunting from './pages/ThreatHunting'
 
 function App() {
   return (
@@ -29,6 +30,7 @@ function App() {
           <Route path="reputation" element={<Reputation />} />
           <Route path="server-side" element={<ServerSide />} />
           <Route path="client-side" element={<ClientSide />} />
+          <Route path="threat-hunting" element={<ThreatHunting />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -497,3 +497,76 @@
   background: #30323B;
   color: #A7ABB5;
 }
+
+/* ==================== SIDEBAR TAB ACCENTS ==================== */
+
+.editorial-sidebar nav a[href$="/general"] {
+  --tab-accent: #F2D479;
+}
+
+.editorial-sidebar nav a[href$="/discovery"] {
+  --tab-accent: #66D9C7;
+}
+
+.editorial-sidebar nav a[href$="/network"] {
+  --tab-accent: #84B8ED;
+}
+
+.editorial-sidebar nav a[href$="/reputation"] {
+  --tab-accent: #F38C9B;
+}
+
+.editorial-sidebar nav a[href$="/server-side"] {
+  --tab-accent: #B2A0E8;
+}
+
+.editorial-sidebar nav a[href$="/client-side"] {
+  --tab-accent: #E8AD82;
+}
+
+/* Active tab */
+
+.editorial-dashboard .editorial-sidebar nav a.active {
+  background: var(--tab-accent, #66D9C7);
+  border-color: var(--tab-accent, #66D9C7);
+  color: #191B22;
+  font-weight: 700;
+  box-shadow: 3px 3px 0 #101117;
+}
+
+/* Inactive tab hover */
+
+.editorial-dashboard .editorial-sidebar nav a:not(.active):hover {
+  border-color: var(--tab-accent, #66D9C7);
+  color: var(--tab-accent, #66D9C7);
+}
+
+/* ==================== CLIENT-SIDE SUBTAB ==================== */
+
+.editorial-sidebar nav a[href$="/threat-hunting"] {
+  --tab-accent: #F4D2B9;
+}
+
+.editorial-dashboard .editorial-sidebar nav a.editorial-subtab {
+  margin-left: 18px;
+  padding: 11px 10px;
+  font-size: 13px;
+}
+
+.editorial-dashboard .editorial-sidebar nav a.editorial-subtab {
+  position: relative;
+  margin-left: 42px;
+  padding: 10px 8px;
+  font-size: 12px;
+  overflow: visible;
+}
+
+.editorial-dashboard .editorial-sidebar nav a.editorial-subtab::before {
+  content: "↳";
+  position: absolute;
+  left: -23px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #E8AD82;
+  font-size: 19px;
+}

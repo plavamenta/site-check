@@ -13,6 +13,9 @@ import BGPInfo from '../components/network/BGPInfo'
 import InfrastructureMapping from '../components/network/InfrastructureMapping'
 
 import '../styles/editorial-domain.css'
+import '../styles/editorial-final-analysis.css'
+import { ipDeliveryIndicators } from '../utils/deliveryIndicators'
+import { buildNetworkExport } from '../utils/resultExport'
 
 function NetworkIntelligence() {
   const { domain } = useParams()
@@ -29,14 +32,14 @@ function NetworkIntelligence() {
     () => buildInfrastructureRows(domain, data, verification, bgpReports, hostingReports),
     [domain, data, verification, bgpReports, hostingReports]
   )
+  const exportData = buildNetworkExport(scope, mappingRows.map(row => ({ ...row, deliveryIndicators: ipDeliveryIndicators(row) })))
   const publicMappingIPs = mappingRows
     .filter(row => row.addressScope === 'Public')
     .map(row => row.ip)
 
   return (
     <div className="general-info network-intelligence">
-      <h2>Network Intelligence</h2>
-
+      
       {loading && <p>Retrieving network information...</p>}
       {error && <ErrorNotice message={error} />}
 
@@ -64,6 +67,7 @@ function NetworkIntelligence() {
       <InfrastructureMapping
         key={`mapping-${domain}`}
         rows={mappingRows}
+        exportData={exportData}
         inventory={inventory}
         loading={loading}
       />

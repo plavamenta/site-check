@@ -6,6 +6,8 @@ from services.server_side.security_headers import get_security_headers
 from validators import validate_domain
 from services.server_side.cors_analysis import get_cors_analysis
 from services.server_side.hsts_preload import get_hsts_preload
+from services.server_side.public_documents import get_public_documents
+from services.server_side.tls_capabilities import get_tls_capabilities
 
 router = APIRouter(prefix="/api/server-side")
 
@@ -68,3 +70,13 @@ def hsts_preload(domain: str, refresh: bool = False):
         return get_hsts_preload(domain, refresh=refresh)
     except ValueError as error:
         raise HTTPException(status_code=400, detail="Invalid domain") from error
+
+
+@router.get("/public-documents/{domain}")
+def public_documents(domain: str, refresh: bool = False):
+    return get_public_documents(validate_domain(domain), refresh=refresh)
+
+
+@router.get("/tls-capabilities/{domain}")
+def tls_capabilities(domain: str, refresh: bool = False):
+    return get_tls_capabilities(validate_domain(domain), refresh=refresh)

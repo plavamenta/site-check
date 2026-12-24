@@ -52,7 +52,6 @@ function ClientSideDashboard({ domain }) {
 
   return (
     <div className="client-side-page">
-      <h2>Client-Side Analysis</h2>
 
       <TargetURLPanel
         targetURL={targetURL}

@@ -1,4 +1,6 @@
 import { useId, useState } from 'react'
+import { ExportButtons } from '../shared/ExportButtons'
+import { buildExternalHostsExport } from '../../utils/resultExport'
 
 const PAGE_SIZE = 15
 
@@ -265,7 +267,7 @@ function ScriptsPanel({ report }) {
   ]
 
   return (
-    <Panel title="Scripts & Subresource Integrity" accent="#66D9C7" defaultExpanded>
+    <Panel title="Scripts & Subresource Integrity" accent="#66D9C7">
       <p className="panel-description">
         Script tags declared in the HTML, including same-origin and cross-origin references.
       </p>
@@ -288,6 +290,7 @@ function ScriptsPanel({ report }) {
 }
 
 function HostsPanel({ report }) {
+  const exportData = buildExternalHostsExport(report)
   const columns = [
     { label: 'Hostname', className: 'client-url', render: row => row.hostname },
     { label: 'References', render: row => <Count value={row.references} /> },
@@ -308,6 +311,8 @@ function HostsPanel({ report }) {
         label="External host inventory"
         emptyMessage="No external host references found in the analyzed HTML."
       />
+      <ExportButtons name={(report.hostname || 'page') + '-external-hosts'}
+        data={exportData.json} rows={exportData.csv} disabled={!report.external_hosts.length} />
     </Panel>
   )
 }
@@ -436,7 +441,7 @@ function ClientRedirectsPanel({ report }) {
   ]
 
   return (
-    <Panel title="Client-Side Redirects" accent="#A69CE8">
+    <Panel title="Client-Side Redirects" accent="#E8AD82">
       <p className="panel-description">
         HTML meta refresh declarations. Destinations are reported, not followed; JavaScript redirects are not evaluated.
       </p>
