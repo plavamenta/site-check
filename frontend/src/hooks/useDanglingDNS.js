@@ -68,7 +68,7 @@ export function useDanglingDNS(domain) {
         `/api/dangling-dns/${encodeURIComponent(scope)}?${query}`,
         {
           signal: controller.signal,
-          errorMessage: 'DNS audit failed'
+          keepReport: true, errorMessage: 'DNS audit failed'
         }
       )
 

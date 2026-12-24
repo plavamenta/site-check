@@ -1,3 +1,4 @@
+import APIOutcomeNotice from '../components/shared/APIOutcomeNotice'
 import DomainInfoProvider from '../context/DomainInfoProvider'
 import InvestigationScope from '../components/shared/InvestigationScope'
 import { useMemo } from 'react'
@@ -44,6 +45,7 @@ function NetworkWorkspace({ domain, originalTarget = null }) {
       
       {loading && <p>Retrieving network information...</p>}
       {error && <ErrorNotice message={error} />}
+      <APIOutcomeNotice report={data} />
 
       <NetworkInfrastructure
         key={`network-infrastructure-${domain}`}

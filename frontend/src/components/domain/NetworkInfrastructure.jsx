@@ -11,9 +11,12 @@ function NetworkInfrastructure({ data, loading, error }) {
 
     const addresses = version === 4 ? data?.ipv4 : data?.ipv6
 
-    return addresses?.length
-      ? addresses.join('\n')
-      : 'No records found'
+    if (addresses?.length) return addresses.join('\n')
+    const status = data?.dns_address_status?.[version === 4 ? 'ipv4' : 'ipv6']
+    if (status === 'unavailable' || status === 'partial') {
+      return 'Lookup incomplete — absence not established'
+    }
+    return status === 'no_data' ? 'No records found' : 'Not available'
   }
 
   function displayHosting(values) {

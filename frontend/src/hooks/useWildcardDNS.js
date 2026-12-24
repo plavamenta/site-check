@@ -71,7 +71,7 @@ export function useWildcardDNS(domain) {
     try {
       const data = await apiRequest(
         `/api/wildcard-dns/${encodeURIComponent(scope)}`,
-        { signal: controller.signal, errorMessage: 'Wildcard DNS lookup failed' }
+        { signal: controller.signal, keepReport: true, errorMessage: 'Wildcard DNS lookup failed' }
       )
 
       if (!data || data.scope !== scope ||

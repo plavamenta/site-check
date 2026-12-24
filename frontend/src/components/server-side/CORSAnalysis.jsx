@@ -1,3 +1,4 @@
+import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../api/client'
 import { validateTargetURL } from '../../hooks/useServerSecurity'
@@ -52,7 +53,7 @@ export default function CORSAnalysis({ domain, targetURL, onReport }) {
 
       const data = await apiRequest(
         `/api/server-side/cors/${encodeURIComponent(domain)}?${params}`,
-        { signal: controller.signal, errorMessage: 'CORS check failed' }
+        { signal: controller.signal, keepReport: true, errorMessage: 'CORS check failed' }
       )
       if (!controller.signal.aborted) {
         setReport(data)
@@ -90,6 +91,7 @@ export default function CORSAnalysis({ domain, targetURL, onReport }) {
       </div>
 
       {error && <ErrorNotice message={error} />}
+      <APIOutcomeNotice report={report} />
 
       {report && (
         <>

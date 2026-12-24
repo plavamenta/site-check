@@ -1,3 +1,5 @@
+from schemas.api import API_ERROR_RESPONSES, ReportResponse
+from services.common.api_result import wrap
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException
@@ -6,12 +8,12 @@ from services.reputation.virustotal_reputation import get_virustotal_reputation
 from services.reputation.abuseipdb import get_abuseipdb_reputation
 from services.reputation.urlhaus import get_urlhaus_reputation
 from services.reputation.urlscan import get_urlscan_reputation
-from validators import validate_domain
+from validators import validate_domain, validate_public_ip
 
-router = APIRouter(prefix="/api/reputation")
+router = APIRouter(responses=API_ERROR_RESPONSES, prefix="/api/reputation")
 
 
-@router.get("/virustotal/{domain}")
+@router.get("/virustotal/{domain}", response_model=ReportResponse)
 def virustotal_reputation(
     domain: str,
     url: str | None = None,
@@ -20,7 +22,7 @@ def virustotal_reputation(
     domain = validate_domain(domain)
 
     if url is None:
-        return get_virustotal_reputation(domain, "domain", refresh=refresh)
+        return wrap(domain, "VirusTotal", get_virustotal_reputation(domain, "domain", refresh=refresh), "reputation")
 
     try:
         parsed = urlsplit(url)
@@ -45,24 +47,25 @@ def virustotal_reputation(
             )
         )
 
-    return get_virustotal_reputation(url, "url", refresh=refresh)
+    return wrap(url, "VirusTotal", get_virustotal_reputation(url, "url", refresh=refresh), "reputation")
 
 
-@router.get("/abuseipdb/{ip}")
+@router.get("/abuseipdb/{ip}", response_model=ReportResponse)
 def abuseipdb_reputation(ip: str, refresh: bool = False):
     try:
-        return get_abuseipdb_reputation(ip, refresh=refresh)
+        ip = validate_public_ip(ip)
+        return wrap(ip, "AbuseIPDB", get_abuseipdb_reputation(ip, refresh=refresh), "reputation")
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
 
-@router.get("/urlhaus/{domain}")
+@router.get("/urlhaus/{domain}", response_model=ReportResponse)
 def urlhaus_reputation(domain: str, refresh: bool = False):
     domain = validate_domain(domain)
-    return get_urlhaus_reputation(domain, refresh)
+    return wrap(domain, "URLhaus", get_urlhaus_reputation(domain, refresh), "reputation")
 
 
-@router.get("/urlscan/{domain}")
+@router.get("/urlscan/{domain}", response_model=ReportResponse)
 def urlscan_reputation(domain: str, refresh: bool = False):
     domain = validate_domain(domain)
-    return get_urlscan_reputation(domain, refresh)
+    return wrap(domain, "urlscan.io", get_urlscan_reputation(domain, refresh), "reputation")

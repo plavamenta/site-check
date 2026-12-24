@@ -47,7 +47,7 @@ function useVirusTotal(domain, consent) {
     } catch (err) {
       setReports(previous => ({
         ...previous,
-        [kind]: { status: 'error', error: err.message }
+        [kind]: { status: err.apiStatus || 'error', error: err.message }
       }))
     } finally {
       setPending(null)
@@ -99,7 +99,7 @@ function useAbuseIPDB(domain, consent) {
 
       setReport(data)
     } catch (err) {
-      setReport({ status: 'error', error: err.message })
+      setReport({ status: err.apiStatus || 'error', error: err.message })
     } finally {
       setPending(false)
     }
@@ -126,7 +126,7 @@ function useDomainProvider(domain, consent, provider, errorMessage) {
 
       setReport(data)
     } catch (err) {
-      setReport({ status: 'error', error: err.message })
+      setReport({ status: err.apiStatus || 'error', error: err.message })
     } finally {
       setPending(false)
     }

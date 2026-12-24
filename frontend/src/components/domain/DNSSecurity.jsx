@@ -1,3 +1,4 @@
+import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import ErrorNotice from '../shared/ErrorNotice'
 import { apiRequest } from '../../api/client'
 import { useState } from 'react'
@@ -26,7 +27,7 @@ function DNSSecurity({ domain }) {
 
     const data = await apiRequest(
       `/api/dns-security/${encodeURIComponent(domain)}${query ? `?${query}` : ''}`,
-      { errorMessage: 'DNS security failed' }
+      { keepReport: true, errorMessage: 'DNS security failed' }
     )
 
     setResult(data)
@@ -200,6 +201,8 @@ function DNSSecurity({ domain }) {
         ))}
 
       </div>
+
+      <APIOutcomeNotice report={result} />
 
       {result && (
 

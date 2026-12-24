@@ -154,7 +154,9 @@ class WildcardDNSTests(unittest.TestCase):
             return {"scope": scope, "status": "observed"}
 
         with patch.object(wd, "CACHE", cache), patch.object(wd, "run_lookup", lookup):
-            assert wd.get_wildcard_dns("EXAMPLE.COM.") == wd.get_wildcard_dns("example.com")
+            first = wd.get_wildcard_dns("EXAMPLE.COM.")
+            assert first["cached"] is False
+            assert wd.get_wildcard_dns("example.com") == {**first, "cached": True}
         assert calls == ["example.com"]
 
 

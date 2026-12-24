@@ -2,6 +2,11 @@ import logging
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from schemas.api import APIStatus as S
+from services.common.api_result import response as api_response
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -23,9 +28,37 @@ async def handle_unexpected_error(request: Request, exc: Exception):
 
     return JSONResponse(
         status_code=500,
-        content={"detail": "Unexpected server error. Please try again later."},
+        content=api_response(None, "SiteCheck", {}, S.ERROR, cached=False,
+                             code="INTERNAL_ERROR",
+                             message="Unexpected server error. Please try again later."),
+    )
+
+
+async def handle_http_error(request: Request, exc: StarletteHTTPException):
+    status = (S.RATE_LIMITED if exc.status_code == 429 else
+              S.BLOCKED if exc.status_code in {401, 403} else
+              S.UNAVAILABLE if exc.status_code == 503 else S.ERROR)
+    # Never echo raw input, exception traces, or upstream credentials.
+    message = (exc.detail if exc.status_code < 500 and isinstance(exc.detail, str)
+               else "The request could not be completed.")
+    return JSONResponse(
+        status_code=exc.status_code,
+        headers=exc.headers,
+        content=api_response(None, "SiteCheck", {}, status, cached=False,
+                             code=f"HTTP_{exc.status_code}", message=message),
+    )
+
+
+async def handle_validation_error(request: Request, exc: RequestValidationError):
+    return JSONResponse(
+        status_code=422,
+        content=api_response(None, "SiteCheck", {}, S.ERROR, cached=False,
+                             code="INVALID_PARAMETERS",
+                             message="Invalid request parameters."),
     )
 
 
 def register_exception_handlers(app: FastAPI):
+    app.add_exception_handler(StarletteHTTPException, handle_http_error)
+    app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.add_exception_handler(Exception, handle_unexpected_error)

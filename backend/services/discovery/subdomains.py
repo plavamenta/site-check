@@ -8,6 +8,7 @@ from functools import lru_cache
 from threading import BoundedSemaphore, Lock
 from concurrent.futures import Future
 from copy import deepcopy
+from datetime import datetime, timezone
 
 from services.common.domains import DOMAIN_PATTERN
 from services.common.investigation_scope import describe_scope, is_in_scope
@@ -103,7 +104,8 @@ def run_subfinder(domain, cache_period):
             "Subfinder execution failed"
         )
 
-    return parse_subfinder_output(process.stdout, domain)
+    return {**parse_subfinder_output(process.stdout, domain),
+            "checked_at": datetime.now(timezone.utc).isoformat()}
 
 
 def parse_subfinder_output(output, domain):

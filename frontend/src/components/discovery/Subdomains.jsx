@@ -1,3 +1,4 @@
+import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import ErrorNotice from '../shared/ErrorNotice'
@@ -137,7 +138,7 @@ function Subdomains({ domain }) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ hostnames }),
-      signal, errorMessage: 'DNS verification failed'
+      signal, keepReport: true, errorMessage: 'DNS verification failed'
     })
     const updates = collectDNSUpdates(hostnames, data)
     if (signal.aborted) return 0
@@ -190,7 +191,7 @@ function Subdomains({ domain }) {
       const query = new URLSearchParams({ hostname })
       const data = await apiRequest(
         `/api/dangling-dns/${encodeURIComponent(scope)}?${query}`,
-        { signal, errorMessage: 'CNAME inspection failed' }
+        { signal, keepReport: true, errorMessage: 'CNAME inspection failed' }
       )
       if (data?.hostname !== hostname || data.domain !== scope ||
           !Object.hasOwn(CNAME_STATUSES, data.status) ||
@@ -269,6 +270,7 @@ function Subdomains({ domain }) {
         <p className="data-source">Nested scope uses recursive-capable Subfinder providers only; coverage can differ from registered-domain discovery.</p>
       )}
       {!current && <p className="pending">Discovering subdomains using Subfinder...</p>}
+      <APIOutcomeNotice report={current?.data} />
       {(current?.error || current?.data?.error) && (
         <ErrorNotice message={current.error || current.data.error} />
       )}

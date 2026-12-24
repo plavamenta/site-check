@@ -1,3 +1,4 @@
+import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../api/client'
 import ErrorNotice from '../shared/ErrorNotice'
@@ -15,7 +16,7 @@ function CheckActions({ domain, endpoint, report, onReport, label }) {
     setError(null)
     try {
       const data = await apiRequest('/api/server-side/' + endpoint + '/' + encodeURIComponent(domain) + (refresh ? '?refresh=true' : ''),
-        { signal: controller.signal, errorMessage: label + ' failed' })
+        { signal: controller.signal, keepReport: true, errorMessage: label + ' failed' })
       if (!controller.signal.aborted) onReport(data)
     } catch (err) {
       if (!controller.signal.aborted) setError(err.message)
@@ -31,6 +32,7 @@ function CheckActions({ domain, endpoint, report, onReport, label }) {
         <button type="button" className="web-refresh" title="Refresh check" aria-label="Refresh check" disabled={pending || !report} onClick={() => check(true)}>↻</button>
       </div>
       {error && <ErrorNotice message={error} />}
+      <APIOutcomeNotice report={report} />
       {report?.checked_at && <p className="data-source">Checked: {new Date(report.checked_at).toLocaleString()} · {report.cached ? 'Cached result' : 'Live check'}</p>}
     </>
   )
