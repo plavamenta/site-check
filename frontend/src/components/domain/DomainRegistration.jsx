@@ -1,8 +1,10 @@
 import DomainPanel from './DomainPanel'
 import InfoGrid from './InfoGrid'
+import ExpirationBadge from './ExpirationBadge'
+import { expirationStatus } from '../../utils/expiration'
 import { formatDateOnly } from '../../utils/formatters'
 
-function DomainRegistration({ registration, loading, error }) {
+function DomainRegistration({ registration, loading, error, checkedAt }) {
   function displayRegistration(value) {
     if (loading) return 'Checking...'
     if (error || registration?.error) return 'Unavailable'
@@ -14,6 +16,8 @@ function DomainRegistration({ registration, loading, error }) {
       fallback: displayRegistration(null)
     })
   }
+
+  const expiry = expirationStatus(error || registration?.error ? null : registration?.expiration_date, Date.parse(checkedAt))
 
   const registrationFields = [
     {
@@ -58,7 +62,8 @@ function DomainRegistration({ registration, loading, error }) {
   const domainStatuses = registration?.domain_status || []
 
   return (
-    <DomainPanel title="Domain Registration" accent="#66D9C7">
+    <DomainPanel title="Domain Registration" accent="#66D9C7"
+      indicator={!loading && <ExpirationBadge {...expiry} />}>
       <div className="domain-inner-content">
 
         <div className="section-heading">
@@ -77,6 +82,10 @@ function DomainRegistration({ registration, loading, error }) {
         )}
 
         <InfoGrid fields={registrationFields} />
+        <p className="data-source">
+          Registration expiry is based on the registry-reported date at analysis time.
+          It is not a prediction of deletion or availability.
+        </p>
 
         {/* DOMAIN STATUS — within registration */}
 

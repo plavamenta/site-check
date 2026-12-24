@@ -4,6 +4,7 @@ function DomainPanel({
   title,
   accent,
   children,
+  indicator,
   defaultExpanded = false
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded)
@@ -28,7 +29,7 @@ function DomainPanel({
         aria-controls={panelId}
         onClick={handleToggle}
       >
-        <span>{title}</span>
+        <span className="domain-panel-heading"><span>{title}</span>{indicator}</span>
         <span>{expanded ? '−' : '+'}</span>
       </button>
 
