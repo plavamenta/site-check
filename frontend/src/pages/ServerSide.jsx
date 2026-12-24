@@ -8,7 +8,7 @@ import SecurityHeaders from '../components/server-side/SecurityHeaders'
 import CookieSecurity from '../components/server-side/CookieSecurity'
 import HTTPSRedirects from '../components/server-side/HTTPSRedirects'
 import ServerSidePanel from '../components/server-side/ServerSidePanel'
-
+import CORSAnalysis from '../components/server-side/CORSAnalysis'
 import '../styles/editorial-server-side.css'
 
 function ServerSideDashboard({ domain }) {
@@ -110,6 +110,17 @@ function ServerSideDashboard({ domain }) {
           key={`redirects-${domain}`}
           report={result?.https_redirects}
           loading={loading}
+        />
+      </ServerSidePanel>
+
+      <ServerSidePanel
+        title="CORS Configuration"
+        accent="cors"
+      >
+        <CORSAnalysis
+          key={`${domain}-${targetURL}`}
+          domain={domain}
+          targetURL={targetURL}
         />
       </ServerSidePanel>
     </div>

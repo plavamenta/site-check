@@ -190,9 +190,9 @@ function HTTPSRedirects({ report, loading }) {
               <div className="info-grid">
 
                 <div className="info-card">
-                  <span>Redirect Count</span>
+                  <span>Redirect Followed</span>
                   <strong>
-                    {selected.redirect_count}
+                    {selected.redirect_count} / {selected.max_redirects ?? 5}
                   </strong>
                 </div>
 

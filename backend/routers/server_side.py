@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException
 
 from services.server_side.security_headers import get_security_headers
 from validators import validate_domain
+from services.server_side.cors_analysis import get_cors_analysis
 
 router = APIRouter(prefix="/api/server-side")
 
@@ -33,3 +34,26 @@ def security_headers(
         )
 
     return get_security_headers(domain, refresh=refresh, path=path)
+
+@router.get("/cors/{domain}")
+def cors_analysis(
+    domain: str,
+    path: str = "/",
+    scheme: str = "https",
+    refresh: bool = False
+):
+    domain = validate_domain(domain)
+
+    try:
+        return get_cors_analysis(
+            domain,
+            path=path,
+            scheme=scheme,
+            refresh=refresh
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid or unsupported CORS target URL"
+        ) from error

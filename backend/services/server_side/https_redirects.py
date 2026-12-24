@@ -14,7 +14,7 @@ from services.server_side.http_client import (
 
 # ==================== REDIRECT CONFIGURATION ====================
 
-MAX_REDIRECTS = 10
+MAX_REDIRECTS = 5
 
 REDIRECT_CODES = {
     301, 302, 303, 307, 308
@@ -318,10 +318,16 @@ def trace_redirects(start_url, responses):
 
         "chain": chain,
 
-        "redirect_count": sum(
+        # Count transitions for which a subsequent response was received.
+        # The last response can still advertise a further, unfollowed redirect.
+        "redirect_count": max(0, len(chain) - 1),
+
+        "redirects_observed": sum(
             hop["status"] in REDIRECT_CODES
             for hop in chain
         ),
+
+        "max_redirects": MAX_REDIRECTS,
 
         "final_url": (
             chain[-1]["url"]
