@@ -14,7 +14,7 @@ It is built with **React and Vite** on the frontend and **Python and FastAPI** o
 | **Infrastructure Discovery** | Passive subdomain discovery with Subfinder, on-demand DNS verification, wildcard A/AAAA detection, dangling CNAME indicators, reverse IP lookup, and cloud storage references from DNS and public HTML. |
 | **Network Intelligence** | Root-domain IP addresses and hosting information, IP intelligence and privacy indicators, BGP prefix and origin ASN checks, and infrastructure mapping grouped by IP, prefix, ASN or provider. |
 | **Reputation** | Existing reports from VirusTotal, AbuseIPDB, URLhaus, and urlscan.io, subject to provider availability and API quotas. |
-| **Server-Side Analysis** | HTTP/HTTPS redirects, hostname changes, security headers, cookie attributes, and response accessibility observations for a selected URL. |
+| **Server-Side Analysis** | HTTP/HTTPS redirect chains (up to five redirects), HTTPS upgrades and downgrades, hostname changes, security headers, cookie attributes, CORS configuration, and response accessibility observations for a selected URL. |
 | **Client-Side Analysis** | Static HTML analysis for a selected same-host URL, including script inventory, SRI attribute presence, external hosts, mixed content, forms, inline scripts, and observed HTML redirect indicators. |
 
 ### Infrastructure and network workflow
@@ -250,10 +250,12 @@ If port 8000 or 5173 is already in use, stop the previous development server bef
 From `frontend/`:
 
 ```bash
-node --test tests/infrastructureMapping.test.js
+npm test
 npm run lint
 npm run build
 ```
+
+The frontend test script uses the Node.js built-in test runner and discovers test files under `tests/`. Current regression tests cover infrastructure mapping, address normalization, grouping, and exact-IP association of DNS and routing observations.
 
 The production frontend build is written to `frontend/dist/`. A production deployment requires a suitable API routing configuration; the Vite development server is not intended for production hosting.
 
@@ -268,9 +270,9 @@ python -m pytest tests/ -q
 python -c "from main import app; print('Backend OK')"
 ```
 
-Regression tests exercise network validation, error handling, redirect handling, header analysis, discovery, client-side analysis, and related logic. External network operations are mocked where appropriate.
+Regression tests exercise network validation, error handling, redirect handling, security headers, cookie analysis, CORS configuration, DNS security, domain registration, infrastructure discovery, document connection handling, and client-side analysis. External network operations are mocked where appropriate.
 
-The GitHub Actions CI workflow runs backend dependency checks and pytest, and frontend lint and production build checks. These checks complement, but do not replace, security review.
+The GitHub Actions CI workflow runs backend dependency checks and pytest, as well as frontend tests (`npm test`), ESLint, and production build checks. These checks complement, but do not replace, security review.
 
 ## Scope and limitations
 
@@ -278,6 +280,7 @@ The GitHub Actions CI workflow runs backend dependency checks and pytest, and fr
 - Missing data, timeouts, TLS validation failures, rate limits, and access restrictions are reported as limitations rather than proof that a target is secure.
 - Domain discovery and reputation providers may return historical or incomplete data. Results can differ between providers and DNS resolvers.
 - The server-side HTTP client is designed to restrict requests to permitted public network destinations. Content discovery uses the same destination checks, bounded response sizes, timeouts, and limited HTTPS redirects. These protections are not a security audit of SiteCheck itself.
+- Server-side redirect analysis follows up to five redirects per entry point, subject to destination validation. CORS analysis uses unauthenticated GET requests with two synthetic origins and follows up to five same-host redirects, including HTTPS-to-HTTP redirects. It reviews the final response headers when available, not complete browser CORS enforcement. It does not send credentials or perform preflight requests; findings are not proof of exploitability.
 - Cloud Storage Content Discovery currently reads the selected site's public HTML, respects robots policy, and follows only limited same-host HTTPS redirects. It does not execute JavaScript or perform bucket access tests.
 - Wildcard DNS checks sample A/AAAA responses; they do not prove the absence of a wildcard for every name or record type. A dangling CNAME or NXDOMAIN is a potential configuration issue, not proof of an exploitable subdomain takeover.
 - Network mapping reflects observed and verified DNS records; ASN, routing prefix, and hosting-provider data can be incomplete or change over time. Shared IP infrastructure does not establish common ownership.

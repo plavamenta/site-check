@@ -42,7 +42,7 @@ jobs:
         run: python -m pytest tests/ -q
 
   frontend:
-    name: Frontend lint and build
+    name: Frontend tests, lint and build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -62,6 +62,9 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Run frontend tests
+        run: npm test
 
       - name: Run ESLint
         run: npm run lint
