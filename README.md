@@ -79,6 +79,64 @@ FastAPI + Uvicorn (127.0.0.1:8000)
   +-- Client-side static HTML analysis
 ```
 
+
+### API response contract
+
+Every JSON endpoint under `/api` returns the same outer envelope (including HTTP
+errors). The Pydantic models and status enum are in `backend/schemas/api.py`.
+For example, a DNS lookup with incomplete evidence and no confirmed public addresses:
+
+```json
+{
+  "status": "partial",
+  "target": "example.com",
+  "source": "Multi-resolver DNS",
+  "checked_at": "2026-01-01T00:00:00Z",
+  "cached": false,
+  "data": {
+    "domain": "example.com",
+    "public_addresses": [],
+    "resolution_status": "partial"
+  },
+  "warnings": ["A resolver returned incomplete responses."],
+  "error": null
+}
+```
+
+| API status | Meaning |
+| --- | --- |
+| `ok` | Requested analysis completed. A negative security finding can still be a successful analysis. |
+| `partial` | Useful evidence or some completed checks, but coverage is incomplete. |
+| `no_data` | Successful lookup returned no matching data; not proof of safety. |
+| `unavailable` | The required lookup could not be completed; absence is not established. |
+| `blocked` | Access or policy prevented the check. |
+| `rate_limited` | The provider or endpoint reported a quota/rate limit. |
+| `error` | Invalid request, malformed response, or another lookup failure. |
+
+- `error` is null for successful, partial and no-data outcomes; terminal
+  failures have an object with `code` and `message`.
+- HTTP 200 means the analysis request was handled, not necessarily that all
+  providers succeeded. Invalid input, validation failures and unexpected server
+  errors retain their HTTP 4xx/5xx codes and use the same envelope.
+- `target` is null when no validated target is available. `checked_at` is UTC:
+  the service's existing observation time when available, otherwise report
+  assembly time. `cached: null` explicitly means cache provenance is unknown
+  (some legacy LRU caches do not expose per-call hit information). The cache flag
+  describes the backend report, not a browser cache hit.
+- Service-specific findings (for example `NXDOMAIN`, `potential_dangling`,
+  `observed` and `preloaded`) remain inside `data`, along with existing evidence.
+  Existing report fields are preserved while the central frontend API client
+  validates the envelope and exposes metadata as `report.api`.
+- DNS timeouts are not negative DNS answers. Incomplete address-family checks
+  are displayed as incomplete rather than "No records found".
+- The generic envelope is modeled for every endpoint; the core domain, scope,
+  DNS and subdomain payloads also have explicit Pydantic schemas. Other complex
+  provider payloads retain their existing object shape inside the typed envelope.
+- This is a wire-format change: update and restart the backend and frontend
+  together. External API consumers must read result fields from `data`.
+  Provider rate-limit reporting is standardized here, but application rate
+  limiting is not introduced.
+
 ### Project structure
 
 ```text
@@ -91,6 +149,7 @@ site-check/
 │   ├── validators.py
 │   ├── error_handlers.py
 │   ├── routers/
+│   ├── schemas/
 │   ├── services/
 │   │   ├── client_side/
 │   │   ├── common/

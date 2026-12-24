@@ -33,7 +33,7 @@ class DNSComparisonCache:
 
             if domain in self._entries:
                 self._entries.move_to_end(domain)
-                return deepcopy(self._entries[domain][1])
+                return {**deepcopy(self._entries[domain][1]), "cached": True}
 
             future = self._inflight.get(domain)
             owner = future is None
@@ -49,6 +49,7 @@ class DNSComparisonCache:
 
         try:
             result = lookup(domain)
+            result = {**result, "cached": False}
             snapshot = deepcopy(result)
 
             if self._cacheable(snapshot):

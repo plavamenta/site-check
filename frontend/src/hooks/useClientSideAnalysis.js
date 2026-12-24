@@ -136,7 +136,7 @@ export function useClientSideAnalysis(domain) {
         {
           signal: controller.signal,
           cache: 'no-store',
-          errorMessage: 'Client-side analysis failed'
+          keepReport: true, errorMessage: 'Client-side analysis failed'
         }
       )
 

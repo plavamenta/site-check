@@ -31,7 +31,7 @@ class TTLCache:
 
             if not refresh and key in self._entries:
                 self._entries.move_to_end(key)
-                return deepcopy(self._entries[key][1])
+                return {**deepcopy(self._entries[key][1]), "cached": True}
 
             owner = future is None
 
@@ -44,6 +44,7 @@ class TTLCache:
 
         try:
             result = fetch()
+            result = {**result, "cached": False}
             snapshot = deepcopy(result)
 
             if self._cacheable(snapshot):

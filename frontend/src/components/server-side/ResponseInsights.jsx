@@ -1,3 +1,4 @@
+import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../api/client'
 import ErrorNotice from '../shared/ErrorNotice'
@@ -164,7 +165,7 @@ export function ProtocolAndHSTS({ domain, result, loading, onReport }) {
     try {
       const data = await apiRequest(
         `/api/server-side/hsts-preload/${encodeURIComponent(domain)}${refresh ? '?refresh=true' : ''}`,
-        { signal: controller.signal, errorMessage: 'HSTS preload status check failed' }
+        { signal: controller.signal, keepReport: true, errorMessage: 'HSTS preload status check failed' }
       )
       if (!controller.signal.aborted) {
         if (data?.domain !== domain.toLowerCase().replace(/\.$/, '') ||
@@ -240,6 +241,7 @@ export function ProtocolAndHSTS({ domain, result, loading, onReport }) {
           onClick={() => checkPreload(true)}>↻</button>
       </div>
       {error && <ErrorNotice message={error} />}
+      <APIOutcomeNotice report={preload} />
       {preload && (
         <>
           <p className={preload.status === 'preloaded' ? 'web-present' : 'web-unknown'}>

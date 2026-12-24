@@ -12,7 +12,8 @@ from services.discovery import subdomains
 
 def test_nested_target_has_explicit_scope_options():
     report = discovery.investigation_scope("SHOP.Example.com.")
-    assert report == {
+    assert report["status"] == "ok"
+    assert report["data"] == {
         "target_hostname": "shop.example.com",
         "registered_domain": "example.com",
         "default_scope": "shop.example.com",
@@ -34,7 +35,9 @@ def test_multilabel_and_private_suffix_boundaries():
 def test_subfinder_uses_the_exact_scope():
     fake_data = {"subdomains": ["api.shop.example.com"], "total_found": 1}
     with patch.object(subdomains, "get_or_run_subfinder", return_value=fake_data) as scan:
-        report = discovery.subdomain_info("shop.example.com")
+        envelope = discovery.subdomain_info("shop.example.com")
+        assert envelope["status"] == "ok"
+        report = envelope["data"]
         assert scan.call_args.args[0] == "shop.example.com"
         assert report["domain"] == "shop.example.com"
         assert report["registered_domain"] == "example.com"

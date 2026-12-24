@@ -1,3 +1,4 @@
+import APIOutcomeNotice from '../components/shared/APIOutcomeNotice'
 import ErrorNotice from '../components/shared/ErrorNotice'
 import { useParams } from 'react-router'
 
@@ -19,6 +20,7 @@ function GeneralInfo() {
 
       {loading && <p>Retrieving domain information...</p>}
       {error && <ErrorNotice message={error} />}
+      <APIOutcomeNotice report={data} />
 
       <DomainRegistration
         registration={data?.registration}

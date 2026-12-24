@@ -1,3 +1,5 @@
+from schemas.api import API_ERROR_RESPONSES, APIResponse, DomainData, ReportResponse
+from services.common.api_result import wrap, dns_address_statuses
 from fastapi import APIRouter, HTTPException
 
 from concurrent.futures import ThreadPoolExecutor
@@ -8,10 +10,10 @@ from services.domain.ip_privacy import get_ip_privacy
 from services.dns.dns_info import get_dns_info
 from validators import validate_domain, validate_public_ip
 
-router = APIRouter(prefix="/api")
+router = APIRouter(responses=API_ERROR_RESPONSES, prefix="/api")
 
 
-@router.get("/domain/{domain}")
+@router.get("/domain/{domain}", response_model=APIResponse[DomainData])
 def domain_info(domain: str):
     domain = validate_domain(domain)
 
@@ -33,17 +35,20 @@ def domain_info(domain: str):
             dns_data = dns_future.result()
             infrastructure = infrastructure_future.result()
 
-        return {
+        data = {
             **dns_data,
             **infrastructure,
             "registration": registration_data,
             "resolution_source": "Multi-resolver",
-            "dns_records_source": "Cloudflare"
+            "dns_records_source": "Cloudflare",
+            "dns_address_status": dns_address_statuses(infrastructure["dns_comparison"])
         }
+        return wrap(domain, "DNS / RDAP / WHOIS / TLS / IPinfo", data, "domain", cached=False)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
 
-@router.get("/ip-privacy/{ip}")
+@router.get("/ip-privacy/{ip}", response_model=ReportResponse)
 def ip_privacy(ip: str):
-    return get_ip_privacy(validate_public_ip(ip))
+    ip = validate_public_ip(ip)
+    return wrap(ip, "ProxyCheck.io", get_ip_privacy(ip), "privacy")

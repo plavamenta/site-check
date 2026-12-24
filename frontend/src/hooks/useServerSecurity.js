@@ -69,7 +69,7 @@ export function useServerSecurity(domain) {
 
       const data = await apiRequest(
         `/api/server-side/headers/${encodeURIComponent(domain)}?${params.toString()}`,
-        { errorMessage: 'Server-side security check failed' }
+        { keepReport: true, errorMessage: 'Server-side security check failed' }
       )
 
       if (data.error) {

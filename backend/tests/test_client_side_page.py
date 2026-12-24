@@ -202,7 +202,8 @@ class CacheAndRouteTests(OfflineTests):
         self.worker.return_value = {**page.new_report(HOST), "status": "ok"}
         first = page.get_page_analysis(HOST)
         second = page.get_page_analysis(HOST)
-        self.assertEqual(first, second)
+        self.assertFalse(first["cached"])
+        self.assertEqual({**first, "cached": True}, second)
         self.worker.assert_called_once_with(HOST, path="/", scheme="https")
 
     def test_partial_results_are_not_cached(self):
@@ -219,8 +220,9 @@ class CacheAndRouteTests(OfflineTests):
     def test_route_validates_and_normalizes_domain(self):
         with patch.object(client_side, "get_page_analysis") as lookup:
             lookup.return_value = {"status": "ok"}
-            self.assertEqual(client_side.client_side_analysis("EXAMPLE.COM."),
-                             {"status": "ok"})
+            result = client_side.client_side_analysis("EXAMPLE.COM.")
+            self.assertEqual(result["data"], {"status": "ok"})
+            self.assertEqual(result["target"], "https://example.com/")
             lookup.assert_called_once_with(HOST, path="/", scheme="https", refresh=False)
 
     def test_route_rejects_invalid_domain(self):
@@ -258,7 +260,8 @@ class TargetURLTests(OfflineTests):
             result = client_side.client_side_analysis(
                 HOST, path="/about", scheme="http", refresh=True
             )
-            self.assertEqual(result, {"status": "ok"})
+            self.assertEqual(result["data"], {"status": "ok"})
+            self.assertEqual(result["target"], "http://example.com/about")
             lookup.assert_called_once_with(
                 HOST, path="/about", scheme="http", refresh=True
             )
@@ -317,9 +320,9 @@ class TargetURLTests(OfflineTests):
         first = {"status": "ok", "version": 1}
         second = {"status": "ok", "version": 2}
         fetch = Mock(side_effect=[first, second])
-        self.assertEqual(cache.get_or_fetch("key", fetch), first)
-        self.assertEqual(cache.get_or_fetch("key", fetch, refresh=True), second)
-        self.assertEqual(cache.get_or_fetch("key", fetch), second)
+        self.assertEqual(cache.get_or_fetch("key", fetch), {**first, "cached": False})
+        self.assertEqual(cache.get_or_fetch("key", fetch, refresh=True), {**second, "cached": False})
+        self.assertEqual(cache.get_or_fetch("key", fetch), {**second, "cached": True})
         self.assertEqual(fetch.call_count, 2)
 
 

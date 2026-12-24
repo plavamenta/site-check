@@ -2,6 +2,7 @@ import { useParams } from 'react-router'
 import { useClientSideAnalysis, normalizeClientHostname } from '../hooks/useClientSideAnalysis'
 import ClientSideResults from '../components/client-side/ClientSideResults'
 import ErrorNotice from '../components/shared/ErrorNotice'
+import APIOutcomeNotice from '../components/shared/APIOutcomeNotice'
 import TargetURLPanel from '../components/shared/TargetURLPanel'
 import '../styles/editorial-client-side.css'
 
@@ -42,7 +43,8 @@ function ReportStatus({ report }) {
         <p className="data-source">Results are incomplete because a response limit was reached.</p>
       )}
 
-      <ErrorNotice message={report.error} />
+      <APIOutcomeNotice report={report} />
+      {!report.api?.error && <ErrorNotice message={report.error} />}
     </div>
   )
 }

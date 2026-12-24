@@ -10,15 +10,17 @@ load_dotenv(
 from routers import domain, dns, discovery, reputation, server_side, client_side, network
 
 from error_handlers import register_exception_handlers
+from schemas.api import APIResponse, HealthData, API_ERROR_RESPONSES
+from services.common.api_result import response
 
 app = FastAPI()
 
 register_exception_handlers(app)
 
 
-@app.get("/api/status")
+@app.get("/api/status", response_model=APIResponse[HealthData], responses=API_ERROR_RESPONSES)
 def status():
-    return {"message": "Backend is working!"}
+    return response(None, "SiteCheck", {"message": "Backend is working!"}, cached=False)
 
 
 app.include_router(domain.router)

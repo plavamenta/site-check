@@ -45,9 +45,14 @@ class ErrorHandlerTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("synthetic-query-value", logged)
 
         self.assertEqual(response.status_code, 500)
-        self.assertEqual(json.loads(response.body), {
-            "detail": "Unexpected server error. Please try again later."
+        body = json.loads(response.body)
+        self.assertEqual(body["status"], "error")
+        self.assertEqual(body["data"], {})
+        self.assertEqual(body["error"], {
+            "code": "INTERNAL_ERROR",
+            "message": "Unexpected server error. Please try again later."
         })
+        self.assertIsNone(body["target"])
 
     async def test_missing_route_is_handled(self):
         with self.assertLogs("uvicorn.error", level="ERROR") as captured:

@@ -54,7 +54,8 @@ def lookup_domains(address, cache_period):
             f"VirusTotal returned HTTP {response.status_code}"
         )
 
-    return parse_resolutions(response.json())
+    return {**parse_resolutions(response.json()),
+            "checked_at": datetime.now(timezone.utc).isoformat()}
 
 
 def parse_resolutions(data):

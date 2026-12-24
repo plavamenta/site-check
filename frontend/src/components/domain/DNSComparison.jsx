@@ -1,4 +1,6 @@
 import ErrorNotice from '../shared/ErrorNotice'
+import APIOutcomeNotice from '../shared/APIOutcomeNotice'
+import { apiRequest } from '../../api/client'
 
 import { useState } from 'react'
 
@@ -18,17 +20,10 @@ function DNSComparison({ domain, resolutionSource }) {
 
     try {
 
-      const response = await fetch(
-        `/api/dns-comparison/${encodeURIComponent(domain)}`
+      const data = await apiRequest(
+        `/api/dns-comparison/${encodeURIComponent(domain)}`,
+        { keepReport: true, errorMessage: 'DNS comparison failed' }
       )
-
-      if (!response.ok) {
-        throw new Error(
-          `DNS comparison failed: HTTP ${response.status}`
-        )
-      }
-
-      const data = await response.json()
 
       setResult(data)
 
@@ -85,6 +80,8 @@ function DNSComparison({ domain, resolutionSource }) {
       {error && (
         <ErrorNotice message={error} />
       )}
+
+      <APIOutcomeNotice report={result} />
 
       {result && (
 

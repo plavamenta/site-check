@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useParams } from 'react-router'
+import APIOutcomeNotice from '../components/shared/APIOutcomeNotice'
 
 import { useServerSecurity } from '../hooks/useServerSecurity'
 import SecurityTarget from '../components/server-side/SecurityTarget'
@@ -80,6 +81,8 @@ function ServerSideDashboard({ domain }) {
         error={error}
         onCheck={checkSecurity}
       />
+
+      <APIOutcomeNotice report={currentResult} />
 
       <ServerSidePanel
         title="Security Overview"

@@ -1,3 +1,4 @@
+import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import ErrorNotice from '../shared/ErrorNotice'
 import { useState } from 'react'
 import { apiRequest } from '../../api/client'
@@ -116,6 +117,7 @@ function ReverseIP({ addresses = [] }) {
         <ErrorNotice message={error} />
       )}
 
+      <APIOutcomeNotice report={result} />
       {result && (
 
         <>

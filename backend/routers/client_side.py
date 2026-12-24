@@ -1,3 +1,5 @@
+from schemas.api import API_ERROR_RESPONSES, ReportResponse
+from services.common.api_result import wrap
 from fastapi import APIRouter, HTTPException
 
 from services.client_side.page_analysis import (
@@ -8,10 +10,10 @@ from services.discovery.content_discovery import ContentUnavailable
 from validators import validate_domain
 
 
-router = APIRouter(prefix="/api/client-side")
+router = APIRouter(responses=API_ERROR_RESPONSES, prefix="/api/client-side")
 
 
-@router.get("/{domain}")
+@router.get("/{domain}", response_model=ReportResponse)
 def client_side_analysis(
     domain: str,
     path: str = "/",
@@ -27,6 +29,7 @@ def client_side_analysis(
             detail="Invalid or unsupported page target",
         ) from error
 
-    return get_page_analysis(
+    data = get_page_analysis(
         hostname, path=path, scheme=scheme, refresh=refresh
     )
+    return wrap(f"{scheme}://{hostname}{path}", "Static HTML analysis", data, "client")

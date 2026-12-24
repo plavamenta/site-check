@@ -1,3 +1,4 @@
+import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import { useEffect, useId, useRef, useState } from 'react'
 import { apiRequest } from '../../api/client'
 import ErrorNotice from '../shared/ErrorNotice'
@@ -83,7 +84,7 @@ export default function CloudStorage({ domain }) {
         `${path}?${query}`,
         {
           signal: controller.signal,
-          errorMessage: 'Cloud storage discovery failed'
+          keepReport: true, errorMessage: 'Cloud storage discovery failed'
         }
       )
 
@@ -220,6 +221,7 @@ export default function CloudStorage({ domain }) {
         <p className="pending" role="status">{selected.pending}</p>
       )}
 
+      <APIOutcomeNotice report={report} />
       {report && (
         <>
           <p className="data-source">

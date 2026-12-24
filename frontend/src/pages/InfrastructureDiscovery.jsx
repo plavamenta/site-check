@@ -1,3 +1,4 @@
+import APIOutcomeNotice from '../components/shared/APIOutcomeNotice'
 import ErrorNotice from '../components/shared/ErrorNotice'
 import { useState, useEffect } from 'react'
 import { useNetworkInventory } from '../hooks/useNetworkInventory'
@@ -49,6 +50,8 @@ function DiscoveryWorkspace({ domain }) {
   return (
     <div className="infrastructure-discovery">
       <InvestigationScope />
+      <APIOutcomeNotice report={current?.data} />
+      {current?.error && <ErrorNotice message={current.error} />}
 
       <p className="panel-description">
         Discover subdomains, associated hosts
@@ -81,7 +84,7 @@ function DiscoveryWorkspace({ domain }) {
             Resolving IP addresses...
           </p>
         ) : current?.error ? (
-          <ErrorNotice message={current.error} />
+          <p className="data-source">Reverse IP lookup requires a successful public IP discovery.</p>
         ) : (
           <ReverseIP
             key={`reverse-ip-${domain}`}

@@ -1,4 +1,4 @@
-import { apiRequest } from './client'
+import { ApiError, apiRequest } from './client.js'
 
 const CACHE_TTL = 30_000
 const MAX_ENTRIES = 64
@@ -53,7 +53,12 @@ export async function getDiscovery(
       { errorMessage: 'IP discovery failed' }
     )
       .then(data => {
-        if (
+        if (data.api.status === 'partial' && !data.public_addresses?.length) {
+          throw new ApiError('DNS lookup was incomplete; the absence of public IP addresses could not be established.', {
+            code: 'DNS_INCOMPLETE', apiStatus: 'partial'
+          })
+        }
+        if (data.api.status === 'ok' &&
           !data?.error &&
           Array.isArray(data?.public_addresses) &&
           data.public_addresses.length > 0

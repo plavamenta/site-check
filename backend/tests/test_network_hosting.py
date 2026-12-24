@@ -23,7 +23,8 @@ class NetworkHostingTests(unittest.TestCase):
             self.assertEqual(report["provider"], "Example Provider")
             self.assertEqual(report["asn"], "AS64500")
             self.assertIsNone(report["error"])
-            self.assertEqual(hosting.get_network_hosting_info("8.8.8.8"), report)
+            self.assertFalse(report["cached"])
+            self.assertEqual(hosting.get_network_hosting_info("8.8.8.8"), {**report, "cached": True})
             self.assertEqual(lookup.call_count, 1)
 
     def test_non_public_is_rejected_without_provider_request(self):

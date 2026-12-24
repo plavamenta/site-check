@@ -2,6 +2,7 @@ import dns.resolver
 import dns.exception
 import socket
 import time
+from datetime import datetime, timezone
 
 from concurrent.futures import ThreadPoolExecutor
 
@@ -106,7 +107,12 @@ def query_system_resolver(domain):
 
     except socket.gaierror as error:
 
-        result["errors"]["system"] = str(error)
+        # getaddrinfo's EAI_NONAME/EAI_NODATA is a negative result, not
+        # a confirmed NXDOMAIN. Preserve that distinction.
+        if error.errno in {socket.EAI_NONAME, getattr(socket, "EAI_NODATA", socket.EAI_NONAME)}:
+            result["errors"]["system"] = "No address"
+        else:
+            result["errors"]["system"] = "System DNS lookup failed"
 
     result["response_time"] = round(
         (time.perf_counter() - start) * 1000,
@@ -169,6 +175,7 @@ def _compare_dns_resolvers(domain):
 
     return {
         "domain": domain,
+        "checked_at": datetime.now(timezone.utc).isoformat(),
         "resolvers": results,
         "unique_ipv4": unique_ipv4,
         "unique_ipv6": unique_ipv6,

@@ -1,3 +1,5 @@
+from schemas.api import API_ERROR_RESPONSES, ReportResponse
+from services.common.api_result import wrap
 import re
 
 from fastapi import APIRouter, HTTPException
@@ -9,10 +11,10 @@ from services.server_side.hsts_preload import get_hsts_preload
 from services.server_side.public_documents import get_public_documents
 from services.server_side.tls_capabilities import get_tls_capabilities
 
-router = APIRouter(prefix="/api/server-side")
+router = APIRouter(responses=API_ERROR_RESPONSES, prefix="/api/server-side")
 
 
-@router.get("/headers/{domain}")
+@router.get("/headers/{domain}", response_model=ReportResponse)
 def security_headers(
     domain: str,
     refresh: bool = False,
@@ -36,10 +38,11 @@ def security_headers(
             detail="Invalid or unsupported URL path"
         )
 
-    return get_security_headers(domain, refresh=refresh, path=path)
+    return wrap(f"https://{domain}{path}", "HTTP response",
+                get_security_headers(domain, refresh=refresh, path=path), "headers")
 
 
-@router.get("/cors/{domain}")
+@router.get("/cors/{domain}", response_model=ReportResponse)
 def cors_analysis(
     domain: str,
     path: str = "/",
@@ -49,12 +52,13 @@ def cors_analysis(
     domain = validate_domain(domain)
 
     try:
-        return get_cors_analysis(
+        data = get_cors_analysis(
             domain,
             path=path,
             scheme=scheme,
             refresh=refresh
         )
+        return wrap(f"{scheme}://{domain}{path}", "CORS probes", data, "cors")
 
     except ValueError as error:
         raise HTTPException(
@@ -63,20 +67,22 @@ def cors_analysis(
         ) from error
 
 
-@router.get("/hsts-preload/{domain}")
+@router.get("/hsts-preload/{domain}", response_model=ReportResponse)
 def hsts_preload(domain: str, refresh: bool = False):
     domain = validate_domain(domain)
     try:
-        return get_hsts_preload(domain, refresh=refresh)
+        return wrap(domain, "hstspreload.org", get_hsts_preload(domain, refresh=refresh), "hsts")
     except ValueError as error:
         raise HTTPException(status_code=400, detail="Invalid domain") from error
 
 
-@router.get("/public-documents/{domain}")
+@router.get("/public-documents/{domain}", response_model=ReportResponse)
 def public_documents(domain: str, refresh: bool = False):
-    return get_public_documents(validate_domain(domain), refresh=refresh)
+    domain = validate_domain(domain)
+    return wrap(domain, "HTTPS public documents", get_public_documents(domain, refresh=refresh), "documents")
 
 
-@router.get("/tls-capabilities/{domain}")
+@router.get("/tls-capabilities/{domain}", response_model=ReportResponse)
 def tls_capabilities(domain: str, refresh: bool = False):
-    return get_tls_capabilities(validate_domain(domain), refresh=refresh)
+    domain = validate_domain(domain)
+    return wrap(domain, "TLS handshake", get_tls_capabilities(domain, refresh=refresh), "tls")

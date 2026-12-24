@@ -1,3 +1,4 @@
+import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import ErrorNotice from '../shared/ErrorNotice'
 import { apiRequest } from '../../api/client'
 import { useState, useEffect } from 'react'
@@ -16,7 +17,7 @@ useEffect(() => {
         `/api/dns-records/${encodeURIComponent(domain)}?resolver=${encodeURIComponent(resolver)}`,
         {
           signal: controller.signal,
-          errorMessage: 'DNS lookup failed'
+          keepReport: true, errorMessage: 'DNS lookup failed'
         }
       )
 
@@ -124,6 +125,8 @@ useEffect(() => {
       {error && (
         <ErrorNotice message={error} />
       )}
+
+      <APIOutcomeNotice report={data} />
 
       {data && (
 

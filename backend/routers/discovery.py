@@ -1,3 +1,6 @@
+from schemas.api import (API_ERROR_RESPONSES, APIResponse, APIStatus, ReportResponse,
+                         ScopeData, DiscoveryData, DNSVerificationData, SubdomainsData)
+from services.common.api_result import response, wrap, dns_comparison_outcome
 import ipaddress
 
 from fastapi import APIRouter, HTTPException
@@ -15,7 +18,7 @@ from services.discovery.content_discovery import get_content_discovery
 from services.discovery.dangling_dns import get_dangling_dns
 from services.discovery.wildcard_dns import get_wildcard_dns
 
-router = APIRouter(prefix="/api")
+router = APIRouter(responses=API_ERROR_RESPONSES, prefix="/api")
 
 
 class DNSVerificationRequest(BaseModel):
@@ -30,18 +33,19 @@ def require_scope(domain):
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
-@router.get("/investigation-scope/{domain}")
+@router.get("/investigation-scope/{domain}", response_model=APIResponse[ScopeData])
 def investigation_scope(domain: str):
-    return require_scope(domain)
+    data = require_scope(domain)
+    return response(data["target_hostname"], "Public Suffix List", data, cached=False)
 
 
-@router.get("/subdomains/{domain}")
+@router.get("/subdomains/{domain}", response_model=APIResponse[SubdomainsData])
 def subdomain_info(domain: str):
     domain = require_scope(domain)["target_hostname"]
-    return get_subdomains(domain)
+    return wrap(domain, "Subfinder", get_subdomains(domain), "subdomains")
 
 
-@router.post("/subdomains/{domain}/verify")
+@router.post("/subdomains/{domain}/verify", response_model=APIResponse[DNSVerificationData])
 def verify_subdomain_dns(domain: str, request: DNSVerificationRequest):
     domain = require_scope(domain)["target_hostname"]
 
@@ -58,10 +62,11 @@ def verify_subdomain_dns(domain: str, request: DNSVerificationRequest):
 
         validated_hostnames.append(hostname)
 
-    return verify_subdomains(validated_hostnames)
+    return wrap(domain, "Cloudflare / Google DNS", verify_subdomains(validated_hostnames),
+                "dns_verify", cached=False)
 
 
-@router.get("/discovery/{domain}")
+@router.get("/discovery/{domain}", response_model=APIResponse[DiscoveryData])
 def discovery_info(domain: str):
     domain = validate_domain(domain)
     comparison = compare_dns_resolvers(domain)
@@ -81,17 +86,27 @@ def discovery_info(domain: str):
 
     addresses = list(dict.fromkeys(addresses))
 
-    return {
-        "domain": domain,
-        "public_addresses": addresses
-    }
+    status, warnings = dns_comparison_outcome(comparison)
+    # An incomplete DNS lookup cannot prove that public addresses are absent.
+    if status == APIStatus.OK and not addresses:
+        status = APIStatus.NO_DATA
+        warnings.append("DNS returned addresses, but none were public.")
+    data = {"domain": domain, "public_addresses": addresses,
+            "resolution_status": status.value}
+    return response(domain, "Multi-resolver DNS", data, status,
+                    warnings=warnings, checked_at=comparison.get("checked_at"),
+                    cached=comparison.get("cached"))
 
 
-@router.get("/reverse-ip/{ip}")
+@router.get("/reverse-ip/{ip}", response_model=ReportResponse)
 def reverse_ip_lookup(ip: str):
-    return get_reverse_ip(validate_public_ip(ip))
+    ip = validate_public_ip(ip)
+    report = get_reverse_ip(ip)
+    if report.get("error") == "IP address not found in VirusTotal":
+        report = {**report, "error": None}
+    return wrap(ip, "VirusTotal", report, "reverse_ip")
 
-@router.get("/cloud-storage/{domain}")
+@router.get("/cloud-storage/{domain}", response_model=ReportResponse)
 def cloud_storage_lookup(domain: str, hostname: str | None = None):
     domain = require_scope(domain)["target_hostname"]
     hostname = validate_domain(hostname or domain)
@@ -102,9 +117,9 @@ def cloud_storage_lookup(domain: str, hostname: str | None = None):
             detail="Hostname does not belong to the target domain"
         )
 
-    return get_cloud_storage(domain, hostname)
+    return wrap(hostname, "DNS CNAME", get_cloud_storage(domain, hostname), "cloud", cached=False)
 
-@router.get("/cloud-storage/{domain}/content")
+@router.get("/cloud-storage/{domain}/content", response_model=ReportResponse)
 def cloud_content_lookup(
     domain: str,
     hostname: str | None = None
@@ -118,9 +133,9 @@ def cloud_content_lookup(
             detail="Hostname does not belong to the target domain"
         )
 
-    return get_content_discovery(hostname)
+    return wrap(hostname, "HTTPS content discovery", get_content_discovery(hostname), "content", cached=False)
 
-@router.get("/dangling-dns/{domain}")
+@router.get("/dangling-dns/{domain}", response_model=ReportResponse)
 def dangling_dns_lookup(domain: str, hostname: str):
     domain = require_scope(domain)["target_hostname"]
     hostname = validate_domain(hostname)
@@ -131,9 +146,9 @@ def dangling_dns_lookup(domain: str, hostname: str):
             detail="Hostname must belong to the selected domain"
         )
 
-    return get_dangling_dns(domain, hostname)
+    return wrap(hostname, "DNS CNAME", get_dangling_dns(domain, hostname), "dangling")
 
-@router.get("/wildcard-dns/{domain}")
+@router.get("/wildcard-dns/{domain}", response_model=ReportResponse)
 def wildcard_dns_lookup(domain: str):
     domain = require_scope(domain)["target_hostname"]
-    return get_wildcard_dns(domain)
+    return wrap(domain, "Multi-resolver DNS", get_wildcard_dns(domain), "wildcard")

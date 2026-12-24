@@ -1,0 +1,257 @@
+"""Offline HTTP-level contract checks, with no provider/network calls."""
+import asyncio
+import json
+from unittest.mock import patch
+from urllib.parse import urlsplit
+
+import pytest
+from fastapi import FastAPI, HTTPException
+from pydantic import ValidationError
+
+from error_handlers import register_exception_handlers
+from main import app
+from routers import discovery, dns, reputation, network, server_side, client_side, domain
+from schemas.api import ReportResponse
+from services.common.api_result import response, dns_comparison_outcome
+from services.dns.comparison_cache import DNSComparisonCache
+
+KEYS = {"status", "target", "source", "checked_at", "cached", "data", "warnings", "error"}
+TIME = "2026-01-01T00:00:00+00:00"
+
+
+def request(path, *, method="GET", body=None, application=app):
+    """Small ASGI harness, so tests need no optional HTTP client dependency."""
+    parsed = urlsplit(path)
+    data = json.dumps(body).encode() if body is not None else b""
+    events = []
+    sent = False
+
+    async def receive():
+        nonlocal sent
+        if not sent:
+            sent = True
+            return {"type": "http.request", "body": data, "more_body": False}
+        return {"type": "http.disconnect"}
+
+    async def send(event):
+        events.append(event)
+
+    async def run():
+        try:
+            await application({
+                "type": "http", "asgi": {"version": "3.0"},
+                "http_version": "1.1", "scheme": "http",
+                "method": method, "path": parsed.path,
+                "raw_path": parsed.path.encode(), "query_string": parsed.query.encode(),
+                "headers": [(b"host", b"test"), (b"content-type", b"application/json")],
+                "client": ("127.0.0.1", 10000), "server": ("test", 80),
+                "root_path": "",
+            }, receive, send)
+        except Exception:
+            # ServerErrorMiddleware deliberately re-raises after sending a 500.
+            if not any(event.get("status") == 500 for event in events):
+                raise
+
+    asyncio.run(run())
+    start = next(event for event in events if event["type"] == "http.response.start")
+    payload = json.loads(b"".join(event.get("body", b"") for event in events
+                                 if event["type"] == "http.response.body"))
+    assert set(payload) == KEYS
+    ReportResponse.model_validate(payload)
+    return start["status"], payload
+
+
+def dns_report(*, errors=None, ips=None):
+    ips = ips or []
+    return {
+        "domain": "example.com", "resolvers": [
+            {"resolver": "Cloudflare", "server": "1.1.1.1",
+             "ipv4": ips, "ipv6": [], "errors": errors or {}, "response_time": 1.5}
+        ],
+        "unique_ipv4": ips, "unique_ipv6": [], "different_responses": None,
+        "checked_at": TIME, "cached": False,
+    }
+
+
+@pytest.mark.parametrize("errors,ips,expected", [
+    ({"A": "Timeout", "AAAA": "DNS lookup failed"}, [], "unavailable"),
+    ({"A": "NXDOMAIN", "AAAA": "NXDOMAIN"}, [], "no_data"),
+    ({}, [], "no_data"),
+    ({"AAAA": "Timeout"}, ["8.8.8.8"], "partial"),
+    ({"AAAA": "Timeout"}, [], "partial"),
+    ({}, ["8.8.8.8"], "ok"),
+])
+def test_dns_and_discovery_distinguish_absence_and_failure(errors, ips, expected):
+    report = dns_report(errors=errors, ips=ips)
+    for router, path in [(dns, "/api/dns-comparison/example.com"),
+                         (discovery, "/api/discovery/example.com")]:
+        with patch.object(router, "compare_dns_resolvers", return_value=report):
+            http, result = request(path)
+        assert http == 200
+        assert result["status"] == expected
+        assert result["target"] == "example.com"
+        assert result["cached"] is False
+        assert result["checked_at"].startswith("2026-01-01")
+        if expected == "unavailable":
+            assert result["error"]
+        else:
+            assert result["error"] is None
+        if expected == "partial":
+            assert result["warnings"]
+
+
+def test_non_public_dns_addresses_do_not_become_public_targets():
+    with patch.object(discovery, "compare_dns_resolvers", return_value=dns_report(ips=["10.0.0.1"])):
+        _, result = request("/api/discovery/example.com")
+    assert result["status"] == "no_data"
+    assert result["data"]["public_addresses"] == []
+    assert result["warnings"]
+
+
+@pytest.mark.parametrize("router,service,path,report,expected", [
+    (reputation, "get_virustotal_reputation", "/api/reputation/virustotal/example.com",
+     {"status": "error", "error": "VirusTotal API key not configured"}, "unavailable"),
+    (reputation, "get_virustotal_reputation", "/api/reputation/virustotal/example.com",
+     {"status": "rate_limited", "error": "VirusTotal API quota reached"}, "rate_limited"),
+    (reputation, "get_urlscan_reputation", "/api/reputation/urlscan/example.com",
+     {"status": "no_data"}, "no_data"),
+    (reputation, "get_urlhaus_reputation", "/api/reputation/urlhaus/example.com",
+     {"status": "ok", "urls": [{"status": "online"}]}, "ok"),
+    (reputation, "get_abuseipdb_reputation", "/api/reputation/abuseipdb/8.8.8.8",
+     {"status": "error", "error": "AbuseIPDB API access denied"}, "blocked"),
+    (network, "get_bgp_info", "/api/network/bgp/8.8.8.8",
+     {"status": "not_observed", "error": None}, "no_data"),
+    (network, "get_network_hosting_info", "/api/network/hosting/8.8.8.8",
+     {"error": "IPinfo rate limit exceeded"}, "rate_limited"),
+    (domain, "get_ip_privacy", "/api/ip-privacy/8.8.8.8",
+     {"is_anonymous": False, "error": None}, "ok"),
+    (discovery, "get_reverse_ip", "/api/reverse-ip/8.8.8.8",
+     {"error": "IP address not found in VirusTotal", "domains": []}, "no_data"),
+    (discovery, "get_cloud_storage", "/api/cloud-storage/example.com",
+     {"status": "incomplete", "cname_chain": [{"target": "storage.example.net"}], "error": None}, "partial"),
+    (discovery, "get_content_discovery", "/api/cloud-storage/example.com/content",
+     {"status": "incomplete", "references": [], "truncated": True}, "partial"),
+    (discovery, "get_wildcard_dns", "/api/wildcard-dns/example.com",
+     {"status": "not_observed", "resolvers": []}, "ok"),
+    (discovery, "get_dangling_dns", "/api/dangling-dns/example.com?hostname=api.example.com",
+     {"status": "potential_dangling"}, "ok"),
+    (server_side, "get_hsts_preload", "/api/server-side/hsts-preload/example.com",
+     {"status": "unknown", "error": None}, "ok"),
+    (server_side, "get_security_headers", "/api/server-side/headers/example.com?path=/products",
+     {"status": "partial", "http_status": 403, "security_headers": None}, "blocked"),
+    (server_side, "get_cors_analysis", "/api/server-side/cors/example.com",
+     {"status": "partial", "probes": [{"status": "ok"}, {"status": "incomplete"}]}, "partial"),
+    (server_side, "get_cors_analysis", "/api/server-side/cors/example.com",
+     {"status": "partial", "probes": [{"status": "incomplete", "http_status": 429}]}, "rate_limited"),
+    (server_side, "get_tls_capabilities", "/api/server-side/tls-capabilities/example.com",
+     {"status": "ok", "versions": [{"status": "not_supported"}]}, "ok"),
+    (server_side, "get_public_documents", "/api/server-side/public-documents/example.com",
+     {"status": "ok", "documents": [{"status": "missing"}]}, "no_data"),
+    (client_side, "get_page_analysis", "/api/client-side/example.com?scheme=http&path=/products",
+     {"status": "partial", "summary": None, "error": "Page unavailable (HTTP 429)", "http_status": 429}, "rate_limited"),
+])
+def test_analysis_outcomes(router, service, path, report, expected):
+    with patch.object(router, service, return_value=report):
+        http, result = request(path)
+    assert http == 200
+    assert result["status"] == expected
+    if "status" in report:
+        assert result["data"]["status"] == report["status"]
+    if "client-side" in path:
+        assert result["target"] == "http://example.com/products"
+
+
+def test_verify_preserves_batch_failures():
+    with patch.object(discovery, "verify_subdomains", return_value={
+        "total_checked": 2, "results": [
+            {"domain": "api.example.com", "status": "Resolved", "ipv4": ["8.8.8.8"], "errors": {}},
+            {"domain": "mail.example.com", "status": "Timeout", "errors": {"A": "Timeout"}},
+        ]
+    }):
+        http, result = request("/api/subdomains/example.com/verify", method="POST",
+                               body={"hostnames": ["api.example.com", "mail.example.com"]})
+    assert http == 200 and result["status"] == "partial"
+    assert result["data"]["total_checked"] == 2
+
+
+def test_http_errors_use_same_envelope_without_leaking_input():
+    for path, method, body, status in [
+        ("/api/domain/bad", "GET", None, 400),
+        ("/api/subdomains/example.com/verify", "POST", {"hostnames": []}, 422),
+        ("/api/does-not-exist", "GET", None, 404),
+    ]:
+        http, result = request(path, method=method, body=body)
+        assert http == status and result["status"] == "error" and result["data"] == {}
+        assert result["target"] is None
+    fake = FastAPI()
+    register_exception_handlers(fake)
+    @fake.get("/limit")
+    def limited():
+        raise HTTPException(status_code=429, detail="Provider quota reached")
+    @fake.get("/failure")
+    def failure():
+        raise RuntimeError("private internal detail")
+    assert request("/limit", application=fake)[1]["status"] == "rate_limited"
+    http, result = request("/failure", application=fake)
+    assert http == 500 and "private internal detail" not in json.dumps(result)
+
+
+def test_every_api_route_declares_response_model_and_validation_model():
+    spec = app.openapi()
+    for path, methods in spec["paths"].items():
+        assert path.startswith("/api/")
+        for operation in methods.values():
+            assert "$ref" in operation["responses"]["200"]["content"]["application/json"]["schema"]
+            assert "$ref" in operation["responses"]["422"]["content"]["application/json"]["schema"]
+    assert request("/api/status")[1]["status"] == "ok"
+    assert request("/api/investigation-scope/shop.example.com")[1]["data"]["allowed_scopes"] == [
+        "shop.example.com", "example.com"
+    ]
+
+
+def test_model_rejects_inconsistent_terminal_failure():
+    bad = response("example.com", "Test", {})
+    bad["status"] = "unavailable"
+    with pytest.raises(ValidationError):
+        ReportResponse.model_validate(bad)
+
+
+def test_response_model_rejects_bad_dns_payload():
+    with patch.object(dns, "compare_dns_resolvers", return_value={
+        "domain": "example.com", "resolvers": [], "unique_ipv4": ["8.8.8.8"]
+    }):
+        http, result = request("/api/dns-comparison/example.com")
+    assert http == 500 and result["error"]["code"] == "INTERNAL_ERROR"
+
+
+def test_dns_cache_provenance_and_timestamp():
+    cache = DNSComparisonCache()
+    report = dns_report(ips=["8.8.8.8"])
+    first = cache.get_or_lookup("example.com", lambda _: report)
+    second = cache.get_or_lookup("example.com", lambda _: pytest.fail("Unexpected new lookup"))
+    assert first["cached"] is False and second["cached"] is True
+    assert first["checked_at"] == second["checked_at"]
+
+
+def test_system_negative_is_not_proof_when_public_dns_fails():
+    data = dns_report(errors={"A": "Timeout", "AAAA": "Timeout"})
+    data["resolvers"].append({"resolver": "System DNS", "server": "System resolver",
+                              "errors": {"system": "No address"}})
+    assert dns_comparison_outcome(data)[0] == "unavailable"
+
+
+def test_domain_keeps_registration_when_all_resolvers_fail():
+    comparison = dns_report(errors={"A": "Timeout", "AAAA": "Timeout"})
+    dns_data = {"domain": "example.com", "ipv4": [], "ipv6": [],
+                "dns_records": {"A": [], "AAAA": []}, "dns_errors": {"A": "Timeout", "AAAA": "Timeout"}}
+    infra = {"ipv4": [], "ipv6": [], "public_addresses": [], "endpoints": [],
+             "hosting": {}, "dns_comparison": comparison, "total_ips": 0}
+    with (
+        patch.object(domain, "get_domain_info", return_value={"registrar": "Test Registrar", "error": None}),
+        patch.object(domain, "get_dns_info", return_value=dns_data),
+        patch.object(domain, "get_infrastructure_info", return_value=infra),
+    ):
+        http, result = request("/api/domain/example.com")
+    assert http == 200 and result["status"] == "partial"
+    assert result["data"]["registration"]["registrar"] == "Test Registrar"
+    assert result["data"]["dns_address_status"] == {"ipv4": "unavailable", "ipv6": "unavailable"}
