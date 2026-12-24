@@ -607,3 +607,46 @@
   margin: 8px 0 18px;
   line-height: 1.5;
 }
+
+.web-security-page .web-dropdown.web-cors {
+  --panel-accent: #C19AE3;
+}
+
+.web-cors-table {
+  width: 100%;
+  min-width: 760px;
+}
+
+.web-cors-value {
+  overflow-wrap: anywhere;
+}
+
+.web-cors-findings {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+}
+
+.web-cors-findings li {
+  border: 1px solid var(--ed-line);
+  padding: 12px;
+  margin: 8px 0;
+}
+
+.web-cors-findings li strong {
+  margin-left: 10px;
+}
+
+.web-cors-findings li p {
+  margin: 8px 0 0;
+}
+
+.web-cors-redirect-path {
+  border-top: 1px solid var(--ed-line);
+  padding: 12px 0;
+}
+
+.web-cors-redirect-path summary {
+  cursor: pointer;
+  margin: 10px 0;
+}
