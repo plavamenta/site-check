@@ -218,7 +218,7 @@
   padding: 18px 15px;
   min-width: 0;
 }
-.editorial-dashboard .info-card > span:first-child {
+.editorial-dashboard .info-card > :is(span, label):first-child {
   display: block;
   margin-bottom: 9px;
   font-size: 12px;

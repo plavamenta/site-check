@@ -1,6 +1,5 @@
 import ipaddress
 
-import tldextract
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
@@ -9,6 +8,7 @@ from services.discovery.dns_verify import verify_subdomains
 from services.discovery.reverse_ip import get_reverse_ip
 from services.dns.dns_comparison import compare_dns_resolvers
 from services.common.network import is_public_ip
+from services.common.investigation_scope import describe_scope, is_in_scope
 from validators import validate_domain, validate_public_ip
 from services.discovery.cloud_storage import get_cloud_storage
 from services.discovery.content_discovery import get_content_discovery
@@ -22,28 +22,35 @@ class DNSVerificationRequest(BaseModel):
     hostnames: list[str] = Field(min_length=1, max_length=15)
 
 
+def require_scope(domain):
+    domain = validate_domain(domain)
+    try:
+        return describe_scope(domain)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.get("/investigation-scope/{domain}")
+def investigation_scope(domain: str):
+    return require_scope(domain)
+
+
 @router.get("/subdomains/{domain}")
 def subdomain_info(domain: str):
-    domain = validate_domain(domain)
+    domain = require_scope(domain)["target_hostname"]
     return get_subdomains(domain)
 
 
 @router.post("/subdomains/{domain}/verify")
 def verify_subdomain_dns(domain: str, request: DNSVerificationRequest):
-    domain = validate_domain(domain)
-
-    extract = tldextract.TLDExtract(suffix_list_urls=())
-    registered_domain = extract(domain).top_domain_under_public_suffix
-
-    if not registered_domain:
-        raise HTTPException(status_code=400, detail="Invalid registered domain")
+    domain = require_scope(domain)["target_hostname"]
 
     validated_hostnames = []
 
     for hostname in request.hostnames:
         hostname = validate_domain(hostname)
 
-        if not hostname.endswith("." + registered_domain):
+        if not is_in_scope(hostname, domain, include_apex=False):
             raise HTTPException(
                 status_code=400,
                 detail="Hostname does not belong to the target domain"
@@ -86,10 +93,10 @@ def reverse_ip_lookup(ip: str):
 
 @router.get("/cloud-storage/{domain}")
 def cloud_storage_lookup(domain: str, hostname: str | None = None):
-    domain = validate_domain(domain)
+    domain = require_scope(domain)["target_hostname"]
     hostname = validate_domain(hostname or domain)
 
-    if hostname != domain and not hostname.endswith("." + domain):
+    if not is_in_scope(hostname, domain):
         raise HTTPException(
             status_code=400,
             detail="Hostname does not belong to the target domain"
@@ -102,10 +109,10 @@ def cloud_content_lookup(
     domain: str,
     hostname: str | None = None
 ):
-    domain = validate_domain(domain)
+    domain = require_scope(domain)["target_hostname"]
     hostname = validate_domain(hostname or domain)
 
-    if hostname != domain and not hostname.endswith("." + domain):
+    if not is_in_scope(hostname, domain):
         raise HTTPException(
             status_code=400,
             detail="Hostname does not belong to the target domain"
@@ -115,10 +122,10 @@ def cloud_content_lookup(
 
 @router.get("/dangling-dns/{domain}")
 def dangling_dns_lookup(domain: str, hostname: str):
-    domain = validate_domain(domain)
+    domain = require_scope(domain)["target_hostname"]
     hostname = validate_domain(hostname)
 
-    if hostname != domain and not hostname.endswith("." + domain):
+    if not is_in_scope(hostname, domain):
         raise HTTPException(
             status_code=400,
             detail="Hostname must belong to the selected domain"
@@ -128,5 +135,5 @@ def dangling_dns_lookup(domain: str, hostname: str):
 
 @router.get("/wildcard-dns/{domain}")
 def wildcard_dns_lookup(domain: str):
-    domain = validate_domain(domain)
+    domain = require_scope(domain)["target_hostname"]
     return get_wildcard_dns(domain)

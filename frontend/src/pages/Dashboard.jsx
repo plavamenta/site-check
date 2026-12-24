@@ -121,7 +121,7 @@ const sectionName =
           </div>
         </header>
         <DomainInfoProvider key={domain} domain={domain}>
-          <NetworkInventoryProvider>
+          <NetworkInventoryProvider domain={domain}>
             <PersistentOutlet activeTab={activeTab?.to} />
           </NetworkInventoryProvider>
         </DomainInfoProvider>

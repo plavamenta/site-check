@@ -90,6 +90,9 @@ function Subdomains({ domain }) {
           `/api/subdomains/${encodeURIComponent(scope)}`,
           { signal: controller.signal, errorMessage: 'Subdomain lookup failed' }
         )
+        if (data?.domain !== scope || !Array.isArray(data.subdomains)) {
+          throw new Error('Unexpected Subfinder scope or response.')
+        }
         if (!controller.signal.aborted) setDiscovery({ domain: scope, data })
       } catch (err) {
         if (!controller.signal.aborted) setDiscovery({ domain: scope, error: err.message })
@@ -242,7 +245,7 @@ function Subdomains({ domain }) {
     if (disabled) return
     const name = normalizeHostname(manual)
     if (name === scope || !inScope(name, scope)) {
-      setError('Enter a subdomain belonging to the selected hostname.')
+      setError('Enter a subdomain belonging to the investigation scope.')
       return
     }
     setManualHostnames(previous => [...new Set([...previous, name])])
@@ -262,6 +265,9 @@ function Subdomains({ domain }) {
         Verify DNS to populate Infrastructure Mapping. Verify all DNS works across every page
         and skips completed results. Analyze a hostname to also check its CNAME chain.
       </p>
+      {scope !== current?.data?.registered_domain && current?.data?.recursive && (
+        <p className="data-source">Nested scope uses recursive-capable Subfinder providers only; coverage can differ from registered-domain discovery.</p>
+      )}
       {!current && <p className="pending">Discovering subdomains using Subfinder...</p>}
       {(current?.error || current?.data?.error) && (
         <ErrorNotice message={current.error || current.data.error} />

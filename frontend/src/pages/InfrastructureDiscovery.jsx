@@ -1,6 +1,7 @@
 import ErrorNotice from '../components/shared/ErrorNotice'
 import { useState, useEffect } from 'react'
-import { useParams } from 'react-router'
+import { useNetworkInventory } from '../hooks/useNetworkInventory'
+import InvestigationScope from '../components/shared/InvestigationScope'
 
 import Subdomains from '../components/discovery/Subdomains'
 import ReverseIP from '../components/discovery/ReverseIP'
@@ -12,8 +13,7 @@ import '../styles/editorial-domain.css'
 import '../styles/editorial-discovery.css'
 import '../styles/editorial-final-analysis.css'
 
-function InfrastructureDiscovery() {
-  const { domain } = useParams()
+function DiscoveryWorkspace({ domain }) {
 
   const [result, setResult] = useState(null)
   useEffect(() => {
@@ -48,6 +48,7 @@ function InfrastructureDiscovery() {
 
   return (
     <div className="infrastructure-discovery">
+      <InvestigationScope />
 
       <p className="panel-description">
         Discover subdomains, associated hosts
@@ -101,4 +102,7 @@ function InfrastructureDiscovery() {
   )
 }
 
-export default InfrastructureDiscovery
+export default function InfrastructureDiscovery() {
+  const { scope } = useNetworkInventory()
+  return <DiscoveryWorkspace key={scope} domain={scope} />
+}

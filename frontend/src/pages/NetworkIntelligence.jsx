@@ -1,4 +1,5 @@
-import { useParams } from 'react-router'
+import DomainInfoProvider from '../context/DomainInfoProvider'
+import InvestigationScope from '../components/shared/InvestigationScope'
 import { useMemo } from 'react'
 import ErrorNotice from '../components/shared/ErrorNotice'
 import DomainPanel from '../components/domain/DomainPanel'
@@ -17,8 +18,7 @@ import '../styles/editorial-final-analysis.css'
 import { ipDeliveryIndicators } from '../utils/deliveryIndicators'
 import { buildNetworkExport } from '../utils/resultExport'
 
-function NetworkIntelligence() {
-  const { domain } = useParams()
+function NetworkWorkspace({ domain, originalTarget = null }) {
   const { data, loading, error } = useDomainInfo()
   const { verification, bgpReports, hostingReports, discovery, manualHostnames, cnameReports } = useNetworkInventory()
   const scope = normalizeHostname(domain)
@@ -29,8 +29,8 @@ function NetworkIntelligence() {
   )
 
   const mappingRows = useMemo(
-    () => buildInfrastructureRows(domain, data, verification, bgpReports, hostingReports),
-    [domain, data, verification, bgpReports, hostingReports]
+    () => buildInfrastructureRows(domain, data, verification, bgpReports, hostingReports, originalTarget),
+    [domain, data, verification, bgpReports, hostingReports, originalTarget]
   )
   const exportData = buildNetworkExport(scope, mappingRows.map(row => ({ ...row, deliveryIndicators: ipDeliveryIndicators(row) })))
   const publicMappingIPs = mappingRows
@@ -39,6 +39,8 @@ function NetworkIntelligence() {
 
   return (
     <div className="general-info network-intelligence">
+      <InvestigationScope />
+      <p className="panel-description">Network and IP details for the scope apex: {domain}. Mapping also includes the original target and DNS-verified hosts within this scope.</p>
       
       {loading && <p>Retrieving network information...</p>}
       {error && <ErrorNotice message={error} />}
@@ -86,4 +88,20 @@ function NetworkIntelligence() {
   )
 }
 
-export default NetworkIntelligence
+export default function NetworkIntelligence() {
+  const { scope, targetHostname } = useNetworkInventory()
+  const targetInfo = useDomainInfo()
+  const originalTarget = useMemo(() => ({
+    hostname: targetHostname, data: targetInfo.data
+  }), [targetHostname, targetInfo.data])
+
+  if (scope === targetHostname) {
+    return <NetworkWorkspace key={scope} domain={scope} />
+  }
+
+  return (
+    <DomainInfoProvider key={scope} domain={scope}>
+      <NetworkWorkspace domain={scope} originalTarget={originalTarget} />
+    </DomainInfoProvider>
+  )
+}

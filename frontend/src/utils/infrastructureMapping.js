@@ -46,7 +46,7 @@ function ipSet(value) {
   return new Set(array(value).map(normalizeIP).filter(Boolean))
 }
 
-export function buildInfrastructureRows(domain, domainData, verification, bgpReports, hostingReports = {}) {
+export function buildInfrastructureRows(domain, domainData, verification, bgpReports, hostingReports = {}, originalTarget = null) {
   const scope = normalizeHostname(domain)
   if (!scope) return []
 
@@ -87,6 +87,18 @@ export function buildInfrastructureRows(domain, domainData, verification, bgpRep
     ...array(domainData?.public_addresses)
   ], domainData?.public_addresses)
 
+  // Scope-apex data and original-target data must retain their own hostnames.
+  const targetName = normalizeHostname(originalTarget?.hostname)
+  const hasTarget = targetName && targetName !== scope && targetName.endsWith('.' + scope)
+  const targetData = hasTarget ? originalTarget?.data : null
+  if (hasTarget) {
+    addAddresses(targetName, [
+      ...array(targetData?.ipv4),
+      ...array(targetData?.ipv6),
+      ...array(targetData?.public_addresses)
+    ], targetData?.public_addresses)
+  }
+
   for (const item of Object.values(verification || {})) {
     if (item?.status !== 'Resolved') continue
     const hostname = normalizeHostname(item.domain)
@@ -101,7 +113,7 @@ export function buildInfrastructureRows(domain, domainData, verification, bgpRep
   // Do not extend an observed BGP prefix to other IPs. More-specific routes
   // may exist. Join providers and routing observations only by exact IP.
   const hostingByIP = new Map(
-    array(domainData?.hosting?.ip_details)
+    [...array(targetData?.hosting?.ip_details), ...array(domainData?.hosting?.ip_details)]
       .map(item => [normalizeIP(item?.ip), item])
       .filter(([ip]) => ip)
   )
