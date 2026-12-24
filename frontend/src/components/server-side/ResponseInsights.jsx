@@ -47,49 +47,100 @@ function EmptyResponse({ loading }) {
 
 export function InformationDisclosure({ result, loading }) {
   const data = result?.response_insights?.information_disclosure
+  const headers = [
+    ...new Set(data?.headers.map(item => item.header) || [])
+  ]
+
   return (
     <>
       <p className="panel-description">
-        Identify software names and versions explicitly revealed in HTTP response headers.
+        Software and version information disclosed through HTTP response headers.
       </p>
-      {!data ? <EmptyResponse loading={loading} /> : (
+
+      {!data ? (
+        <EmptyResponse loading={loading} />
+      ) : (
         <>
           <ResponseContext result={result} />
-          {data.headers.length ? (
+
+          {headers.length ? (
             <div className="dns-table-wrapper">
               <table className="web-header-table">
-                <thead><tr><th>Header</th><th>Observed value</th><th>Finding</th></tr></thead>
+                <thead>
+                  <tr>
+                    <th>Header</th>
+                    <th>Technology</th>
+                    <th>Version</th>
+                    <th>Finding</th>
+                    <th>Evidence</th>
+                  </tr>
+                </thead>
+
                 <tbody>
-                  {data.headers.map((item, index) => (
-                    <tr key={index}>
-                      <td>{item.header}</td>
-                      <td className="web-header-value">{item.value}</td>
-                      <td className={item.version_disclosed ? 'web-review' : 'web-unknown'}>
-                        {item.version_disclosed ? 'Version disclosed' : 'Banner observed'}
-                      </td>
-                    </tr>
-                  ))}
+                  {headers.map(header => {
+                    const observations = data.headers.filter(
+                      item => item.header === header
+                    )
+
+                    const technologies = data.technologies.filter(
+                      item => item.header === header
+                    )
+
+                    const disclosed = observations.some(
+                      item => item.version_disclosed
+                    )
+
+                    return (
+                      <tr key={header}>
+                        <td>{header}</td>
+
+                        <td>
+                          {technologies.length
+                            ? technologies.map((item, index) => (
+                                <div key={index}>{item.product}</div>
+                              ))
+                            : 'Not identified'}
+                        </td>
+
+                        <td>
+                          {technologies.length
+                            ? technologies.map((item, index) => (
+                                <div key={index}>
+                                  {item.version || 'Not disclosed'}
+                                </div>
+                              ))
+                            : '—'}
+                        </td>
+
+                        <td className={disclosed ? 'web-review' : 'web-unknown'}>
+                          {disclosed ? 'Version disclosed' : 'Banner observed'}
+                        </td>
+
+                        <td>
+                          <details>
+                            <summary>View header</summary>
+                            {observations.map((item, index) => (
+                              <div key={index} className="web-header-value">
+                                {item.value}
+                              </div>
+                            ))}
+                          </details>
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
-          ) : <p className="pending">No supported banner headers observed.</p>}
-          <h3>Technology indicators</h3>
-          {data.technologies.length ? (
-            <div className="dns-table-wrapper">
-              <table className="web-header-table">
-                <thead><tr><th>Technology</th><th>Version</th><th>Evidence</th></tr></thead>
-                <tbody>
-                  {data.technologies.map((item, index) => (
-                    <tr key={index}>
-                      <td>{item.product}</td><td>{item.version || 'Not disclosed'}</td><td>{item.header}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : <p className="pending">No recognizable technology indicators.</p>}
+          ) : (
+            <p className="pending">
+              No supported banner headers observed.
+            </p>
+          )}
+
           <p className="data-source">
-            Headers can be omitted, modified or supplied by intermediaries. A disclosed version is not proof of a vulnerability.
+            Headers can be omitted, modified or supplied by intermediaries.
+            A disclosed version is not proof of a vulnerability.
           </p>
         </>
       )}

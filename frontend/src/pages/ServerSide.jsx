@@ -77,6 +77,23 @@ function ServerSideDashboard({ domain }) {
         />
       </ServerSidePanel>
 
+      <ServerSidePanel title="Information Disclosure & Technology Detection" accent="information">
+         <InformationDisclosure result={result} loading={loading} />
+      </ServerSidePanel>
+
+      <ServerSidePanel
+        title="Cookie Security"
+        accent="cookies"
+        expanded={expandedPanels.cookies}
+        onToggle={() => togglePanel('cookies')}
+       >
+        <CookieSecurity
+          key={`cookies-${result?.checked_at || domain}`}
+          report={result?.cookie_security}
+          loading={loading}
+        />
+      </ServerSidePanel>
+      
       <ServerSidePanel
         title="HTTP Security Headers"
         accent="headers"
@@ -90,18 +107,6 @@ function ServerSideDashboard({ domain }) {
         />
       </ServerSidePanel>
 
-      <ServerSidePanel
-        title="Cookie Security"
-        accent="cookies"
-        expanded={expandedPanels.cookies}
-        onToggle={() => togglePanel('cookies')}
-      >
-        <CookieSecurity
-          key={`cookies-${result?.checked_at || domain}`}
-          report={result?.cookie_security}
-          loading={loading}
-        />
-      </ServerSidePanel>
 
       <ServerSidePanel
         title="HTTPS & Server-Side Redirects"
@@ -119,9 +124,6 @@ function ServerSideDashboard({ domain }) {
         <CORSAnalysis key={`${domain}-${targetURL}`} domain={domain} targetURL={targetURL} />
       </ServerSidePanel>
 
-      <ServerSidePanel title="Information Disclosure & Technology Detection" accent="information">
-        <InformationDisclosure result={result} loading={loading} />
-      </ServerSidePanel>
 
       <ServerSidePanel title="HTTP Protocols & HSTS Preload" accent="protocols">
         <ProtocolAndHSTS domain={domain} result={result} loading={loading} />

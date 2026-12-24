@@ -11,3 +11,44 @@
   overflow-wrap: anywhere;
   white-space: normal;
 }
+
+/* Information Disclosure table */
+
+.web-security-page .web-information .web-header-table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.web-information .web-header-table th:nth-child(1) {
+  width: 18%;
+}
+
+.web-information .web-header-table th:nth-child(2) {
+  width: 20%;
+}
+
+.web-information .web-header-table th:nth-child(3) {
+  width: 13%;
+}
+
+.web-information .web-header-table th:nth-child(4) {
+  width: 22%;
+}
+
+.web-information .web-header-table th:nth-child(5) {
+  width: 27%;
+}
+
+.web-information .web-header-table th,
+.web-information .web-header-table td {
+  box-sizing: border-box;
+  padding: 12px 14px;
+  height: auto;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.web-information .web-header-table summary {
+  cursor: pointer;
+  color: var(--panel-accent);
+}
