@@ -2,7 +2,6 @@ import subprocess
 import shutil
 import json
 import time
-import tldextract
 
 from pathlib import Path
 from functools import lru_cache
@@ -11,6 +10,7 @@ from concurrent.futures import Future
 from copy import deepcopy
 
 from services.common.domains import DOMAIN_PATTERN
+from services.common.investigation_scope import describe_scope, is_in_scope
 
 
 MAX_SUBDOMAINS = 1000
@@ -23,10 +23,6 @@ SUBFINDER_PATH = (
 PROVIDER_CONFIG = str(
     Path.home()
     / ".config/subfinder/provider-config.yaml"
-)
-
-extract_domain = tldextract.TLDExtract(
-    suffix_list_urls=()
 )
 
 scan_slots = BoundedSemaphore(2)
@@ -79,6 +75,10 @@ def run_subfinder(domain, cache_period):
         "-rls", "virustotal=3/m"
     ]
 
+    # For a nested scope, query only providers that support recursive names.
+    if domain != describe_scope(domain)["registered_domain"]:
+        command.append("-recursive")
+
     if not scan_slots.acquire(blocking=False):
         raise ValueError(
             "Discovery service is busy. Try again later."
@@ -122,7 +122,7 @@ def parse_subfinder_output(output, domain):
 
         hostname = item.get("host")
 
-        if not hostname:
+        if not isinstance(hostname, str) or not hostname:
             continue
 
         hostname = hostname.lower().rstrip(".")
@@ -130,7 +130,7 @@ def parse_subfinder_output(output, domain):
         if not DOMAIN_PATTERN.fullmatch(hostname):
             continue
 
-        if not hostname.endswith("." + domain):
+        if not is_in_scope(hostname, domain, include_apex=False):
             continue
 
         sources = item.get("sources") or []
@@ -163,9 +163,7 @@ def parse_subfinder_output(output, domain):
 
 def get_subdomains(hostname):
 
-    extracted = extract_domain(hostname)
-
-    domain = extracted.top_domain_under_public_suffix
+    domain = hostname.lower().strip().rstrip(".")
 
     result = {
         "domain": domain,
@@ -179,13 +177,9 @@ def get_subdomains(hostname):
 
     try:
 
-        if not domain:
-            raise ValueError(
-                "Invalid registered domain"
-            )
-
-        if not DOMAIN_PATTERN.fullmatch(domain):
-            raise ValueError("Invalid domain")
+        metadata = describe_scope(domain)
+        result["registered_domain"] = metadata["registered_domain"]
+        result["recursive"] = domain != metadata["registered_domain"]
 
         cache_period = int(time.time() // 3600)
 

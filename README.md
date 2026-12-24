@@ -20,9 +20,9 @@ It is built with **React and Vite** on the frontend and **Python and FastAPI** o
 
 ### Infrastructure and network workflow
 
-1. Open **Infrastructure Discovery** and discover subdomains.
+1. Open **Infrastructure Discovery** and discover subdomains. The investigation scope defaults to the input hostname, including only its descendants. For a nested hostname, select the registered domain explicitly to include sibling hosts. The scope selector uses an offline public suffix list including private suffixes to avoid broadening into shared provider namespaces. Narrow discovery uses recursive-capable Subfinder sources; coverage can differ from registered-domain discovery.
 2. Use **Verify DNS** on a page or **Verify all DNS** to verify discovered hostnames in batches of 15. Existing verified results are reused. Discovery alone does not establish current IP addresses.
-3. Open **Network Intelligence** to view the initial domain addresses together with DNS-verified subdomains.
+3. Open **Network Intelligence** to view the current scope-apex addresses, the original target and DNS-verified hosts in that scope. The two modules share an inventory for each scope; switching between scopes does not mix results. Domain, reputation, server-side and client-side analysis remain on the original target.
 4. Run the available BGP and hosting checks for selected public IP addresses to enrich the network grouping.
 
 Only verified results already collected in the current analysis can populate the subdomain mapping. Unchecked routing information is not a routing failure; non-public addresses are not sent to public-IP enrichment providers.
