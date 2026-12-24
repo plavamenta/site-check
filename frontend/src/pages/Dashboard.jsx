@@ -71,7 +71,7 @@ function PersistentOutlet({ activeTab }) {
 
 function Dashboard() {
   const { domain } = useParams()
-  const { pathname } = useLocation()
+  const { pathname, state } = useLocation()
 
   const activeTab = tabs.find(tab =>
     pathname.split('/').filter(Boolean).at(-1) === tab.to
@@ -94,6 +94,7 @@ const sectionName =
             <NavLink
               key={to}
               to={to}
+              state={state}
               className={child ? 'editorial-subtab' : undefined}
             >
               <span>{label}</span>

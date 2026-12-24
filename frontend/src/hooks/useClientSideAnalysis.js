@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
 import { apiRequest } from '../api/client'
+import { getInitialTargetURL } from '../utils/analysisTarget'
 
 export function normalizeClientHostname(value) {
   if (typeof value !== 'string' || !value.trim()) return ''
@@ -81,7 +83,8 @@ function isValidReport(data, hostname, target) {
 }
 
 export function useClientSideAnalysis(domain) {
-  const [targetURL, setTargetURL] = useState(domain ? `https://${domain}/` : '')
+  const { state } = useLocation()
+  const [targetURL, setTargetURL] = useState(() => getInitialTargetURL(domain, state?.initialTargetURL))
   const [report, setReport] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)

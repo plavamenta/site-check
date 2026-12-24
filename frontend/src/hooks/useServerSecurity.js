@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { useLocation } from 'react-router'
 import { apiRequest } from '../api/client'
+import { getInitialTargetURL } from '../utils/analysisTarget'
 
 export function validateTargetURL(value, domain) {
   let parsed
@@ -34,10 +36,11 @@ export function validateTargetURL(value, domain) {
 }
 
 export function useServerSecurity(domain) {
+  const { state } = useLocation()
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
-  const [targetURL, setTargetURL] = useState(`https://${domain}/`)
+  const [targetURL, setTargetURL] = useState(() => getInitialTargetURL(domain, state?.initialTargetURL))
 
   async function checkSecurity(refresh = false) {
     if (loading) return

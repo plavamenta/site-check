@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { apiRequest } from '../../api/client'
 import { useNetworkInventory } from '../../hooks/useNetworkInventory'
 import '../../styles/editorial-infrastructure-mapping.css'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { enrichInfrastructureGroups } from '../../utils/hostInventory'
 import DomainPanel from '../domain/DomainPanel'
 import { ExportButtons } from '../shared/ExportButtons'
@@ -37,6 +37,7 @@ function Values({ values, empty = '—' }) {
 }
 
 function InfrastructureMapping({ rows = [], inventory = [], loading = false, exportData }) {
+  const { state } = useLocation()
   const { setBGPReports, setHostingReports } = useNetworkInventory()
   const [progress, setProgress] = useState(null)
   const requestRef = useRef(null)
@@ -158,7 +159,7 @@ function InfrastructureMapping({ rows = [], inventory = [], loading = false, exp
         {loading && <p className="pending">Loading domain information...</p>}
 
         <p className="data-source">
-          <Link to="../discovery">Open Discovered Subdomains</Link>
+          <Link to="../discovery" state={state}>Open Discovered Subdomains</Link>
           {' — '}verify DNS or analyze a hostname to update this map automatically.
           Only hosts with address records appear here; unresolved CNAME findings remain
           in the discovery table.
