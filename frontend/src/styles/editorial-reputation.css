@@ -243,3 +243,34 @@
   background: #FFE69A;
   border-color: #FFE69A;
 }
+.rep-threatfox,
+.summary-threatfox {
+  --provider-color: #F2A46F;
+  --provider-highlight: rgba(242, 164, 111, 0.12);
+}
+
+.rep-related {
+  --provider-color: #84B8ED;
+}
+
+.editorial-dashboard .rep-intelligence-table td,
+.editorial-dashboard .rep-ioc-table td {
+  vertical-align: top;
+}
+
+.rep-event-time + .rep-event-time,
+.rep-evidence + .rep-evidence {
+  margin-top: 10px;
+}
+
+.rep-event-time small,
+.rep-evidence small {
+  color: var(--ed-muted);
+}
+
+.rep-indicator {
+  font-family: var(--ed-mono);
+  overflow-wrap: anywhere;
+  min-width: 150px;
+  max-width: 440px;
+}

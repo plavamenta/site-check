@@ -1,0 +1,75 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  evidenceDate, newestEvidence, providerEvents, defangedIndicator, collectRelatedIndicators
+} from '../src/utils/reputationEvidence.js'
+
+const time = '2026-12-01T11:00:00Z'
+const latest = '2026-12-03T11:00:00Z'
+
+test('provider timestamps parse UTC and remain unknown for missing events', () => {
+  assert.equal(evidenceDate('2026-12-01 11:00:00 UTC'), '2026-12-01T11:00:00.000Z')
+  assert.equal(evidenceDate('2026-12-01 11:00:00'), '2026-12-01T11:00:00.000Z')
+  assert.equal(evidenceDate(Date.parse(time) / 1000), '2026-12-01T11:00:00.000Z')
+  assert.equal(evidenceDate('not a date'), null)
+  assert.equal(newestEvidence([null, 'invalid', time, latest]), '2026-12-03T11:00:00.000Z')
+  assert.deepEqual(providerEvents('threatfox', { status: 'ok', checked_at: latest, iocs: [
+    { first_seen: time, last_seen: null }
+  ]}), [
+    { label: 'Latest IOC last seen (returned)', at: null },
+    { label: 'Latest IOC first seen (returned)', at: '2026-12-01T11:00:00.000Z' }
+  ])
+  assert.deepEqual(providerEvents('virustotal', { status: 'unavailable', checked_at: latest }), [])
+})
+
+test('latest flagged scan is not the latest unflagged or unknown scan', () => {
+  const result = providerEvents('urlscan', { status: 'ok', scans: [
+    { scanned_at: latest, malicious: null }, { scanned_at: time, malicious: true },
+    { scanned_at: '2026-12-02T11:00:00Z', malicious: false }
+  ] })
+  assert.equal(result[0].at, '2026-12-03T11:00:00.000Z')
+  assert.equal(result[1].at, '2026-12-01T11:00:00.000Z')
+  assert.equal(providerEvents('urlscan', { status: 'ok', scans: [{ scanned_at: latest, malicious: null }] })[1].at, null)
+  assert.equal(providerEvents('virustotal', { status: 'ok', stats: { malicious: 1 }, last_analysis_date: 1700000000 })[0].label, 'Last analysis (flagged)')
+})
+
+test('indicators are normalized and defanged without exposing queries, credentials or fragments', () => {
+  assert.equal(defangedIndicator('URL', 'https://user:password@Example.COM/a.js?secret=abc#x'), 'hxxps://example[.]com/a[.]js')
+  assert.equal(defangedIndicator('URL', 'hxxps://example[.]com/a[.]js?anything'), 'hxxps://example[.]com/a[.]js')
+  assert.equal(defangedIndicator('Domain', 'EXAMPLE.COM.'), 'example[.]com')
+  assert.equal(defangedIndicator('IP', '8.8.8.8'), '8[.]8[.]8[.]8')
+  assert.equal(defangedIndicator('IP:Port', '[2001:4860:4860:0:0:0:0:8888]:443'), '[2001:4860:4860::8888]:443')
+  assert.equal(defangedIndicator('URL', 'javascript:alert(1)'), '')
+  assert.equal(defangedIndicator('Domain', 'example.com/path'), '')
+})
+
+test('related evidence deduplicates while retaining providers and distinct observations', () => {
+  const rows = collectRelatedIndicators({
+    virusTotal: { url: { status: 'ok', kind: 'url', target: 'https://example.com/a',
+      stats: { malicious: 1 }, last_analysis_date: 1700000000 } },
+    urlhaus: { status: 'ok', urls: [{ url: 'hxxps://example[.]com/a', date_added: time, status: 'online' }] },
+    urlscan: { status: 'ok', scans: [
+      { hostname: 'example.com', ip: '8.8.8.8', scanned_at: time, malicious: true },
+      { hostname: 'example.com', ip: '8.8.8.8', scanned_at: latest, malicious: false }
+    ] },
+    abuse: { status: 'ok', ip: '8.8.8.8', total_reports: 0 },
+    threatfox: { ip: { status: 'partial', iocs: [
+      { ioc_type: 'ip:port', indicator: '8[.]8[.]8[.]8:443', first_seen: time, last_seen: null }
+    ] } }
+  })
+  const url = rows.find(row => row.type === 'URL')
+  assert.deepEqual(url.sources, ['URLhaus', 'VirusTotal'])
+  assert.equal(url.evidence.length, 2)
+  const ip = rows.find(row => row.type === 'IP')
+  assert.deepEqual(ip.sources, ['AbuseIPDB', 'urlscan.io'])
+  assert.ok(ip.evidence.every(item => item.flagged === false))
+  assert.equal(rows.filter(row => row.type === 'IP:Port').length, 1)
+  assert.equal(rows.find(row => row.type === 'IP:Port').evidence[0].at, '2026-12-01T11:00:00.000Z')
+})
+
+test('failed/no-data reports contribute no indicator evidence', () => {
+  assert.deepEqual(collectRelatedIndicators({
+    abuse: { status: 'error', ip: '8.8.8.8' },
+    urlhaus: { status: 'no_data', urls: [{ url: 'hxxps://example[.]com' }] }
+  }), [])
+})

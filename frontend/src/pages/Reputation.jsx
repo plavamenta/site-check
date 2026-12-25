@@ -7,6 +7,8 @@ import IntelligenceSummary from '../components/reputation/IntelligenceSummary'
 import AbuseIPDB from '../components/reputation/AbuseIPDB'
 import URLhaus from '../components/reputation/URLhaus'
 import URLScan from '../components/reputation/URLScan'
+import ThreatFox from '../components/reputation/ThreatFox'
+import RelatedIndicators from '../components/reputation/RelatedIndicators'
 
 import '../styles/editorial-reputation.css'
 
@@ -16,6 +18,7 @@ function ReputationDashboard({ domain }) {
   const [abuseExpanded, setAbuseExpanded] = useState(false)
   const [urlhausExpanded, setUrlhausExpanded] = useState(false)
   const [urlscanExpanded, setUrlscanExpanded] = useState(false)
+  const [threatfoxExpanded, setThreatfoxExpanded] = useState(false)
 
   const pageRef = useRef(null)
   const [scrollRequest, setScrollRequest] = useState(null)
@@ -25,6 +28,8 @@ function ReputationDashboard({ domain }) {
     abuse,
     urlhaus,
     urlscan,
+    threatfox,
+    threatfoxIP,
     checking,
     checkReputation
   } = useReputation(domain, consent)
@@ -70,6 +75,10 @@ function ReputationDashboard({ domain }) {
 
       case 'urlscan':
         setUrlscanExpanded(true)
+        break
+
+      case 'threatfox':
+        setThreatfoxExpanded(true)
         break
 
       default:
@@ -118,11 +127,16 @@ function ReputationDashboard({ domain }) {
           urlscan={urlscan.report}
           urlscanPending={urlscan.pending}
           onURLScanOpen={() => openProvider('urlscan')}
+          threatfox={threatfox.report}
+          threatfoxPending={threatfox.pending}
+          threatfoxIP={threatfoxIP.report}
+          threatfoxIPPending={threatfoxIP.pending}
+          onThreatFoxOpen={() => openProvider('threatfox')}
           onOpen={kind => openProvider('virustotal', kind)}
         />
 
         <p className="data-source">
-          Results are cached for 20 minutes.
+          Provider event times are independent of lookup timestamps (UTC). Results are cached for 20 minutes.
         </p>
       </section>
 
@@ -162,6 +176,18 @@ function ReputationDashboard({ domain }) {
         consent={consent}
         onRefresh={() => urlscan.lookup(true)}
       />
+
+      <ThreatFox expanded={threatfoxExpanded} onToggle={() => setThreatfoxExpanded(!threatfoxExpanded)}
+        domain={domain} domainReport={threatfox} ipReport={threatfoxIP}
+        addresses={abuse.addresses} consent={consent} />
+
+      <RelatedIndicators reports={{
+        virusTotal: virusTotal.reports,
+        abuse: abuse.report,
+        urlhaus: urlhaus.report,
+        urlscan: urlscan.report,
+        threatfox: { domain: threatfox.report, ip: threatfoxIP.report }
+      }} />
     </div>
   )
 }

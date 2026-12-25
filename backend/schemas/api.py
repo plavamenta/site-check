@@ -184,3 +184,27 @@ class ReverseIPVerificationData(BaseModel):
     ip: str
     total_checked: int
     results: list[ReverseIPVerificationRow]
+
+
+class ThreatFoxIOC(BaseModel):
+    id: str
+    indicator: str
+    ioc_type: Literal["domain", "ip:port", "url"]
+    threat_type: str | None
+    malware: str | None
+    confidence_level: int | None
+    first_seen: datetime | None
+    last_seen: datetime | None
+    tags: list[str]
+
+
+class ThreatFoxData(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    target: str
+    kind: Literal["domain", "ip"]
+    status: APIStatus
+    returned_count: int
+    skipped_count: int
+    truncated: bool
+    iocs: list[ThreatFoxIOC]
+    error: str | None
