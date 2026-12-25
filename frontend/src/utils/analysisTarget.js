@@ -1,3 +1,7 @@
+// Match backend/services/common/domains.py after URL hostname normalization.
+// WHATWG URL also canonicalizes alternate IPv4 spellings before this check.
+const DOMAIN_PATTERN = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/
+
 export function parseAnalysisTarget(value) {
   const input = typeof value === 'string' ? value.trim() : ''
   if (!input || input.includes('\\') || Array.from(input).some(char =>
@@ -15,8 +19,15 @@ export function parseAnalysisTarget(value) {
 
   const hostname = parsed.hostname.toLowerCase().replace(/\.$/, '')
   if (!['http:', 'https:'].includes(parsed.protocol) ||
-      parsed.username || parsed.password || !hostname.includes('.')) {
+      parsed.username || parsed.password) {
     throw new Error('Please enter a valid domain or HTTP(S) URL without credentials.')
+  }
+
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(hostname) || hostname.startsWith('[')) {
+    throw new Error('Enter a domain name, not an IP address.')
+  }
+  if (!DOMAIN_PATTERN.test(hostname)) {
+    throw new Error('Please enter a valid domain name.')
   }
 
   if (parsed.port) {

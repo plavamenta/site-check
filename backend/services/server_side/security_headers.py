@@ -129,7 +129,7 @@ def _fetch_security_headers(domain, path="/"):
     response_hostname = parsed_url.hostname
     request_path = parsed_url.path or "/"
 
-    security_headers = analyze_headers(headers)
+    security_headers = analyze_headers(headers, https=parsed_url.scheme == "https")
     summary = summarize_headers(security_headers)
     cookie_security = get_cookie_security(
         headers,
@@ -170,7 +170,7 @@ def get_security_headers(
     domain = domain.lower().strip().rstrip(".")
 
     cache_key = (
-        "server-side-v4",
+        "server-side-v5",
         domain,
         path
     )

@@ -1,4 +1,4 @@
-import { buildSecurityFindings, securityCoverage } from '../../utils/securityFindings'
+import { securityOverviewState } from '../../utils/securityFindings'
 import { ExportButtons } from '../shared/ExportButtons'
 import { buildServerExport } from '../../utils/resultExport'
 
@@ -7,9 +7,7 @@ const levels = [
 ]
 
 export default function SecurityOverview({ domain, result, supplemental, loading, onOpen }) {
-  const findings = buildSecurityFindings(result, supplemental)
-  const coverage = securityCoverage(result, supplemental)
-  const available = Boolean(result || Object.values(supplemental || {}).some(Boolean))
+  const { findings, coverage, attempted, available, counts } = securityOverviewState(result, supplemental)
   const exportData = buildServerExport(domain, result, supplemental, findings, coverage)
   return (
     <div className="web-overview-content">
@@ -23,13 +21,13 @@ export default function SecurityOverview({ domain, result, supplemental, loading
       {result?.analysis_warning && <p className="web-review">{result.analysis_warning}</p>}
       <div className="sitecheck-severity-grid">
         {levels.map(([level, label]) => (
-          <div className={'sitecheck-severity sitecheck-' + level} key={level}>
-            <span>{label}</span><strong>{findings.filter(f => f.severity === level).length}</strong>
+          <div className={'sitecheck-severity ' + (available ? 'sitecheck-' + level : 'sitecheck-unchecked')} key={level}>
+            <span>{label}</span><strong>{counts[level] ?? '—'}</strong>
           </div>
         ))}
       </div>
       {!available ? (
-        <p className="pending">{loading ? 'Analyzing…' : 'Run the URL check or select an additional analysis.'}</p>
+        <p className="pending">{loading ? 'Analyzing…' : attempted ? 'No usable observations yet. Review incomplete checks and retry.' : 'Run the URL check or select an additional analysis.'}</p>
       ) : findings.length ? (
         <div className="sitecheck-compact-table">
           <table>

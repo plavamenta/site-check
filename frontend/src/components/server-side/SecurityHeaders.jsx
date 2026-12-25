@@ -105,7 +105,7 @@ function SecurityHeaders({ headers, summary, loading }) {
                 <th>Header</th>
                 <th>Status</th>
                 <th>Value</th>
-                <th>Purpose</th>
+                <th>Purpose / Assessment</th>
               </tr>
 
             </thead>
@@ -134,7 +134,17 @@ function SecurityHeaders({ headers, summary, loading }) {
                     {header.value || '—'}
                   </td>
 
-                  <td>{header.description}</td>
+                  <td>
+                    <div>{header.description}</div>
+                    {header.assessment && <p className="web-header-assessment">{header.assessment}</p>}
+                    {header.findings?.length > 0 && (
+                      <ul className="web-header-findings">
+                        {header.findings.map(finding => (
+                          <li key={finding.code}>{finding.detail}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </td>
 
                 </tr>
 
@@ -149,8 +159,8 @@ function SecurityHeaders({ headers, summary, loading }) {
       )}
 
       <p className="data-source">
-        Header presence alone does not establish
-        that a website is secure.
+        Present means the selected basic checks passed. CSP checks are heuristic;
+        policy effectiveness, nonce quality and application behavior require further review.
       </p>
 
     </div>

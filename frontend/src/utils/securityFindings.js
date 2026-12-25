@@ -29,7 +29,12 @@ export function buildSecurityFindings(result, supplemental = {}) {
   if (redirects?.other_hostname_change) add('redirects', 'info', 'Other hostname redirect observed', 'The redirect chain changed to a different hostname.')
   if (result?.status === 'ok') {
     for (const header of list(result.security_headers)) {
-      if (header.status === 'Missing') {
+      if (list(header.findings).length) {
+        for (const finding of header.findings) {
+          add('headers', finding.severity === 'warning' ? 'warning' : 'info',
+            finding.title, finding.detail, finding.recommendation || headerNotes[header.name])
+        }
+      } else if (header.status === 'Missing') {
         const severity = ['Permissions-Policy', 'Referrer-Policy'].includes(header.name) ? 'info' : 'warning'
         add('headers', severity, header.name + ' missing', 'Not observed in the sampled HTTP response.', headerNotes[header.name])
       } else if (header.status === 'Review required') {
@@ -85,8 +90,27 @@ export function securityCoverage(result, supplemental = {}) {
     { name: 'Redirects', panel: 'redirects', status: !result?.https_redirects ? 'Not checked' : result.https_redirects.https?.completed && result.https_redirects.http?.completed ? 'Observed' : 'Incomplete' },
     { name: 'Response insights', panel: 'information', status: result?.response_insights ? (result.status === 'ok' ? 'Observed' : 'Partial response') : 'Not checked' },
     { name: 'CORS', panel: 'cors', status: !supplemental.cors ? 'Not checked' : supplemental.cors.status === 'ok' ? 'Observed' : 'Incomplete' },
-    { name: 'HSTS preload', panel: 'protocols', status: !supplemental.preload ? 'Not checked' : supplemental.preload.status === 'unavailable' ? 'Incomplete' : 'Observed' },
-    { name: 'Public web documents', panel: 'documents', status: !supplemental.documents ? 'Not checked' : supplemental.documents.documents?.some(d => ['unavailable', 'unrecognized'].includes(d.status)) ? 'Incomplete' : 'Observed' },
+    { name: 'HSTS preload', panel: 'protocols', status: !supplemental.preload ? 'Not checked' : ['preloaded', 'pending', 'unknown', 'removed', 'pending-removal'].includes(supplemental.preload.status) ? 'Observed' : 'Incomplete' },
+    { name: 'Public web documents', panel: 'documents', status: !supplemental.documents ? 'Not checked' : supplemental.documents.status === 'ok' && list(supplemental.documents.documents).length > 0 && list(supplemental.documents.documents).every(d => ['present', 'missing'].includes(d.status)) ? 'Observed' : 'Incomplete' },
     { name: 'TLS capabilities', panel: 'tls', status: !supplemental.tls ? 'Not checked' : supplemental.tls.status === 'ok' ? 'Observed' : 'Incomplete' }
   ]
+}
+
+// Zero findings only has meaning after at least one actual observation.
+// Partial results with evidence remain exportable; a failed attempt alone does not.
+export function securityOverviewState(result, supplemental = {}) {
+  const findings = buildSecurityFindings(result, supplemental)
+  const coverage = securityCoverage(result, supplemental)
+  const attempted = Boolean(result || Object.values(supplemental).some(Boolean))
+  const observed = coverage.some(item => ['Observed', 'Partial response'].includes(item.status)) ||
+    list(supplemental.cors?.probes).some(probe => probe.status === 'ok') ||
+    list(supplemental.tls?.versions).some(version => ['supported', 'rejected'].includes(version.status)) ||
+    list(supplemental.documents?.documents).some(doc => ['present', 'missing'].includes(doc.status)) ||
+    ['http', 'https'].some(kind => list(result?.https_redirects?.[kind]?.chain)
+      .some(hop => Number.isInteger(hop.status)))
+  const available = Boolean(observed || findings.length)
+  const counts = Object.fromEntries(Object.keys(rank).map(level => [
+    level, available ? findings.filter(finding => finding.severity === level).length : null
+  ]))
+  return { findings, coverage, attempted, available, counts }
 }
