@@ -54,3 +54,13 @@ export function getInitialTargetURL(domain, candidate) {
   }
   return 'https://' + hostname + '/'
 }
+
+export function isHostname(name) {
+  if (typeof name !== 'string') return false
+  try {
+    const target = parseAnalysisTarget(name)
+    return target.hostname === name && target.targetURL === 'https://' + name + '/'
+  } catch {
+    return false
+  }
+}

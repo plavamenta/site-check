@@ -1,7 +1,7 @@
 """Public API contract. Analysis-specific findings remain in data."""
 from datetime import datetime
 from enum import Enum
-from typing import Any, Generic, TypeVar
+from typing import Any, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
@@ -149,3 +149,38 @@ class DomainData(BaseModel):
     endpoints: list[dict[str, Any]]
     hosting: dict[str, Any]
     dns_comparison: DNSComparisonData
+
+
+class ReverseIPResolution(BaseModel):
+    domain: str
+    resolver: str | None
+    last_seen: datetime | None
+
+
+class ReverseIPData(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    ip: str
+    total_found: int
+    total_records: int | None
+    domains: list[str]
+    resolutions: list[ReverseIPResolution]
+    potentially_truncated: bool
+    next_cursor: str | None
+    skipped_records: int
+
+
+class ReverseIPVerificationRow(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    domain: str
+    status: str
+    ipv4: list[str]
+    ipv6: list[str]
+    errors: dict[str, str]
+    verified_at: datetime
+    association: Literal["match", "different_ip", "not_resolved", "inconclusive"]
+
+
+class ReverseIPVerificationData(BaseModel):
+    ip: str
+    total_checked: int
+    results: list[ReverseIPVerificationRow]

@@ -199,8 +199,14 @@ def outcome(report, kind):
             return S.NO_DATA, []
         if error:
             return legacy_failure(error), []
+        warnings = []
         if report.get("potentially_truncated"):
-            return S.PARTIAL, ["Provider returned additional pages not included in this lookup."]
+            warnings.append("More provider records may be available." if report.get("next_cursor")
+                            else "Provider pagination could not continue.")
+        if report.get("skipped_records"):
+            warnings.append("Some resolution records were malformed or incomplete.")
+        if warnings:
+            return S.PARTIAL, warnings
         return (S.OK if report.get("domains") else S.NO_DATA), []
     if kind == "hosting":
         return ((legacy_failure(error) if error else
