@@ -23,6 +23,7 @@ export const EMPTY_INVENTORY = Object.freeze({
   hostingReports: Object.freeze({}),
   discovery: null,
   manualHostnames: Object.freeze([]),
+  discoverySources: Object.freeze({}),
   cnameReports: Object.freeze({})
 })
 

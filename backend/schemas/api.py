@@ -50,7 +50,7 @@ API_ERROR_RESPONSES = {
     code: {"model": ReportResponse, "description": description}
     for code, description in {
         400: "Invalid request", 403: "Blocked request",
-        404: "Not found", 422: "Invalid request parameters",
+        404: "Not found", 409: "Snapshot changed", 422: "Invalid request parameters",
         429: "Rate limited", 500: "Unexpected server error",
         503: "Service unavailable",
     }.items()
@@ -122,6 +122,14 @@ class SubdomainsData(BaseModel):
     registered_domain: str
     recursive: bool
     total_found: int
+    retained_count: int
+    total_matching: int
+    page: int
+    page_size: int
+    total_pages: int
+    snapshot_id: str | None
+    source_counts: dict[str, int]
+    dynamic_count: int
     subdomains: list[str]
     details: dict[str, list[str]]
     truncated: bool

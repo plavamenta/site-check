@@ -123,11 +123,11 @@ export default function CloudStorage({ domain }) {
     <div className="cloud-storage-content">
       <h3>Discovered subdomains</h3>
       <p className="panel-description">
-        Storage references from existing DNS verification. Run Verify all DNS in
+        Storage references from existing DNS verification. Run DNS verification in
         Discovered Subdomains to populate this table. No additional lookups are required.
       </p>
       <p className="data-source" role="status">
-        {inventory.checked} / {inventory.total} hostnames checked · {inventory.incomplete} partial or failed · {inventory.references.length} references
+        {inventory.checked} hostnames with collected DNS evidence · {inventory.discovered} discovered · {inventory.incomplete} partial or failed · {inventory.references.length} references
       </p>
       {visible.length ? (
         <>

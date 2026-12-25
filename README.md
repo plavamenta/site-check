@@ -11,7 +11,7 @@ It is built with **React and Vite** on the frontend and **Python and FastAPI** o
 | Module | What it provides |
 | --- | --- |
 | **Domain Intelligence** | Domain registration through RDAP and RNIDS WHOIS fallback for .rs domains, TLS certificates, expiration indicators, Certificate Transparency history, historical DNS IP resolutions, DNS records, resolver comparison, DNSSEC, SPF, DKIM, DMARC, CAA and MX observations. |
-| **Infrastructure Discovery** | Passive subdomain discovery with Subfinder, page or bulk DNS verification (15-name batches with progress and cancellation), wildcard A/AAAA detection, dangling CNAME indicators, hostname labels, reverse IP lookup, CDN/WAF indicators, and cloud storage references from DNS and public HTML (Amazon S3, Google Cloud Storage, Azure Blob, DigitalOcean Spaces, Cloudflare R2). |
+| **Infrastructure Discovery** | Passive subdomain discovery with Subfinder, paginated snapshots, source and hostname filters, page or bulk DNS verification (15-name batches with progress and cancellation), wildcard A/AAAA detection, dangling CNAME indicators, hostname labels, reverse IP lookup, CDN/WAF indicators, and cloud storage references from DNS and public HTML (Amazon S3, Google Cloud Storage, Azure Blob, DigitalOcean Spaces, Cloudflare R2). |
 | **Network Intelligence** | Root-domain IP addresses and hosting information, IP intelligence and privacy indicators, BGP prefix and origin ASN checks, and infrastructure mapping grouped by IP, prefix, ASN or provider. |
 | **Reputation** | Existing reports from VirusTotal, AbuseIPDB, URLhaus, and urlscan.io, subject to provider availability and API quotas. |
 | **Server-Side Analysis** | Ranked security findings and coverage, HTTP/HTTPS redirects (up to five redirects), security headers, cookie attributes, CORS, information disclosure, technology indicators, HTTP/2 and HTTP/3 advertisements, HSTS preload status, standard public web documents, TLS version and negotiated cipher observations. |
@@ -30,9 +30,14 @@ History API endpoints: `GET /api/domain/{domain}/certificate-history` and `GET /
 ### Infrastructure and network workflow
 
 1. Open **Infrastructure Discovery** and discover subdomains. The investigation scope defaults to the input hostname, including only its descendants. For a nested hostname, select the registered domain explicitly to include sibling hosts. The scope selector uses an offline public suffix list including private suffixes to avoid broadening into shared provider namespaces. Narrow discovery uses recursive-capable Subfinder sources; coverage can differ from registered-domain discovery.
-2. Use **Verify DNS** on a page or **Verify all DNS** to verify discovered hostnames in batches of 15. Existing verified results are reused. Discovery alone does not establish current IP addresses.
-3. Open **Network Intelligence** to view the current scope-apex addresses, the original target and DNS-verified hosts in that scope. The two modules share an inventory for each scope; switching between scopes does not mix results. Domain, reputation, server-side and client-side analysis remain on the original target.
-4. Run the available BGP and hosting checks for selected public IP addresses to enrich the network grouping.
+2. Discovery snapshots are searchable and paginated on the backend. The panel shows total discovered names, retained names, source counts, provider provenance and dynamic-name counts. Names without a relative `dynamic` DNS label are ordered first; **Hide dynamic hostnames** is an optional heuristic filter, not deletion. **Refresh discovery** runs a fresh Subfinder lookup. Search, provider filtering and pagination reuse the same snapshot rather than querying providers again.
+3. Use **Verify page DNS** or **Verify all DNS / Verify matching DNS** for the current selection in batches of 15. Existing complete results are reused; a selection above 1,000 prompts for confirmation. DNS/CNAME/CDN evidence filters and manually added hosts use the **Collected / manual hosts** views, independently of discovery pagination. Discovery alone does not establish current IP addresses.
+4. Open **Network Intelligence** to view the current scope-apex addresses, the original target and DNS-verified hosts in that scope. The two modules share an inventory for each scope; switching between scopes does not mix results. Domain, reputation, server-side and client-side analysis remain on the original target.
+5. Run the available BGP and hosting checks for selected public IP addresses to enrich the network grouping.
+
+The backend retains up to 50,000 unique in-scope hostnames per snapshot, with at most eight snapshots in the one-hour process-local cache. Reaching the retention cap is explicitly reported as `partial`; ordinary pagination does not imply truncation. `GET /api/subdomains/{domain}` accepts `page` (default 1), `page_size` (default 15, maximum 250), `search`, `provider`, `hide_dynamic`, `interesting`, `refresh` and `snapshot_id`. The response includes the snapshot identifier, total matching count, page metadata and source counts for the retained snapshot. Subsequent page requests must use the returned snapshot identifier to avoid mixing results; an expired, evicted or replaced snapshot returns HTTP 409 and requires explicit refresh. Source counts overlap when multiple providers report the same hostname. A successful Subfinder process does not guarantee every provider completed its lookup.
+
+The collected DNS/CNAME results, manual hostnames, source attribution, BGP/hosting observations and selected investigation scope are saved in browser session storage and restored after reloading either workspace. The registered scope is validated again before use. Starting a new analysis clears the previous session, even for the same hostname. No passive Subfinder snapshot or API credentials are stored in the browser; restored findings are previous observations, not fresh checks. Browser storage is limited; if it is full or disabled, export important findings before reloading.
 
 Only verified results already collected in the current analysis can populate the subdomain mapping. Unchecked routing information is not a routing failure; non-public addresses are not sent to public-IP enrichment providers.
 
@@ -54,8 +59,8 @@ TLS capabilities use a DNS-validated public address, SNI and certificate verific
 JSON and CSV exports are available directly below the
 corresponding analysis tables:
 
-- **Discovered Subdomains** — hostnames, DNS verification,
-  CNAME observations and delivery indicators.
+- **Discovered Subdomains** — retained hostnames across all pages and filters, provider provenance, DNS verification,
+  CNAME observations and delivery indicators. The export also preserves collected evidence from earlier pages or discovery snapshots.
 - **ASN & Network Prefix Information** — routing information
   for the selected public IP address.
 - **Infrastructure Mapping** — collected hostname-to-IP
@@ -65,8 +70,7 @@ corresponding analysis tables:
 - **Security Overview** — severity-ranked findings,
   analysis coverage and collected security observations.
 
-Exports are generated locally in the browser without
-additional network requests.
+Exports are generated locally in the browser. Subdomain exports transfer cached snapshot pages on demand; no new external provider requests are made. If that snapshot is no longer available, refresh before exporting.
 ## Architecture
 
 The React dashboard communicates with the FastAPI backend through a JSON API. During local development, Vite proxies requests under `/api` to the backend.
@@ -163,7 +167,7 @@ in-flight operation for that key; a failed refresh does not restore stale data.
 | DNS resolver comparison (complete results with addresses) | 30 seconds | 128 |
 | Reputation (per provider) | 20 minutes | 256 |
 | Security headers, CORS, public documents, TLS capabilities (shared; namespaced keys) | 20 minutes | 256 |
-| Subfinder discovery | 1 hour | 128 |
+| Subfinder discovery | 1 hour | 8 snapshots (up to 50,000 names each) |
 | Reverse IP (VirusTotal) and RNIDS WHOIS (separate instances) | 1 hour | 256 each |
 | IANA RDAP service registry (internal bootstrap list) | 24 hours | 1 |
 

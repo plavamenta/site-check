@@ -38,8 +38,15 @@ export function getHostnameLabels(hostname, domain) {
     .map(token => LABELS[token]))]
 }
 
+export function isDynamicHostname(hostname, domain) {
+  const name = normalizeHostname(hostname)
+  const scope = normalizeHostname(domain)
+  return name !== scope && inScope(name, scope) &&
+    name.slice(0, -(scope.length + 1)).split('.').includes('dynamic')
+}
+
 export function buildHostInventory(domain, discovered = [], manual = [],
-  verification = {}, cnameReports = {}) {
+  verification = {}, cnameReports = {}, providerDetails = {}) {
   const scope = normalizeHostname(domain)
   const names = new Map()
 
@@ -63,9 +70,21 @@ export function buildHostInventory(domain, discovered = [], manual = [],
 
     return {
       hostname, source, dns, cname, cnameError: entry?.error || null,
+      providers: Object.hasOwn(providerDetails, hostname) && Array.isArray(providerDetails[hostname])
+        ? providerDetails[hostname] : [],
+      dynamic: isDynamicHostname(hostname, scope),
       labels: getHostnameLabels(hostname, scope)
     }
   })
+}
+
+// Passive pages are not an inventory of all collected DNS/CNAME evidence.
+export function buildCollectedHostInventory(domain, manual = [], verification = {},
+  cnameReports = {}, providerDetails = {}) {
+  const manualSet = new Set(manual.map(normalizeHostname))
+  const names = [...new Set([...Object.keys(verification), ...Object.keys(cnameReports)])]
+    .filter(name => !manualSet.has(normalizeHostname(name)) || Object.hasOwn(providerDetails, name))
+  return buildHostInventory(domain, names, manual, verification, cnameReports, providerDetails)
 }
 
 export function filterHosts(rows, query = '', filter = 'all') {
@@ -76,7 +95,7 @@ export function filterHosts(rows, query = '', filter = 'all') {
     if (filter === 'resolved' && row.dns?.status !== 'Resolved') return false
     if (filter === 'unchecked' && row.dns && row.cname) return false
     return !needle || [
-      row.hostname, ...row.labels, row.dns?.status, row.cname?.status,
+      row.hostname, ...row.labels, ...(row.providers || []), row.dns?.status, row.cname?.status,
       ...(row.dns?.ipv4 || []), ...(row.dns?.ipv6 || []),
       row.cname && CNAME_STATUSES[row.cname.status][0]
     ].some(value => typeof value === 'string' && value.toLowerCase().includes(needle))

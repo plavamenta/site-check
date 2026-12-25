@@ -1,20 +1,7 @@
 import { toCSV } from '../../utils/resultExport'
 import '../../styles/editorial-table-exports.css'
 
-function saveFile(name, contents, type) {
-  const blob = new Blob([contents], { type })
-  const url = URL.createObjectURL(blob)
-
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = name.replace(/[^a-zA-Z0-9._-]/g, '_')
-
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
+import { saveFile } from '../../utils/saveFile'
 
 export function ExportButtons({ name, data, rows, disabled }) {
   return (

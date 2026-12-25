@@ -1,4 +1,5 @@
 import {
+  buildCollectedHostInventory,
   buildHostInventory,
   normalizeHostname
 } from './hostInventory.js'
@@ -16,13 +17,10 @@ export function buildStorageInventory(
     ? discovery.data?.subdomains
     : []
 
-  const hosts = buildHostInventory(
-    scope,
-    names,
-    manual,
-    verification,
-    cnameReports
-  )
+  const paginated = discovery?.domain === scope && Number.isInteger(discovery.data?.retained_count)
+  const hosts = paginated
+    ? buildCollectedHostInventory(scope, manual, verification, cnameReports)
+    : buildHostInventory(scope, names, manual, verification, cnameReports)
 
   const references = []
   let checked = 0
@@ -74,6 +72,7 @@ export function buildStorageInventory(
 
   return {
     total: hosts.length,
+    discovered: paginated ? discovery.data.retained_count : hosts.length,
     checked,
     incomplete,
     references
