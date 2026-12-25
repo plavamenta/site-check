@@ -79,3 +79,35 @@ test('report-only is a specific missing-enforcement finding and partial headers 
   assert.match(findings[0].title, /report-only/)
   assert.deepEqual(buildSecurityFindings({ ...report, status: 'partial' }), [])
 })
+
+test('preflight and optional response policy observations are scoped, exportable and omit raw headers', () => {
+  const result = { status: 'ok', response_policies: {
+    cache_control: { status: 'observed', values: ['secret-value'] },
+    cross_origin: [{ header: 'Cross-Origin-Opener-Policy', policy: 'same-origin', mode: 'enforce', status: 'observed', values: ['secret-value'] }],
+    isolation_candidate: false
+  } }
+  const supplemental = { preflight: { status: 'ok', probes: [
+    { kind: 'preflight', http_status: 204, status: 'ok', decision: 'sample_allowed', headers: { key: ['secret-value'] } }
+  ] } }
+  const state = securityOverviewState(result, supplemental)
+  assert.equal(state.findings.length, 0)
+  assert.equal(state.coverage.find(row => row.name === 'OPTIONS / preflight').status, 'Observed')
+  assert.equal(state.coverage.find(row => row.name === 'Cache & cross-origin policies').status, 'Observed')
+  const exported = buildServerExport('example.com', result, supplemental, state.findings, state.coverage)
+  assert.equal(exported.json.reports.preflight.probes[0].decision, 'sample_allowed')
+  assert.ok(!JSON.stringify(exported).includes('secret-value'))
+})
+
+test('403 response header observations do not turn into original-page findings or export fields', () => {
+  const report = {
+    status: 'partial', http_status: 403, security_headers: null, summary: null,
+    cookie_security: null, blocked_response_headers: { http_status: 403,
+      fields: [{ name: 'content-security-policy', value: "default-src *" },
+        { name: 'set-cookie', value: null, redacted: true }] }
+  }
+  const state = securityOverviewState(report)
+  assert.equal(state.findings.length, 0)
+  assert.equal(state.coverage.find(row => row.panel === 'headers').status, 'Incomplete')
+  const output = buildServerExport('example.com', report, {}, state.findings, state.coverage)
+  assert.ok(!JSON.stringify(output).includes('default-src *'))
+})

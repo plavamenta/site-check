@@ -373,7 +373,10 @@ def trace_redirects(start_url, responses):
 
 # ==================== HTTPS AND REDIRECT ANALYSIS ====================
 
-def get_https_redirects(domain, path="/"):
+def get_https_redirects(domain, path="/", scheme="https"):
+    """Compare both entry points, returning evidence from the selected chain only."""
+    if scheme not in ("http", "https"):
+        raise ValueError("Unsupported entry scheme")
 
     responses = {}
 
@@ -387,14 +390,11 @@ def get_https_redirects(domain, path="/"):
         responses
     )
 
-    http_report.pop("_response")
+    http_response = http_report.pop("_response")
     http_report.pop("_https_response")
 
-    https_report.pop("_response")
-
-    https_response = https_report.pop(
-        "_https_response"
-    )
+    https_response = https_report.pop("_response")
+    https_report.pop("_https_response")
 
     http_chain = http_report["chain"]
     https_chain = https_report["chain"]
@@ -465,4 +465,4 @@ def get_https_redirects(domain, path="/"):
 
     }
 
-    return report, https_response
+    return report, http_response if scheme == "http" else https_response

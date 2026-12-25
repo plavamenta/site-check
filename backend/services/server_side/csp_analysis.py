@@ -10,6 +10,11 @@ def finding(code, title, detail, recommendation, severity="warning"):
             "recommendation": recommendation, "severity": severity}
 
 
+def normalize_source(source):
+    lower = source.lower()
+    return lower if (lower.startswith("'") and not lower.startswith(("'nonce-", "'sha256-", "'sha384-", "'sha512-"))) or re.fullmatch(r"[a-z][a-z0-9+.-]*:", lower) else source
+
+
 def parse_policies(values):
     """CSP is a comma-separated list of enforced policies; first directive wins."""
     policies, duplicates = [], False
@@ -24,7 +29,7 @@ def parse_policies(values):
                 if name in directives:
                     duplicates = True
                     continue
-                directives[name] = tuple(part.lower() for part in parts[1:])
+                directives[name] = tuple(normalize_source(part) for part in parts[1:])
             if directives:
                 policies.append(directives)
     return policies, duplicates
@@ -65,7 +70,8 @@ def blocks_all(sources):
 
 
 def frame_ancestors_restricted(policies):
-    return any(policy.get("frame-ancestors") in (("'none'",), ("'self'",))
+    return any(blocks_all(policy.get("frame-ancestors"))
+               or policy.get("frame-ancestors") == ("'self'",)
                for policy in policies)
 
 
@@ -161,7 +167,92 @@ def assess_csp(policies, duplicates):
     check(bool(wildcard_directives), "csp_other_wildcard", "CSP uses unrestricted resource wildcards",
           "Explicit wildcard observed in " + ", ".join(wildcard_directives) + ".",
           "Review which resource origins are needed.", "info")
+    for directive, purpose in (
+        ("base-uri", "document base URLs"),
+        ("form-action", "form submission destinations"),
+        ("frame-ancestors", "embedding origins"),
+    ):
+        sources = [p.get(directive) for p in policies]
+        check(all(broad_sources(s) for s in sources)
+              and any(s is not None and broad_sources(s) for s in sources),
+              "csp_broad_" + directive.replace("-", "_"),
+              f"CSP uses broad {directive} sources",
+              f"The sampled policies use broad sources for {purpose}.",
+              f"Restrict {directive} to the origins needed by the application.")
     check(duplicates, "csp_duplicate_directive", "CSP contains duplicate directives",
           "Only the first occurrence of a directive in each policy is used.",
           "Remove duplicate directives and verify the intended effective policy.", "info")
     return issues
+
+
+# The matrix describes each policy individually, not their combined intersection.
+DIRECTIVES = {
+    "default-src": ((), "Fallback for fetch directives."),
+    "script-src": (("default-src",), "JavaScript sources; element and attribute overrides may apply."),
+    "script-src-elem": (("script-src", "default-src"), "Script elements."),
+    "script-src-attr": (("script-src", "default-src"), "Inline event handlers."),
+    "object-src": (("default-src",), "Object and embed resources."),
+    "frame-ancestors": ((), "Origins allowed to embed this document."),
+    "base-uri": ((), "Allowed document base URLs."),
+    "form-action": ((), "Allowed form submission destinations."),
+    "connect-src": (("default-src",), "Script connections, including fetch and WebSockets."),
+}
+
+
+def directive_details(policy, name, fallback, purpose):
+    selected = next((key for key in (name, *fallback) if key in policy), None)
+    sources = policy.get(selected)
+    notes = [purpose]
+    if sources is None:
+        state = "not_restricted"
+        notes.append("No applicable source directive in this policy.")
+    elif blocks_all(sources):
+        state = "deny_all"
+        notes.append("Empty list or 'none' denies matching sources.")
+    else:
+        state = "source_list"
+        script = name.startswith("script-src")
+        if broad_sources(sources, script=script):
+            state = "review"
+            notes.append("Broad scheme or wildcard source.")
+        if script and "'unsafe-inline'" in sources:
+            if unrestricted_inline(sources, script=True):
+                state = "review"
+                notes.append("Unrestricted inline scripts allowed by this list.")
+            else:
+                notes.append("Modern CSP may ignore unsafe-inline when nonce/hash or strict-dynamic applies.")
+        if name == "script-src" and "'unsafe-eval'" in sources:
+            state = "review"
+            notes.append("String-based JavaScript evaluation allowed.")
+        if script and "'strict-dynamic'" in sources:
+            if not has_trust_source(sources):
+                state = "review"
+                notes.append("strict-dynamic without a syntax-matching nonce/hash.")
+            else:
+                notes.append("strict-dynamic delegates trust from nonce/hash-authorized scripts.")
+        if has_trust_source(sources):
+            notes.append("Nonce/hash syntax observed; quality and usage not verified.")
+        if name == "object-src":
+            state = "review"
+            notes.append("Prefer denying object/embed resources when not needed.")
+    return {
+        "directive": name, "effective_directive": selected, "state": state,
+        "sources": ["'[nonce/hash redacted]'" if TRUST_SOURCE.fullmatch(s) else s[:300]
+                    for s in (sources or ())[:50]],
+        "sources_truncated": len(sources or ()) > 50, "detail": " ".join(notes),
+    }
+
+
+def describe_csp(enforced_values, report_only_values):
+    groups = []
+    for mode, values in (("enforce", enforced_values), ("report_only", report_only_values)):
+        policies, duplicates = parse_policies(values)
+        groups.append({
+            "mode": mode, "header_present": bool(values), "policy_count": len(policies),
+            "duplicate_directives": duplicates,
+            "policies": [{"directives": [directive_details(p, n, f, d)
+                                        for n, (f, d) in DIRECTIVES.items()]}
+                         for p in policies[:20]],
+            "truncated": len(policies) > 20,
+        })
+    return groups

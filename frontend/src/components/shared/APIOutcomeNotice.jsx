@@ -12,12 +12,19 @@ const LABELS = {
 export default function APIOutcomeNotice({ report }) {
   const api = report?.api
   if (!api || api.status === 'ok') return null
+  const warnings = api.warnings.filter(
+    warning => warning !== api.error?.message
+  )
   return (
     <div className="data-source" role="status">
       <strong>{LABELS[api.status]}</strong>
       {api.error && <ErrorNotice message={api.error.message} />}
-      {api.warnings.length > 0 && (
-        <ul>{api.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
+      {warnings.length > 0 && (
+        <ul>
+          {warnings.map(warning => (
+            <li key={warning}>{warning}</li>
+          ))}
+       </ul>
       )}
     </div>
   )

@@ -13,6 +13,8 @@ function ReportStatus({ report }) {
     ? 'Completed'
     : report.summary ? 'Partial analysis' : 'Analysis unavailable'
   const tone = report.status === 'ok' ? 'info' : 'review'
+  const failureStages = { target: 'Target validation', robots: 'Robots policy check', page: 'HTML retrieval',
+    redirect: 'Redirect handling', html: 'HTML parsing', worker: 'Analysis worker' }
 
   return (
     <div className="client-report-status">
@@ -34,6 +36,10 @@ function ReportStatus({ report }) {
       {report.page_url && (
         <p className="client-url">Analyzed page: {report.page_url}</p>
       )}
+      {!report.summary && report.failure_stage && <p className="data-source">
+        Failed during: {failureStages[report.failure_stage] || report.failure_stage}
+        {report.last_attempted_url && <> · Target: <span className="client-url">{report.last_attempted_url}</span></>}
+      </p>}
 
       {report.https_downgrade && (
         <p className="data-source">Warning: an HTTPS redirect points to HTTP.</p>

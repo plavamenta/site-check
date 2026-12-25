@@ -38,12 +38,27 @@ export function buildServerExport(domain, result, supplemental = {}, findings = 
       })) ?? null,
       redirects: result.https_redirects,
       technologies: result.response_insights?.information_disclosure?.technologies ?? [],
+      csp_directives: result.security_headers?.find(h => h.name === 'Content-Security-Policy')?.policies?.map(group => ({
+        mode: group.mode, policy_count: group.policy_count,
+        policies: group.policies.map(policy => ({ directives: policy.directives.map(({ directive, effective_directive, state }) => ({ directive, effective_directive, state })) }))
+      })) ?? null,
+      response_policies: result.response_policies ? {
+        cache_status: result.response_policies.cache_control.status,
+        cross_origin: result.response_policies.cross_origin.map(({ header, policy, mode, status }) => ({ header, policy, mode, status })),
+        isolation_candidate: result.response_policies.isolation_candidate
+      } : null,
       hsts: result.response_insights?.hsts?.status,
       http_protocols: result.response_insights?.http_protocols?.protocols ?? []
     } : null,
     cors: supplemental.cors ? {
       target: supplemental.cors.target, status: supplemental.cors.status,
       findings: supplemental.cors.findings, checked_at: supplemental.cors.checked_at
+    } : null,
+    preflight: supplemental.preflight ? {
+      target: supplemental.preflight.target, status: supplemental.preflight.status,
+      checked_at: supplemental.preflight.checked_at,
+      probes: supplemental.preflight.probes?.map(({ kind, http_status, status, decision, credentials_sample_allowed }) =>
+        ({ kind, http_status, status, decision, credentials_sample_allowed }))
     } : null,
     preload: supplemental.preload ?? null,
     public_documents: supplemental.documents ?? null,
@@ -55,6 +70,11 @@ export function buildServerExport(domain, result, supplemental = {}, findings = 
     ...findings.map(f => [f.panel, f.severity, f.title, f.evidence, f.recommendation]),
     ...coverage.map(c => ['coverage', c.status, c.name, '', '']),
     ...(reports.response?.header_statuses || []).map(h => ['headers', h.status, h.name, '', '']),
+    ...(reports.response?.csp_directives || []).flatMap(group => group.policies.flatMap((policy, index) =>
+      policy.directives.map(d => ['CSP ' + group.mode, d.state, 'Policy ' + (index + 1) + ' · ' + d.directive, d.effective_directive, '']))),
+    ...(reports.response?.response_policies ? [['policies', reports.response.response_policies.cache_status, 'Cache-Control', '', '']] : []),
+    ...(reports.response?.response_policies?.cross_origin || []).map(p => ['policies', p.status, p.header, p.policy, '']),
+    ...(reports.preflight?.probes || []).map(p => ['CORS preflight', p.status, p.kind, p.decision + ' · HTTP ' + (p.http_status ?? '—'), '']),
     ...(reports.response?.cookie_attributes || []).map(c => ['cookies', c.status, c.name, c, '']),
     ...(reports.response?.technologies || []).map(t => ['information', 'Observed', t.product, t.version || 'Version not disclosed', '']),
     ...(reports.response?.redirects?.http?.chain || []).map(h => ['http redirect chain', h.status, h.url, h.redirect_to, '']),

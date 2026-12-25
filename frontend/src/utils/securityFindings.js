@@ -88,7 +88,9 @@ export function securityCoverage(result, supplemental = {}) {
   return [
     { name: 'Headers & cookies', panel: 'headers', status: !result ? 'Not checked' : result.status === 'ok' ? 'Observed' : 'Incomplete' },
     { name: 'Redirects', panel: 'redirects', status: !result?.https_redirects ? 'Not checked' : result.https_redirects.https?.completed && result.https_redirects.http?.completed ? 'Observed' : 'Incomplete' },
+    { name: 'Cache & cross-origin policies', panel: 'policies', status: !result ? 'Not checked' : !result.response_policies ? 'Unavailable' : result.status === 'ok' ? 'Observed' : 'Partial response' },
     { name: 'Response insights', panel: 'information', status: result?.response_insights ? (result.status === 'ok' ? 'Observed' : 'Partial response') : 'Not checked' },
+    { name: 'OPTIONS / preflight', panel: 'cors', status: !supplemental.preflight ? 'Not checked' : supplemental.preflight.status === 'ok' ? 'Observed' : 'Incomplete' },
     { name: 'CORS', panel: 'cors', status: !supplemental.cors ? 'Not checked' : supplemental.cors.status === 'ok' ? 'Observed' : 'Incomplete' },
     { name: 'HSTS preload', panel: 'protocols', status: !supplemental.preload ? 'Not checked' : ['preloaded', 'pending', 'unknown', 'removed', 'pending-removal'].includes(supplemental.preload.status) ? 'Observed' : 'Incomplete' },
     { name: 'Public web documents', panel: 'documents', status: !supplemental.documents ? 'Not checked' : supplemental.documents.status === 'ok' && list(supplemental.documents.documents).length > 0 && list(supplemental.documents.documents).every(d => ['present', 'missing'].includes(d.status)) ? 'Observed' : 'Incomplete' },
@@ -104,6 +106,7 @@ export function securityOverviewState(result, supplemental = {}) {
   const attempted = Boolean(result || Object.values(supplemental).some(Boolean))
   const observed = coverage.some(item => ['Observed', 'Partial response'].includes(item.status)) ||
     list(supplemental.cors?.probes).some(probe => probe.status === 'ok') ||
+    list(supplemental.preflight?.probes).some(probe => probe.status === 'ok') ||
     list(supplemental.tls?.versions).some(version => ['supported', 'rejected'].includes(version.status)) ||
     list(supplemental.documents?.documents).some(doc => ['present', 'missing'].includes(doc.status)) ||
     ['http', 'https'].some(kind => list(result?.https_redirects?.[kind]?.chain)

@@ -1,5 +1,5 @@
 from services.server_side.csp_analysis import (
-    assess_csp, finding, frame_ancestors_restricted, parse_policies,
+    assess_csp, describe_csp, finding, frame_ancestors_restricted, parse_policies, blocks_all,
 )
 from services.server_side.response_insights import hsts_observations, values_for
 
@@ -84,6 +84,8 @@ def analyze_headers(headers, *, https=True):
     results = []
     policies, duplicates = parse_policies(values_for(headers, "content-security-policy"))
     frame_ancestors = frame_ancestors_restricted(policies)
+    enforced_framing = [p["frame-ancestors"] for p in policies if "frame-ancestors" in p]
+    deny_all_framing = any(blocks_all(s) for s in enforced_framing)
 
     for name, description in SECURITY_HEADERS.items():
         values = values_for(headers, name.lower())
@@ -104,14 +106,30 @@ def analyze_headers(headers, *, https=True):
                 issues = [finding("csp_report_only", "No enforced CSP (report-only observed)",
                                   assessment, "Deploy an enforced policy after testing.")]
 
-        elif name == "Strict-Transport-Security" and value:
-            assessment, issues = assess_hsts(headers, https)
+        elif name == "Strict-Transport-Security":
+            if value:
+                assessment, issues = assess_hsts(headers, https)
+            elif not https:
+                status = "Not applicable"
+                assessment = "HSTS is only accepted on HTTPS responses; inspect the HTTPS entry separately."
 
         elif name == "X-Frame-Options":
             if not value and frame_ancestors:
                 status = "Covered by CSP"
             elif value and value.upper().strip() not in ("DENY", "SAMEORIGIN"):
                 status = "Review required"
+            if enforced_framing:
+                assessment = "Enforced frame-ancestors takes precedence over X-Frame-Options in modern browsers."
+                if frame_ancestors:
+                    assessment += " CSP denies framing or restricts it to the same origin."
+                else:
+                    assessment += " Review the CSP embedding allowlist; equivalence to DENY/SAMEORIGIN is not established."
+                if value and value.upper().strip() in ("DENY", "SAMEORIGIN"):
+                    if not frame_ancestors or (value.upper().strip() == "DENY" and not deny_all_framing):
+                        issues.append(finding(
+                            "xfo_csp_precedence", "CSP may allow framing despite X-Frame-Options",
+                            assessment, "Align enforced frame-ancestors with intended framing restrictions."
+                        ))
 
         elif name == "X-Content-Type-Options":
             if value and value.lower().strip() != "nosniff":
@@ -126,14 +144,20 @@ def analyze_headers(headers, *, https=True):
         if value and issues:
             status = "Review required"
 
-        results.append({"name": name, "value": value, "status": status,
-                        "description": description, "assessment": assessment,
-                        "findings": issues})
+        row = {"name": name, "value": value, "status": status,
+               "description": description, "assessment": assessment, "findings": issues}
+        if name == "Content-Security-Policy":
+            row["policies"] = describe_csp(values, values_for(headers, "content-security-policy-report-only"))
+        results.append(row)
 
     return results
 
 
 def summarize_headers(security_headers):
-    return {key: sum(item["status"] == status for item in security_headers)
-            for key, status in (("present", "Present"), ("missing", "Missing"),
-                                ("review", "Review required"), ("covered", "Covered by CSP"))}
+    summary = {key: sum(item["status"] == status for item in security_headers)
+               for key, status in (("present", "Present"), ("missing", "Missing"),
+                                   ("review", "Review required"), ("covered", "Covered by CSP"))}
+    not_applicable = sum(item["status"] == "Not applicable" for item in security_headers)
+    if not_applicable:
+        summary["not_applicable"] = not_applicable
+    return summary

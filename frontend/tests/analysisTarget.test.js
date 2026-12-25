@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseAnalysisTarget, getInitialTargetURL } from '../src/utils/analysisTarget.js'
+import { parseAnalysisTarget, getInitialTargetURL, switchTargetScheme } from '../src/utils/analysisTarget.js'
 
 test('retains the original protocol and path', () => {
   assert.deepEqual(parseAnalysisTarget('http://Example.com/products'), {
@@ -48,4 +48,13 @@ test('validates hostname labels like the backend while retaining IDN support', (
     assert.throws(() => parseAnalysisTarget(input))
   }
   assert.equal(parseAnalysisTarget('https://bücher.example/path').hostname, 'xn--bcher-kva.example')
+})
+
+test('protocol switch retains hostname and path without initiating a request', () => {
+  const https = 'https://example.com/products'
+  const http = switchTargetScheme(https, 'http')
+  assert.equal(http, 'http://example.com/products')
+  assert.equal(switchTargetScheme(http, 'https'), https)
+  assert.equal(switchTargetScheme(https, 'ftp'), https)
+  assert.equal(switchTargetScheme('example.com/products', 'http'), 'example.com/products')
 })

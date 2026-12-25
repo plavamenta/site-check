@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from services.server_side.security_headers import get_security_headers
 from validators import validate_domain
 from services.server_side.cors_analysis import get_cors_analysis
+from services.server_side.cors_preflight import get_cors_preflight
 from services.server_side.hsts_preload import get_hsts_preload
 from services.server_side.public_documents import get_public_documents
 from services.server_side.tls_capabilities import get_tls_capabilities
@@ -18,9 +19,13 @@ router = APIRouter(responses=API_ERROR_RESPONSES, prefix="/api/server-side")
 def security_headers(
     domain: str,
     refresh: bool = False,
-    path: str = "/"
+    path: str = "/",
+    scheme: str = "https"
 ):
     domain = validate_domain(domain)
+
+    if scheme not in ("http", "https"):
+        raise HTTPException(status_code=400, detail="Only HTTP and HTTPS are supported")
 
     if (
         len(path) > 2048
@@ -38,8 +43,8 @@ def security_headers(
             detail="Invalid or unsupported URL path"
         )
 
-    return wrap(f"https://{domain}{path}", "HTTP response",
-                get_security_headers(domain, refresh=refresh, path=path), "headers")
+    return wrap(f"{scheme}://{domain}{path}", "HTTP response",
+                get_security_headers(domain, refresh=refresh, path=path, scheme=scheme), "headers")
 
 
 @router.get("/cors/{domain}", response_model=ReportResponse)
@@ -65,6 +70,18 @@ def cors_analysis(
             status_code=400,
             detail="Invalid or unsupported CORS target URL"
         ) from error
+
+
+@router.get("/cors-preflight/{domain}", response_model=ReportResponse)
+def cors_preflight(domain: str, path: str = "/", scheme: str = "https",
+                   refresh: bool = False):
+    domain = validate_domain(domain)
+    try:
+        data = get_cors_preflight(domain, path=path, scheme=scheme, refresh=refresh)
+        return wrap(f"{scheme}://{domain}{path}", "OPTIONS / CORS preflight", data, "cors")
+    except ValueError as error:
+        raise HTTPException(status_code=400,
+                            detail="Invalid or unsupported CORS target URL") from error
 
 
 @router.get("/hsts-preload/{domain}", response_model=ReportResponse)

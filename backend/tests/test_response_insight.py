@@ -71,7 +71,7 @@ class ResponseInsightsTests(unittest.TestCase):
         redirects = {"https": {"completed": True, "downgrade": False}}
         with patch.object(core, "get_https_redirects", return_value=(redirects, response)) as trace:
             result = core._fetch_security_headers("example.com")
-            trace.assert_called_once_with("example.com", "/")
+            trace.assert_called_once_with("example.com", "/", scheme="https")
         self.assertEqual(result["response_insights"]["http_protocols"]["http3"], "advertised")
 
     def test_partial_response_is_not_labeled_complete(self):

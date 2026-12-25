@@ -63,3 +63,16 @@
 .editorial-dashboard .web-security-page .web-dropdown {
   border-top: 4px solid var(--panel-accent);
 }
+
+
+.editorial-dashboard .web-security-page .web-dropdown.web-blocked-headers {
+  --panel-accent: #E8AD82;
+}
+.web-blocked-headers-table th:first-child {
+  width: 32%;
+}
+.web-blocked-headers-table td {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
