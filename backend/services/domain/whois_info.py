@@ -4,7 +4,7 @@ import time
 
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
-from functools import lru_cache
+from services.common.ttl_cache import TTLCache
 
 from services.domain.registration_utils import (
     empty_registration,
@@ -187,8 +187,14 @@ def parse_whois(raw_data):
     }
 
 
-@lru_cache(maxsize=256)
-def lookup_rs_registration(domain, cache_period):
+CACHE = TTLCache(ttl=3600, max_entries=256, cacheable=lambda result: True)
+
+
+def lookup_rs_registration(domain):
+    return CACHE.get_or_fetch(domain, lambda: _fetch_rs_registration(domain))
+
+
+def _fetch_rs_registration(domain):
 
     raw_data = query_whois(domain)
 
@@ -218,19 +224,13 @@ def get_rs_whois_info(domain):
         **empty_registration(domain),
         "whois_server": WHOIS_SERVER,
         "registration_source": "WHOIS (RNIDS)",
+        "cached": False,
         "error": None
     }
 
     try:
 
-        cache_period = int(
-            time.time() // 3600
-        )
-
-        parsed = lookup_rs_registration(
-            domain,
-            cache_period
-        )
+        parsed = lookup_rs_registration(domain)
 
         result.update(parsed)
 

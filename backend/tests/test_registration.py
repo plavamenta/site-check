@@ -4,6 +4,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+from services.common.ttl_cache import TTLCache
 from services.domain import domain_info as rdap
 from services.domain import whois_info as whois
 
@@ -51,18 +52,21 @@ class WHOISParsingTests(unittest.TestCase):
         self.assertEqual(result["domain_status"], [])
 
     def test_unexpected_domain_is_rejected(self):
-        whois.lookup_rs_registration.cache_clear()
-        self.addCleanup(whois.lookup_rs_registration.cache_clear)
+        self.enterContext(patch.object(whois, "CACHE", TTLCache(
+            ttl=3600, max_entries=256, cacheable=lambda result: True
+        )))
         with patch.object(whois, "query_whois", return_value="Domain name: other.rs"):
             with self.assertRaisesRegex(ValueError, "unexpected domain"):
-                whois.lookup_rs_registration("example.rs", 1)
+                whois.lookup_rs_registration("example.rs")
 
     def test_successful_lookup_is_cached(self):
-        whois.lookup_rs_registration.cache_clear()
-        self.addCleanup(whois.lookup_rs_registration.cache_clear)
+        self.enterContext(patch.object(whois, "CACHE", TTLCache(
+            ttl=3600, max_entries=256, cacheable=lambda result: True
+        )))
         with patch.object(whois, "query_whois", return_value=WHOIS_RECORD) as query:
-            first = whois.lookup_rs_registration("example.rs", 1)
-            self.assertEqual(first, whois.lookup_rs_registration("example.rs", 1))
+            first = whois.lookup_rs_registration("example.rs")
+            self.assertFalse(first["cached"])
+            self.assertEqual({**first, "cached": True}, whois.lookup_rs_registration("example.rs"))
             query.assert_called_once_with("example.rs")
 
 

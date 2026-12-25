@@ -1,7 +1,7 @@
 import requests
 import tldextract
 from services.domain.whois_info import get_rs_whois_info
-from functools import lru_cache
+from services.common.ttl_cache import TTLCache
 
 from services.domain.registration_utils import (
     empty_registration,
@@ -16,8 +16,17 @@ extract_domain = tldextract.TLDExtract(
 )
 
 
-@lru_cache(maxsize=1)
+RDAP_SERVICES_CACHE = TTLCache(
+    ttl=24 * 3600, max_entries=1, cacheable=lambda services: bool(services),
+    mark_cached=False,
+)
+
+
 def get_rdap_services():
+    return RDAP_SERVICES_CACHE.get_or_fetch("iana-rdap", _fetch_rdap_services)
+
+
+def _fetch_rdap_services():
 
     response = requests.get(
         IANA_RDAP_URL,
@@ -28,7 +37,10 @@ def get_rdap_services():
     if response.status_code != 200:
         raise ValueError("IANA registry unavailable")
 
-    return response.json()["services"]
+    services = response.json()["services"]
+    if not isinstance(services, list) or not services:
+        raise ValueError("IANA registry returned no services")
+    return services
 
 
 def get_rdap_server(domain):

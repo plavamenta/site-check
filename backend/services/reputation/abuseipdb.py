@@ -3,9 +3,9 @@ import ipaddress
 import requests
 from datetime import datetime, timezone
 
-from services.reputation.cache import ReputationCache
+from services.reputation.cache import create_reputation_cache
 
-_cache = ReputationCache(cacheable_statuses=("ok",))
+_cache = create_reputation_cache(cacheable_statuses=("ok",))
 
 
 def _fetch(ip):

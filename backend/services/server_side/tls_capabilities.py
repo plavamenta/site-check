@@ -6,7 +6,7 @@ import ssl
 import warnings
 
 from services.server_side.http_client import resolve_public_addresses
-from services.server_side.cache import get_cached_result, set_cached_result
+from services.server_side.cache import CACHE
 
 VERSIONS = (
     ("TLS 1.0", ssl.TLSVersion.TLSv1),
@@ -62,10 +62,10 @@ def probe_version(domain, address, label, version, offered_cipher=None):
 def get_tls_capabilities(domain, refresh=False):
     domain = domain.lower().rstrip(".")
     key = ("tls-capabilities-v2", domain)
-    if not refresh:
-        cached = get_cached_result(key)
-        if cached is not None:
-            return {**cached, "cached": True}
+    return CACHE.get_or_fetch(key, lambda: _fetch_tls_capabilities(domain), refresh=refresh)
+
+
+def _fetch_tls_capabilities(domain):
     result = {"domain": domain, "connected_ip": None, "port": 443,
               "checked_at": datetime.now(timezone.utc).isoformat(), "cached": False,
               "versions": [], "cipher_samples": [], "status": "unavailable"}
@@ -91,6 +91,4 @@ def get_tls_capabilities(domain, refresh=False):
                 TLS12_SAMPLE))
     complete = all(row["status"] != "inconclusive" for row in result["versions"])
     result["status"] = "ok" if complete else "partial"
-    if complete:
-        set_cached_result(key, result)
     return result

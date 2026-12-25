@@ -4,6 +4,7 @@ import ssl
 import unittest
 from unittest.mock import call, patch
 
+from services.common.ttl_cache import TTLCache
 from services.server_side import cors_analysis as cors
 from services.server_side.http_client import DestinationBlocked
 
@@ -314,23 +315,26 @@ class CORSTests(unittest.TestCase):
 
     def test_cache_and_refresh(self):
         result = {"status": "ok", "probes": [], "findings": []}
-        key = ("cors-v2", TARGET)
-        with patch.object(cors, "get_cached_result", return_value=result) as lookup, patch.object(
+        cache = TTLCache(ttl=1200, max_entries=10, cacheable=lambda r: r["status"] == "ok")
+        with patch.object(cors, "CACHE", cache), patch.object(
             cors, "_run_cors_analysis", return_value=result
-        ) as run, patch.object(cors, "set_cached_result") as store:
+        ) as run:
+            self.assertFalse(cors.get_cors_analysis("example.com")["cached"])
             self.assertTrue(cors.get_cors_analysis("example.com")["cached"])
-            lookup.assert_called_once_with(key)
-            run.assert_not_called()
-            self.assertFalse(cors.get_cors_analysis("example.com", refresh=True)["cached"])
             run.assert_called_once_with(TARGET)
-            store.assert_called_once_with(key, result)
+            self.assertFalse(cors.get_cors_analysis("example.com", refresh=True)["cached"])
+            self.assertEqual(run.call_count, 2)
+            self.assertTrue(cors.get_cors_analysis("example.com")["cached"])
+            self.assertEqual(run.call_count, 2)
 
     def test_incomplete_result_is_not_cached(self):
-        with patch.object(cors, "get_cached_result", return_value=None), patch.object(
+        cache = TTLCache(ttl=1200, max_entries=10, cacheable=lambda r: r["status"] == "ok")
+        with patch.object(cors, "CACHE", cache), patch.object(
             cors, "_run_cors_analysis", return_value={"status": "partial"}
-        ), patch.object(cors, "set_cached_result") as store:
-            cors.get_cors_analysis("example.com")
-            store.assert_not_called()
+        ) as run:
+            self.assertFalse(cors.get_cors_analysis("example.com")["cached"])
+            self.assertFalse(cors.get_cors_analysis("example.com")["cached"])
+            self.assertEqual(run.call_count, 2)
 
 
 if __name__ == "__main__":

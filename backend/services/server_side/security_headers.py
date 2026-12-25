@@ -3,11 +3,7 @@ from urllib.parse import urlsplit
 
 from services.server_side.cookie_security import get_cookie_security
 from services.server_side.response_insights import analyze_response_insights
-from services.server_side.cache import (
-    CACHE_TTL,
-    get_cached_result,
-    set_cached_result
-)
+from services.server_side.cache import CACHE, CACHE_TTL
 from services.server_side.https_redirects import (
     REDIRECT_CODES,
     get_https_redirects,
@@ -179,23 +175,7 @@ def get_security_headers(
         path
     )
 
-    if not refresh:
-        cached = get_cached_result(cache_key)
-
-        if cached is not None:
-            return {
-                **cached,
-                "cached": True,
-                "cache_ttl": CACHE_TTL
-            }
-
-    result = _fetch_security_headers(domain, path)
-
-    if result.get("status") == "ok":
-        set_cached_result(cache_key, result)
-
-    return {
-        **result,
-        "cached": False,
-        "cache_ttl": CACHE_TTL
-    }
+    result = CACHE.get_or_fetch(
+        cache_key, lambda: _fetch_security_headers(domain, path), refresh=refresh
+    )
+    return {**result, "cache_ttl": CACHE_TTL}

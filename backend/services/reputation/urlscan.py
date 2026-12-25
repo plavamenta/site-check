@@ -3,9 +3,9 @@ import requests
 from datetime import datetime, timezone
 from uuid import UUID
 
-from services.reputation.cache import ReputationCache
+from services.reputation.cache import create_reputation_cache
 
-_cache = ReputationCache()
+_cache = create_reputation_cache()
 
 
 def _fetch(domain):

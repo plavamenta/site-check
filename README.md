@@ -129,9 +129,10 @@ For example, a DNS lookup with incomplete evidence and no confirmed public addre
   errors retain their HTTP 4xx/5xx codes and use the same envelope.
 - `target` is null when no validated target is available. `checked_at` is UTC:
   the service's existing observation time when available, otherwise report
-  assembly time. `cached: null` explicitly means cache provenance is unknown
-  (some legacy LRU caches do not expose per-call hit information). The cache flag
-  describes the backend report, not a browser cache hit.
+  assembly time. `cached: null` explicitly means cache provenance is not reported.
+  The cache flag describes the backend report, not a browser cache hit. A
+  completed cached result is marked `true`; callers sharing an in-flight lookup
+  receive `false`. The composite domain analysis is not itself cached.
 - Service-specific findings (for example `NXDOMAIN`, `potential_dangling`,
   `observed` and `preloaded`) remain inside `data`, along with existing evidence.
   Existing report fields are preserved while the central frontend API client
@@ -145,6 +146,34 @@ For example, a DNS lookup with incomplete evidence and no confirmed public addre
   together. External API consumers must read result fields from `data`.
   Provider rate-limit reporting is standardized here, but application rate
   limiting is not introduced.
+
+### Backend caching
+
+All application-level report caches use `services/common/ttl_cache.py`.
+Instances retain service-specific TTLs, capacity limits and cacheability rules.
+The cache uses monotonic time, expires entries relative to successful lookup
+completion, evicts least-recently-used entries at capacity, and returns isolated
+copies. Concurrent requests for the same key share one in-flight operation;
+different keys do not hold a shared lock while waiting on providers. Explicit
+refresh, where already supported, removes a completed entry and reuses any
+in-flight operation for that key; a failed refresh does not restore stale data.
+
+| Cache | TTL | Capacity |
+| --- | --- | --- |
+| DNS resolver comparison (complete results with addresses) | 30 seconds | 128 |
+| Reputation (per provider) | 20 minutes | 256 |
+| Security headers, CORS, public documents, TLS capabilities (shared; namespaced keys) | 20 minutes | 256 |
+| Subfinder discovery | 1 hour | 128 |
+| Reverse IP (VirusTotal) and RNIDS WHOIS (separate instances) | 1 hour | 256 each |
+| IANA RDAP service registry (internal bootstrap list) | 24 hours | 1 |
+
+Other services already using TTLCache keep their existing expiration and
+cacheability policies. Transient provider failures are not stored as fresh
+successful reports. Overall domain analysis is assembled from its individual
+checks, some of which may reuse cached results. Caches are in-memory and
+process-local: restarting the backend clears them and multiple workers do not
+share entries. Request coalescing is not an application or provider rate limiter;
+different keys may trigger concurrent provider requests.
 
 ### Project structure
 

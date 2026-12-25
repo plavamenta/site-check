@@ -1,10 +1,9 @@
 import os
 import requests
 import ipaddress
-import time
 
 from datetime import datetime, timezone
-from functools import lru_cache
+from services.common.ttl_cache import TTLCache
 
 from services.common.network import is_public_ip
 
@@ -14,8 +13,14 @@ VIRUSTOTAL_URL = "https://www.virustotal.com/api/v3"
 MAX_RESULTS = 40
 
 
-@lru_cache(maxsize=256)
-def lookup_domains(address, cache_period):
+CACHE = TTLCache(ttl=3600, max_entries=256, cacheable=lambda result: True)
+
+
+def lookup_domains(address):
+    return CACHE.get_or_fetch(address, lambda: _fetch_domains(address))
+
+
+def _fetch_domains(address):
 
     api_key = os.getenv("VIRUSTOTAL_API_KEY")
 
@@ -129,6 +134,7 @@ def get_reverse_ip(address):
         "resolutions": [],
         "potentially_truncated": False,
         "source": "VirusTotal",
+        "cached": False,
         "error": None
     }
 
@@ -141,12 +147,7 @@ def get_reverse_ip(address):
                 "Non-public IP address"
             )
 
-        cache_period = int(time.time() // 3600)
-
-        lookup = lookup_domains(
-            str(ip),
-            cache_period
-        )
+        lookup = lookup_domains(str(ip))
 
         result.update(lookup)
 

@@ -1,15 +1,12 @@
 import subprocess
 import shutil
 import json
-import time
 
 from pathlib import Path
-from functools import lru_cache
-from threading import BoundedSemaphore, Lock
-from concurrent.futures import Future
-from copy import deepcopy
+from threading import BoundedSemaphore
 from datetime import datetime, timezone
 
+from services.common.ttl_cache import TTLCache
 from services.common.domains import DOMAIN_PATTERN
 from services.common.investigation_scope import describe_scope, is_in_scope
 
@@ -28,40 +25,14 @@ PROVIDER_CONFIG = str(
 
 scan_slots = BoundedSemaphore(2)
 
-_scan_lock = Lock()
-_pending_scans = {}
+CACHE = TTLCache(ttl=3600, max_entries=128, cacheable=lambda result: True)
 
 
-def get_or_run_subfinder(domain, cache_period):
-    key = (domain, cache_period)
+def get_or_run_subfinder(domain):
+    return CACHE.get_or_fetch(domain, lambda: run_subfinder(domain))
 
-    with _scan_lock:
-        future = _pending_scans.get(key)
-        owner = future is None
 
-        if owner:
-            future = Future()
-            _pending_scans[key] = future
-
-    if not owner:
-        return deepcopy(future.result())
-
-    try:
-        result = run_subfinder(domain, cache_period)
-        future.set_result(result)
-        return deepcopy(result)
-
-    except BaseException as error:
-        if not future.done():
-            future.set_exception(error)
-        raise
-
-    finally:
-        with _scan_lock:
-            _pending_scans.pop(key, None)
-
-@lru_cache(maxsize=128)
-def run_subfinder(domain, cache_period):
+def run_subfinder(domain):
 
     command = [
         SUBFINDER_PATH,
@@ -174,6 +145,7 @@ def get_subdomains(hostname):
         "details": {},
         "truncated": False,
         "source": "Subfinder",
+        "cached": False,
         "error": None
     }
 
@@ -183,12 +155,7 @@ def get_subdomains(hostname):
         result["registered_domain"] = metadata["registered_domain"]
         result["recursive"] = domain != metadata["registered_domain"]
 
-        cache_period = int(time.time() // 3600)
-
-        data = get_or_run_subfinder(
-            domain,
-            cache_period
-        )
+        data = get_or_run_subfinder(domain)
 
         result.update(data)
 
