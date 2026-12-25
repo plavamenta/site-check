@@ -25,7 +25,7 @@ export function buildSecurityFindings(result, supplemental = {}) {
       'The completed HTTP-entry chain did not reach HTTPS.', 'Redirect plaintext requests to HTTPS.')
   }
   if (redirects?.redirect_loop) add('redirects', 'warning', 'Redirect loop detected', 'The observed chain repeated a destination.')
-  if (redirects?.blocked_destination) add('redirects', 'info', 'Redirect destination blocked by SiteCheck', 'The redirect could not be assessed under the destination safety policy.')
+  if (redirects?.blocked_destination) add('redirects', 'info', 'Redirect destination blocked by Site/Check.', 'The redirect could not be assessed under the destination safety policy.')
   if (redirects?.other_hostname_change) add('redirects', 'info', 'Other hostname redirect observed', 'The redirect chain changed to a different hostname.')
   if (result?.status === 'ok') {
     for (const header of list(result.security_headers)) {

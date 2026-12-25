@@ -1,3 +1,5 @@
+import { useCheckAllStep } from '../../hooks/useCheckAll'
+import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import ErrorNotice from '../shared/ErrorNotice'
 import { apiRequest } from '../../api/client'
@@ -9,6 +11,14 @@ function DNSSecurity({ domain }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [selector, setSelector] = useState('')
+  useCheckAllStep('dns-security', () => handleCheck(selector.trim()), { busy: loading })
+  useAnalysisCheck('general', 'dns-security', result, { loading, error,
+    findings: ['spf', 'dmarc'].flatMap(key => {
+      const status = result?.[key]?.status
+      return ['Invalid policy', 'Multiple SPF records', 'Multiple DMARC records'].includes(status)
+        ? [{ severity: 'Review', title: key.toUpperCase() + ' configuration', detail: status, panel: 'domain-dns-security' }] : []
+    })
+  })
 
   async function handleCheck(dkimSelector = '') {
   if (loading) return

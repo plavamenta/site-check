@@ -1,3 +1,10 @@
+import { useState } from 'react'
+import { coverageAccent } from '../../utils/overviewAccents'
+import { paginateFindings } from '../../utils/findingPagination'
+import { CheckAllButton, CheckAllStatus } from '../shared/CheckAllControls'
+import { useTabAnalysis } from '../../hooks/useAnalysisStatus'
+import { LastAnalysis } from '../shared/WorkspaceOverview'
+import AnalysisState from '../shared/AnalysisState'
 import { securityOverviewState } from '../../utils/securityFindings'
 import { ExportButtons } from '../shared/ExportButtons'
 import { buildServerExport } from '../../utils/resultExport'
@@ -6,11 +13,15 @@ const levels = [
   ['critical', 'Critical'], ['high', 'High'], ['warning', 'Warning'], ['info', 'Informational']
 ]
 
-export default function SecurityOverview({ domain, result, supplemental, loading, onOpen }) {
+export default function SecurityOverview({ domain, result, supplemental, loading, onOpen, checkDisabled }) {
   const { findings, coverage, attempted, available, counts } = securityOverviewState(result, supplemental)
+  const analysis = useTabAnalysis('server-side')
+  const [requestedPage, setRequestedPage] = useState(1)
+  const { page, totalPages, visible, start, end } = paginateFindings(findings, requestedPage)
   const exportData = buildServerExport(domain, result, supplemental, findings, coverage)
   return (
     <div className="web-overview-content">
+      <LastAnalysis value={analysis.lastChecked} />
       {result && (
         <div className="info-grid">
           <div className="info-card"><span>HTTP status</span><strong>{result.http_status ?? '—'}</strong></div>
@@ -28,12 +39,12 @@ export default function SecurityOverview({ domain, result, supplemental, loading
         ))}
       </div>
       {!available ? (
-        <p className="pending">{loading ? 'Analyzing…' : attempted ? 'No usable observations yet. Review incomplete checks and retry.' : 'Run the URL check or select an additional analysis.'}</p>
+        <AnalysisState kind={loading ? 'loading' : 'empty'}>{loading ? 'Analyzing…' : attempted ? 'No usable observations yet. Review incomplete checks and retry.' : 'Run the URL check or select an additional analysis.'}</AnalysisState>
       ) : findings.length ? (
         <div className="sitecheck-compact-table">
           <table>
             <thead><tr><th>Severity</th><th>Finding</th><th>Evidence</th><th>Recommendation</th></tr></thead>
-            <tbody>{findings.map((finding, i) => (
+            <tbody>{visible.map((finding, i) => (
               <tr key={i}>
                 <td><span className={'sitecheck-pill sitecheck-' + finding.severity}>{levels.find(([l]) => l === finding.severity)[1]}</span></td>
                 <td><button type="button" className="web-summary-link" onClick={() => onOpen(finding.panel)}>{finding.title}</button></td>
@@ -41,17 +52,25 @@ export default function SecurityOverview({ domain, result, supplemental, loading
               </tr>
             ))}</tbody>
           </table>
+          {totalPages > 1 && <div className="pagination findings-pagination" aria-label="Finding pages">
+            <button type="button" className="pagination-arrow pagination-prev" disabled={page === 1}
+              aria-label="Previous findings" onClick={() => setRequestedPage(page - 1)} />
+            <span className="pagination-counter">{start}–{end} of {findings.length}</span>
+            <button type="button" className="pagination-arrow pagination-next" disabled={page === totalPages}
+              aria-label="Next findings" onClick={() => setRequestedPage(page + 1)} />
+          </div>}
         </div>
-      ) : <p className="pending">No findings in the observations collected so far. This is not a security clearance.</p>}
+      ) : <AnalysisState>No findings in the observations collected so far. This is not a security clearance.</AnalysisState>}
       <h4>Analysis coverage</h4>
-      <div className="sitecheck-coverage">
+      <div className="sitecheck-coverage workspace-coverage">
         {coverage.map(item => (
-          <button key={item.name} type="button" onClick={() => onOpen(item.panel)}>
+          <button key={item.name} type="button" style={{ '--coverage-accent': coverageAccent('server-side', item.panel) }} onClick={() => onOpen(item.panel)}>
             <strong>{item.name}</strong><small>{item.status}</small>
           </button>
         ))}
       </div>
-      <ExportButtons name={domain + '-server-side'} data={exportData.json} rows={exportData.csv} disabled={!available} />
+      <ExportButtons name={domain + '-server-side'} data={exportData.json} rows={exportData.csv} disabled={!available} action={<CheckAllButton disabled={checkDisabled} />} />
+      <CheckAllStatus />
       <p className="data-source">Severity reflects observed configuration, not proven exploitability. Unchecked and incomplete analyses are not counted as secure. Extra checks are run on demand.</p>
     </div>
   )

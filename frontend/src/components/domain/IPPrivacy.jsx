@@ -1,3 +1,6 @@
+import { useCheckAll, useCheckAllStep } from '../../hooks/useCheckAll'
+import AnalysisState from '../shared/AnalysisState'
+import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import ErrorNotice from '../shared/ErrorNotice'
 import { apiRequest } from '../../api/client'
 import { formatDateTime } from '../../utils/formatters'
@@ -6,15 +9,23 @@ import { useState } from 'react'
 function IPPrivacy({ addresses = [] }) {
 
   const [selectedIP, setSelectedIP] = useState('')
+  const batch = useCheckAll()
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  useAnalysisCheck('network', 'privacy', result, { loading, error,
+    findings: ['vpn', 'proxy', 'tor', 'residential_proxy'].filter(key => result?.[key] === true).map(key => ({
+      severity: 'Informational', title: key.replace('_', ' ').toUpperCase() + ' indicator',
+      detail: 'Provider-reported IP privacy indicator' + (result.ip ? ' for ' + result.ip : '') + '; not evidence of compromise.', panel: 'network-privacy'
+    }))
+  })
 
   const uniqueAddresses = [...new Set(addresses)]
 
   const currentIP = uniqueAddresses.includes(selectedIP)
     ? selectedIP
     : uniqueAddresses[0] || ''
+  useCheckAllStep('privacy', handleLookup, { busy: loading, skipReason: !currentIP ? 'No public IP available' : null })
 
   async function handleLookup() {
   if (!currentIP || loading) return
@@ -132,7 +143,7 @@ function formatDate(value) {
           <select
             aria-label="Select IP address"
             value={currentIP}
-            disabled={loading}
+            disabled={loading || batch?.running}
             onChange={(e) => {
               setSelectedIP(e.target.value)
               setResult(null)
@@ -152,7 +163,7 @@ function formatDate(value) {
 
           <button
             onClick={handleLookup}
-            disabled={loading}
+            disabled={loading || batch?.running}
           >
             {loading ? 'Checking...' : 'Check IP'}
           </button>
@@ -168,9 +179,7 @@ function formatDate(value) {
       )}
 
       {loading && (
-        <p className="pending">
-          Retrieving IP privacy information...
-        </p>
+        <AnalysisState kind="loading">Retrieving IP privacy information...</AnalysisState>
       )}
 
       {error && (

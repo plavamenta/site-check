@@ -1,3 +1,5 @@
+import AnalysisState from '../shared/AnalysisState'
+import WorkspaceOverview from '../shared/WorkspaceOverview'
 import { useId, useState } from 'react'
 import { ExportButtons } from '../shared/ExportButtons'
 import { buildExternalHostsExport } from '../../utils/resultExport'
@@ -31,12 +33,12 @@ function Status({ tone = 'neutral', children }) {
   return <span className={'client-status client-' + tone}>{children}</span>
 }
 
-function Panel({ title, accent, defaultExpanded = false, children }) {
+function Panel({ title, accent, anchor, defaultExpanded = false, children }) {
   const [expanded, setExpanded] = useState(defaultExpanded)
   const id = useId()
 
   return (
-    <section className="panel client-panel" style={{ '--client-accent': accent }}>
+    <section id={anchor} className="panel client-panel" style={{ '--client-accent': accent }}>
       <button
         type="button"
         className="client-panel-toggle"
@@ -62,7 +64,7 @@ function ResultTable({ rows, columns, emptyMessage, label }) {
   const visible = rows.slice(start, start + PAGE_SIZE)
 
   if (!rows.length) {
-    return <p className="pending">{emptyMessage}</p>
+    return <AnalysisState>{emptyMessage}</AnalysisState>
   }
 
   return (
@@ -171,87 +173,55 @@ function Integrity({ value }) {
   return '—'
 }
 
-function SecurityOverview({ summary, finalProtocol }) {
+function SecurityOverview({ summary, finalProtocol, domain }) {
   const stats = [
-    { label: 'Script tags', value: summary.script_tags, tone: 'info' },
-    { label: 'External hosts', value: summary.external_hosts, tone: 'info' },
-    { label: 'HTTP resources', value: finalProtocol === 'HTTP' ? null : summary.mixed_content_references, tone: 'review' },
-    { label: 'HTTP forms', value: summary.http_forms, tone: 'warning' }
+    { label: 'Script tags', value: summary?.script_tags, tone: 'sitecheck-info' },
+    { label: 'External hosts', value: summary?.external_hosts, tone: 'sitecheck-info' },
+    { label: 'HTTP resources', value: finalProtocol === 'HTTP' ? null : summary?.mixed_content_references, tone: 'sitecheck-warning' },
+    { label: 'HTTP forms', value: summary?.http_forms, tone: 'sitecheck-warning' }
   ]
 
   const findings = [
-    ...(summary.http_forms > 0 ? [{
-      title: 'Insecure form destinations',
-      value: summary.http_forms,
+    ...(summary?.http_forms > 0 ? [{
+      title: 'Insecure form destinations', panel: 'client-forms',
+      value: summary?.http_forms,
       detail: 'HTML form actions use HTTP.',
-      tone: 'warning',
+      tone: 'sitecheck-warning',
       severity: 'Warning'
     }] : []),
-    ...(summary.mixed_content_references > 0 ? [{
-      title: 'Mixed content references',
-      value: summary.mixed_content_references,
+    ...(summary?.mixed_content_references > 0 ? [{
+      title: 'Mixed content references', panel: 'client-mixed',
+      value: summary?.mixed_content_references,
       detail: 'HTTP resources are referenced in an HTTPS page.',
-      tone: 'review',
+      tone: 'sitecheck-warning',
       severity: 'Review'
     }] : []),
-    ...(summary.cross_origin_meta_refresh > 0 ? [{
-      title: 'Cross-origin meta refresh declarations',
-      value: summary.cross_origin_meta_refresh,
+    ...(summary?.cross_origin_meta_refresh > 0 ? [{
+      title: 'Cross-origin meta refresh declarations', panel: 'client-redirects',
+      value: summary?.cross_origin_meta_refresh,
       detail: 'HTML declares a refresh destination on another origin.',
-      tone: 'review',
+      tone: 'sitecheck-warning',
       severity: 'Review'
     }] : []),
-    ...(summary.event_handlers > 0 ? [{
-      title: 'Inline event handler attributes',
-      value: summary.event_handlers,
+    ...(summary?.event_handlers > 0 ? [{
+      title: 'Inline event handler attributes', panel: 'client-handlers',
+      value: summary?.event_handlers,
       detail: 'HTML includes inline event handler declarations.',
-      tone: 'info',
+      tone: 'sitecheck-info',
       severity: 'Informational'
     }] : []),
-    ...(summary.scripts_without_sri > 0 ? [{
-      title: 'Script references without declared SRI',
-      value: summary.scripts_without_sri,
+    ...(summary?.scripts_without_sri > 0 ? [{
+      title: 'Script references without declared SRI', panel: 'client-scripts',
+      value: summary?.scripts_without_sri,
       detail: 'An integrity attribute is not declared on these script tags.',
-      tone: 'info',
+      tone: 'sitecheck-info',
       severity: 'Informational'
     }] : [])
   ]
 
-  return (
-    <section className="panel client-overview">
-      <h3>Security Overview</h3>
-      {finalProtocol === 'HTTP' && (
-        <p className="data-source">Page served over HTTP. Mixed content assessment requires HTTPS.</p>
-      )}
-      <div className="client-stat-grid">
-        {stats.map(stat => (
-          <div key={stat.label} className={'client-stat client-' + stat.tone}>
-            <span>{stat.label}</span>
-            <strong><Count value={stat.value} /></strong>
-          </div>
-        ))}
-      </div>
-
-      {findings.length ? (
-        <div className="client-findings">
-          {findings.map(finding => (
-            <div key={finding.title} className="client-finding">
-              <Status tone={finding.tone}>{finding.severity}</Status>
-              <div>
-                <strong>{finding.title}</strong>
-                <p className="data-source">{finding.detail}</p>
-              </div>
-              <strong className={'client-' + finding.tone}>
-                <Count value={finding.value} />
-              </strong>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <p className="pending">No findings in the analyzed HTML for these checks.</p>
-      )}
-    </section>
-  )
+  return <WorkspaceOverview tab="client-side" title="Client-Side Security Overview" target={domain}
+    metrics={stats} findings={findings.map(item => ({ ...item, detail: item.value + ' · ' + item.detail }))}
+    notice={finalProtocol === 'HTTP' ? 'Page served over HTTP. Mixed content assessment requires HTTPS.' : 'Static HTML observations only; JavaScript behavior is not evaluated.'} />
 }
 
 function ScriptsPanel({ report }) {
@@ -267,7 +237,7 @@ function ScriptsPanel({ report }) {
   ]
 
   return (
-    <Panel title="Scripts & Subresource Integrity" accent="#66D9C7">
+    <Panel anchor="client-scripts" title="Scripts & Subresource Integrity" accent="#66D9C7">
       <p className="panel-description">
         Script tags declared in the HTML, including same-origin and cross-origin references.
       </p>
@@ -301,7 +271,7 @@ function HostsPanel({ report }) {
   ]
 
   return (
-    <Panel title="External Hosts" accent="#84B8ED">
+    <Panel anchor="client-hosts" title="External Hosts" accent="#84B8ED">
       <p className="panel-description">
         Resource and form references grouped by hostname. A different hostname does not establish third-party ownership.
       </p>
@@ -320,7 +290,7 @@ function HostsPanel({ report }) {
 function MixedContentPanel({ report }) {
   if (report.final_protocol === 'HTTP') {
     return (
-      <Panel title="Mixed Content" accent="#F9D66D">
+      <Panel anchor="client-mixed" title="Mixed Content" accent="#F9D66D">
         <p className="pending">Not applicable: the analyzed page is served over HTTP.</p>
       </Panel>
     )
@@ -334,7 +304,7 @@ function MixedContentPanel({ report }) {
   ]
 
   return (
-    <Panel title="Mixed Content" accent="#F9D66D">
+    <Panel anchor="client-mixed" title="Mixed Content" accent="#F9D66D">
       <p className="panel-description">
         HTTP subresource references declared on the HTTPS page. Browser behavior may differ from the static HTML.
       </p>
@@ -371,7 +341,7 @@ function FormsPanel({ report }) {
   ]
 
   return (
-    <Panel title="Form Security" accent="#F38C9B">
+    <Panel anchor="client-forms" title="Form Security" accent="#F38C9B">
       <p className="panel-description">
         Declared form actions and submission methods. No form is submitted.
       </p>
@@ -396,7 +366,7 @@ function InlineHandlersPanel({ report }) {
   ]
 
   return (
-    <Panel title="Inline Scripts & Event Handlers" accent="#C597D5">
+    <Panel anchor="client-handlers" title="Inline Scripts & Event Handlers" accent="#C597D5">
       <div className="client-inline-stats">
         <span>Inline JS tags: <strong><Count value={report.summary.inline_js_tags} /></strong></span>
         <span>Event attributes: <strong><Count value={report.summary.event_handlers} /></strong></span>
@@ -441,7 +411,7 @@ function ClientRedirectsPanel({ report }) {
   ]
 
   return (
-    <Panel title="Client-Side Redirects" accent="#E8AD82">
+    <Panel anchor="client-redirects" title="Client-Side Redirects" accent="#E8AD82">
       <p className="panel-description">
         HTML meta refresh declarations. Destinations are reported, not followed; JavaScript redirects are not evaluated.
       </p>
@@ -455,18 +425,19 @@ function ClientRedirectsPanel({ report }) {
   )
 }
 
-export default function ClientSideResults({ report }) {
-  if (!report?.summary) return null
+export default function ClientSideResults({ report, domain }) {
 
   return (
     <>
-      <SecurityOverview summary={report.summary} finalProtocol={report.final_protocol} />
+      <SecurityOverview summary={report?.summary} finalProtocol={report?.final_protocol} domain={domain} />
+      <div id="client-results">{report?.summary && <>
       <ScriptsPanel report={report} />
       <HostsPanel report={report} />
       <MixedContentPanel report={report} />
       <FormsPanel report={report} />
       <InlineHandlersPanel report={report} />
       <ClientRedirectsPanel report={report} />
+      </>}</div>
     </>
   )
 }

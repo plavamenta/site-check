@@ -1,3 +1,7 @@
+import { useCheckAll, useCheckAllStep } from '../../hooks/useCheckAll'
+import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
+import AnalysisState from '../shared/AnalysisState'
+import { lastAnalysisTime, reportStatus, reportTime } from '../../utils/analysisStatus'
 import { useEffect, useRef, useState } from 'react'
 import ErrorNotice from '../shared/ErrorNotice'
 import OpenAnalysisLink from '../shared/OpenAnalysisLink'
@@ -16,11 +20,18 @@ const ASSOCIATIONS = {
 
 function ReverseIPResults({ ip, addresses, onSelect }) {
   const [result, setResult] = useState(null)
+  const batch = useCheckAll()
   const [verified, setVerified] = useState({})
   const [page, setPage] = useState(1)
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
   const requestRef = useRef(null)
+  useCheckAllStep('reverse', () => lookup(), { busy: Boolean(busy) })
+  useAnalysisCheck('discovery', 'reverse', result, {
+    loading: Boolean(busy), error, checkedAt: lastAnalysisTime(reportTime(result), Object.values(verified).map(item => item.verified_at)),
+    status: !busy && !error && result?.paginationIncomplete && ['observed', 'no_data'].includes(reportStatus(result)) ? 'partial' : undefined,
+    detail: result ? result.rows.length + ' records loaded' : null
+  })
 
   useEffect(() => () => requestRef.current?.abort(), [])
 
@@ -106,11 +117,11 @@ function ReverseIPResults({ ip, addresses, onSelect }) {
   return (
     <>
       <div className="reverse-ip-controls">
-        <select aria-label="Select IP address" value={ip}
+        <select aria-label="Select IP address" value={ip} disabled={Boolean(busy) || batch?.running}
           onChange={event => onSelect(event.target.value)}>
           {addresses.map(address => <option key={address} value={address}>{address}</option>)}
         </select>
-        <button type="button" className="reverse-ip-lookup" onClick={() => lookup()} disabled={!!busy}>
+        <button type="button" className="reverse-ip-lookup" onClick={() => lookup()} disabled={!!busy || batch?.running}>
           {busy === 'lookup' ? 'Looking up…' : result ? 'Lookup again' : 'Lookup'}
         </button>
         {result && (
@@ -172,7 +183,7 @@ function ReverseIPResults({ ip, addresses, onSelect }) {
                         </td>
                         <td>
                           <div className="discovery-row-actions">
-                            <button type="button" className="subdomain-cname-action" disabled={!!busy}
+                            <button type="button" className="subdomain-cname-action" disabled={!!busy || batch?.running}
                               aria-label={`Verify DNS for ${item.domain}`} onClick={() => verify([item])}>
                               {evidence ? 'Recheck DNS' : 'Verify DNS'}
                             </button>
@@ -202,7 +213,7 @@ function ReverseIPResults({ ip, addresses, onSelect }) {
           )}
           {result.nextCursor && !pageLimit && (
             <div className="reverse-ip-controls">
-              <button type="button" className="reverse-ip-lookup" disabled={!!busy} onClick={() => lookup(true)}>
+              <button type="button" className="reverse-ip-lookup" disabled={!!busy || batch?.running} onClick={() => lookup(true)}>
                 {busy === 'more' ? 'Loading more…' : 'Load more'}
               </button>
               <span className="data-source">Additional provider records may be available.</span>
@@ -218,6 +229,7 @@ export default function ReverseIP({ addresses = [] }) {
   const [selectedIP, setSelectedIP] = useState('')
   const uniqueAddresses = [...new Set(addresses)]
   const currentIP = uniqueAddresses.includes(selectedIP) ? selectedIP : uniqueAddresses[0] || ''
+  useCheckAllStep('reverse', null, { enabled: !currentIP, skipReason: 'No public IP available' })
   return (
     <div className="reverse-ip-content">
       <p className="panel-description">
@@ -227,7 +239,7 @@ export default function ReverseIP({ addresses = [] }) {
       </p>
       {currentIP ? (
         <ReverseIPResults key={currentIP} ip={currentIP} addresses={uniqueAddresses} onSelect={setSelectedIP} />
-      ) : <p className="pending">No IP addresses available.</p>}
+      ) : <AnalysisState>No IP addresses available.</AnalysisState>}
       <p className="data-source">Source: VirusTotal · Passive DNS intelligence; Cloudflare / Google DNS for verification.</p>
     </div>
   )

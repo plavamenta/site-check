@@ -1,3 +1,7 @@
+import { useCheckAll, useCheckAllStep } from '../../hooks/useCheckAll'
+import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
+import AnalysisState from '../shared/AnalysisState'
+import { summarizeStoredReports } from '../../utils/analysisStatus'
 import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../api/client'
 import { useNetworkInventory } from '../../hooks/useNetworkInventory'
@@ -14,6 +18,7 @@ function BGPInfo({
   addresses = [], hostingDetails = [], mappingRows = [], domainLoading = false
 }) {
   const [selectedIP, setSelectedIP] = useState('')
+  const batch = useCheckAll()
   const { bgpReports: reports, setBGPReports: setReports, hostingReports } = useNetworkInventory()
   const [pending, setPending] = useState(false)
   const requestRef = useRef(null)
@@ -22,6 +27,7 @@ function BGPInfo({
   const currentIP = uniqueAddresses.includes(selectedIP)
     ? selectedIP
     : uniqueAddresses[0] || ''
+  useCheckAllStep('bgp', () => checkRouting(), { busy: pending || domainLoading, skipReason: !currentIP ? 'No public IP available' : null })
 
   // Mapping rows already join root and DNS-verified subdomain names by
   // exact IP. Do not treat the BGP prefix as hostname ownership evidence.
@@ -37,6 +43,8 @@ function BGPInfo({
 
   const current = reports[currentIP]
   const report = current?.report
+  useAnalysisCheck('network', 'bgp', null, { ...summarizeStoredReports(Object.fromEntries(uniqueAddresses.map(ip => [ip, reports[ip]]))),
+    ...(pending ? { status: 'checking' } : {}) })
   const enriched = hostingReports[currentIP]?.report
   const hosting = enriched && normalizeIP(enriched.ip) === currentIP && !enriched.error
     ? enriched : hostingDetails.find(item => normalizeIP(item.ip) === currentIP)
@@ -105,7 +113,7 @@ function BGPInfo({
   ] : []
 
   return (
-    <DomainPanel title="ASN & Network Prefix Information" accent="#66D9C7">
+    <DomainPanel anchor="network-bgp" title="ASN & Network Prefix Information" accent="#66D9C7">
       <div className="domain-inner-content">
         <p className="panel-description">
           View the BGP prefix and origin autonomous systems observed
@@ -117,7 +125,7 @@ function BGPInfo({
             <select
               aria-label="Select IP for BGP lookup"
               value={currentIP}
-              disabled={pending}
+              disabled={pending || batch?.running}
               onChange={e => setSelectedIP(e.target.value)}
             >
               {uniqueAddresses.map(ip => (
@@ -127,7 +135,7 @@ function BGPInfo({
             <button
               type="button"
               onClick={checkRouting}
-              disabled={pending || !currentIP}
+              disabled={pending || batch?.running || !currentIP}
             >
               {pending ? 'Checking…' : 'Check BGP'}
             </button>
@@ -151,7 +159,7 @@ function BGPInfo({
           </div>
         )}
 
-        {pending && <p className="pending">Retrieving BGP routing information...</p>}
+        {pending && <AnalysisState kind="loading">Retrieving BGP routing information…</AnalysisState>}
         {current?.error && <ErrorNotice message={current.error} />}
 
         {report?.status === 'unavailable' && (

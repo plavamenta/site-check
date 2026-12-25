@@ -1,3 +1,4 @@
+import AnalysisState from '../shared/AnalysisState'
 import ErrorNotice from '../shared/ErrorNotice'
 import { providerEvents, formatEvidenceDate } from '../../utils/reputationEvidence'
 export default function URLhaus({ expanded, onToggle, report, pending, consent, onRefresh }) {
@@ -28,10 +29,10 @@ export default function URLhaus({ expanded, onToggle, report, pending, consent, 
               </svg>
             </button>
           </div>
-          {pending && <p className="pending">Retrieving URLhaus results…</p>}
-          {!pending && !report && <p className="pending">Use Check Reputation to retrieve a report.</p>}
+          {pending && <AnalysisState kind="loading">Retrieving URLhaus results…</AnalysisState>}
+          {!pending && !report && <AnalysisState>Use Check Reputation to retrieve a report.</AnalysisState>}
           {!pending && report?.error && <ErrorNotice message={report.error} />}
-          {!pending && report?.status === 'no_data' && <p className="pending">No records found for this hostname. This does not establish that it is safe.</p>}
+          {!pending && report?.status === 'no_data' && <AnalysisState>No records found for this hostname. This does not establish that it is safe.</AnalysisState>}
           {!pending && report?.status === 'ok' && (
             <>
               <div className="info-grid">

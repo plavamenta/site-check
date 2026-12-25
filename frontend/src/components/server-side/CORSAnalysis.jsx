@@ -1,3 +1,5 @@
+import { useCheckAllStep } from '../../hooks/useCheckAll'
+import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../api/client'
@@ -23,6 +25,8 @@ export default function CORSAnalysis({ domain, targetURL, onReport }) {
   const [report, setReport] = useState(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(null)
+  useCheckAllStep('cors', () => check(), { busy: pending })
+  useAnalysisCheck('server-side', 'cors', report, { loading: pending, error })
   const activeRequest = useRef(null)
 
   useEffect(() => () => activeRequest.current?.abort(), [])

@@ -1,3 +1,7 @@
+import { useCheckAll, useCheckAllStep } from '../../hooks/useCheckAll'
+import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
+import AnalysisState from '../shared/AnalysisState'
+import { lastAnalysisTime, summarizeStoredReports } from '../../utils/analysisStatus'
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
@@ -7,7 +11,6 @@ import { buildHostExport, toCSV } from '../../utils/resultExport'
 import { saveFile } from '../../utils/saveFile'
 import { loadDiscoveryInventory } from '../../api/subdomains'
 import { useSubdomainDiscovery } from '../../hooks/useSubdomainDiscovery'
-import '../../styles/editorial-table-exports.css'
 import DeliveryIndicators from '../shared/DeliveryIndicators'
 import {
   hostDeliveryIndicators, matchesDeliveryFilter, deliverySearchText
@@ -124,10 +127,54 @@ function Subdomains({ domain }) {
   const cnameCount = collected.filter(row => row.cname).length
   const resolvedCount = checked.filter(item => item.status === 'Resolved').length
   const danglingCount = collected.filter(row => row.cname?.status === 'potential_dangling').length
-  const disabled = Boolean(busy) || wildcard.loading || discoveryPage.refreshing
+  const batch = useCheckAll()
+  const disabled = Boolean(busy) || wildcard.loading || discoveryPage.refreshing || batch?.running
   const bulkRunning = busy === 'all'
   const bulkStopping = bulkProgress?.status === 'stopping'
   const loadingPage = !localMode && discoveryPage.loading
+
+  const discovering = discoveryPage.refreshing || (!report && discoveryPage.loading)
+  useAnalysisCheck('discovery', 'subfinder', report, { loading: discovering, error: discoveryPage.error, detail: report ? report.total_found + ' hostnames' + (discoveryPage.error ? ' · previous snapshot' : '') : null })
+  const dnsIncomplete = checked.some(item => !['Resolved', 'NXDOMAIN', 'No A/AAAA'].includes(item.status) || Object.keys(item.errors || {}).length)
+  useAnalysisCheck('discovery', 'verification', null, {
+    status: busy && !['export', 'batch-cname'].includes(busy) ? 'checking' : checked.length ? (dnsIncomplete ? 'partial' : 'observed') : error ? 'error' : 'not_checked',
+    checkedAt: lastAnalysisTime(checked.map(item => item.verified_at || item.checked_at)),
+    detail: checked.length ? checked.length + ' checked · ' + resolvedCount + ' resolved' : null
+  })
+  useAnalysisCheck('discovery', 'wildcard', wildcard.report, { loading: wildcard.loading, error: wildcard.error })
+  useAnalysisCheck('discovery', 'cname', null, { ...summarizeStoredReports(cnameReports), ...(busy && !['all', 'page', 'export'].includes(busy) ? { status: 'checking' } : {}), detail: cnameCount ? cnameCount + ' inspected' : null })
+
+  // Check all is deliberately limited to the currently displayed page.
+  const visibleNames = visible.map(row => row.hostname)
+  useCheckAllStep('subfinder', null, { busy: loadingPage || discovering,
+    skipReason: !report || discoveryPage.error ? (discoveryPage.error || 'No discovery snapshot') : null })
+  useCheckAllStep('verification', () => analyze(visibleNames), { busy: Boolean(busy) || loadingPage || wildcard.loading,
+    skipReason: !visibleNames.length ? 'No visible hostnames' : null })
+  useCheckAllStep('wildcard', wildcard.check, { busy: wildcard.loading || Boolean(busy) })
+  useCheckAllStep('cname', () => inspectVisibleCNAME(visibleNames), { busy: Boolean(busy) || loadingPage || wildcard.loading,
+    skipReason: !visibleNames.length ? 'No visible hostnames' : null })
+
+  async function inspectVisibleCNAME(names) {
+    if (requestRef.current || wildcard.loading) return
+    const hostnames = [...new Set(names.map(normalizeHostname))]
+      .filter(name => name !== scope && inScope(name, scope)).slice(0, PAGE_SIZE)
+    if (!hostnames.length) return
+    const controller = new AbortController()
+    requestRef.current = controller
+    setBusy('batch-cname')
+    rememberSources(hostnames, remote?.details || discoverySources)
+    try {
+      for (const name of hostnames) {
+        if (controller.signal.aborted) break
+        await inspectCNAME(name, controller.signal)
+      }
+    } finally {
+      if (requestRef.current === controller) {
+        requestRef.current = null
+        setBusy(null)
+      }
+    }
+  }
 
   function rememberSources(names, details) {
     const entries = names.filter(name => Object.hasOwn(details || {}, name))
@@ -376,9 +423,9 @@ function Subdomains({ domain }) {
           </details>
         </>
       )}
-      {!localMode && discoveryPage.loading && <p className="pending" role="status">
-        {report ? 'Loading discovery results…' : 'Discovering subdomains using Subfinder…'}
-      </p>}
+      {discovering ? <AnalysisState kind="loading" progress detail="Querying passive discovery providers. This can take a moment.">
+        Subfinder discovery in progress…
+      </AnalysisState> : !localMode && discoveryPage.loading && <AnalysisState kind="loading">Loading discovery results…</AnalysisState>}
       {!localMode && discoveryPage.error && <ErrorNotice message={discoveryPage.error} />}
 
       <div className="subdomain-controls discovery-filters" style={{ flexWrap: 'wrap' }}>
@@ -485,7 +532,7 @@ function Subdomains({ domain }) {
       {wildcard.error && <ErrorNotice message={wildcard.error} />}
 
       {wildcard.loading && (
-        <p className="pending">Checking DNS responses for synthetic names...</p>
+        <AnalysisState kind="loading">Checking DNS responses for synthetic names…</AnalysisState>
       )}
 
       {wildcard.report && (
@@ -546,7 +593,7 @@ function Subdomains({ domain }) {
 
       {error && <ErrorNotice message={error} />}
       {busy && !bulkRunning && <p className="pending" role="status">
-        {busy === 'page' ? 'Verifying visible DNS records…' : busy === 'export' ? 'Preparing complete inventory export…' : 'Analyzing ' + busy + '…'}
+        {busy === 'batch-cname' ? 'Inspecting CNAME records for visible hostnames…' : busy === 'page' ? 'Verifying visible DNS records…' : busy === 'export' ? 'Preparing complete inventory export…' : 'Analyzing ' + busy + '…'}
       </p>}
 
       <div className="dns-verification-summary">
@@ -617,7 +664,7 @@ function Subdomains({ domain }) {
           </tbody>
         </table>
       </div>
-      {(localMode || remote) && !matchingCount && <p className="pending">No matching hostnames found.</p>}
+      {(localMode || remote) && !matchingCount && <AnalysisState>No matching hostnames found.</AnalysisState>}
 
       {matchingCount > 0 && (
 
@@ -627,7 +674,7 @@ function Subdomains({ domain }) {
             className="pagination-arrow pagination-prev"
             aria-label="Previous page"
             title="Previous page"
-            disabled={currentPage === 1}
+            disabled={batch?.running || currentPage === 1}
             onClick={() => setPage(currentPage - 1)}
           />
 
@@ -638,9 +685,11 @@ function Subdomains({ domain }) {
               type="text"
               inputMode="numeric"
               aria-label="Go to page"
+              disabled={batch?.running}
               defaultValue={currentPage}
               onFocus={(e) => e.target.select()}
               onBlur={(e) => {
+                if (batch?.running) return
                 const value = Number(e.target.value)
                 const nextPage =
                   Number.isInteger(value) && e.target.value.trim()
@@ -665,7 +714,7 @@ function Subdomains({ domain }) {
             className="pagination-arrow pagination-next"
             aria-label="Next page"
             title="Next page"
-            disabled={currentPage === totalPages}
+            disabled={batch?.running || currentPage === totalPages}
             onClick={() => setPage(currentPage + 1)}
           />
         </div>

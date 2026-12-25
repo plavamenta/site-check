@@ -1,3 +1,5 @@
+import { useAnalysisCheck, useTabAnalysis } from '../hooks/useAnalysisStatus'
+import { LastAnalysis } from '../components/shared/WorkspaceOverview'
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router'
 
@@ -10,7 +12,6 @@ import URLScan from '../components/reputation/URLScan'
 import ThreatFox from '../components/reputation/ThreatFox'
 import RelatedIndicators from '../components/reputation/RelatedIndicators'
 
-import '../styles/editorial-reputation.css'
 
 function ReputationDashboard({ domain }) {
   const [consent, setConsent] = useState(false)
@@ -33,6 +34,15 @@ function ReputationDashboard({ domain }) {
     checking,
     checkReputation
   } = useReputation(domain, consent)
+
+  useAnalysisCheck('reputation', 'virustotal-domain', virusTotal.reports.domain, { loading: virusTotal.pending === 'domain' })
+  useAnalysisCheck('reputation', 'virustotal-url', virusTotal.reports.url, { loading: virusTotal.pending === 'url' })
+  useAnalysisCheck('reputation', 'abuse', abuse.report, { loading: abuse.pending })
+  useAnalysisCheck('reputation', 'urlhaus', urlhaus.report, { loading: urlhaus.pending })
+  useAnalysisCheck('reputation', 'urlscan', urlscan.report, { loading: urlscan.pending })
+  useAnalysisCheck('reputation', 'threatfox', threatfox.report, { loading: threatfox.pending })
+  useAnalysisCheck('reputation', 'threatfox-ip', threatfoxIP.report, { loading: threatfoxIP.pending })
+  const analysis = useTabAnalysis('reputation')
 
   // Scroll only after React has rendered the expanded panel.
   useEffect(() => {
@@ -90,8 +100,9 @@ function ReputationDashboard({ domain }) {
 
   return (
     <div className="reputation-page" ref={pageRef}>
-      <section className="panel">
+      <section className="panel reputation-summary">
         <h3>Intelligence Summary</h3>
+        <LastAnalysis value={analysis.lastChecked} />
 
         <label className="rep-consent">
           <input

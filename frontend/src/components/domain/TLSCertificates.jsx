@@ -98,7 +98,7 @@ function TLSCertificates({ domain, endpoints, loading, error, checkedAt }) {
   ]
 
   return (
-    <DomainPanel title="SSL/TLS Certificates" accent="#F9D66D"
+    <DomainPanel anchor="domain-tls" title="SSL/TLS Certificates" accent="#F9D66D"
       indicator={!loading && <ExpirationBadge status={expirySummary.status}
         count={expirySummary.count || null} />}>
       <div className="domain-inner-content">

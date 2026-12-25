@@ -1,13 +1,11 @@
 import ErrorNotice from './ErrorNotice'
 import { switchTargetScheme } from '../../utils/analysisTarget'
-import '../../styles/editorial-server-side.css'
 function TargetURLPanel({
   targetURL,
   onTargetChange,
   loading,
   error,
   onCheck,
-  scopeNotice,
   inputType = 'url',
   children
 }) {
@@ -80,9 +78,7 @@ function TargetURLPanel({
           Enter a URL belonging to the selected hostname.
         </p>
 
-        <p className="web-scope-notice">
-          {scopeNotice}
-        </p>
+
 
         {error && <ErrorNotice message={error} />}
         {children}

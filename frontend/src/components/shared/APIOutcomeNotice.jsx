@@ -1,3 +1,4 @@
+import AnalysisState from './AnalysisState'
 import ErrorNotice from './ErrorNotice'
 
 const LABELS = {
@@ -17,7 +18,7 @@ export default function APIOutcomeNotice({ report }) {
   )
   return (
     <div className="data-source" role="status">
-      <strong>{LABELS[api.status]}</strong>
+      {api.status === 'no_data' ? <AnalysisState>{LABELS[api.status]}</AnalysisState> : <strong>{LABELS[api.status]}</strong>}
       {api.error && <ErrorNotice message={api.error.message} />}
       {warnings.length > 0 && (
         <ul>

@@ -1,11 +1,11 @@
+import AnalysisState from './AnalysisState'
+
 export default function ErrorNotice({ message }) {
   if (typeof message !== 'string' || !message.trim()) {
     return null
   }
 
   return (
-    <p className="error-notice" role="alert">
-      {message}
-    </p>
+    <AnalysisState kind="error">{message}</AnalysisState>
   )
 }

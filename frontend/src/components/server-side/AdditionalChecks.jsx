@@ -1,3 +1,6 @@
+import { useCheckAllStep } from '../../hooks/useCheckAll'
+import AnalysisState from '../shared/AnalysisState'
+import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../api/client'
@@ -7,6 +10,8 @@ function CheckActions({ domain, endpoint, report, onReport, label }) {
   const request = useRef(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(null)
+  useCheckAllStep(endpoint === 'public-documents' ? 'documents' : 'tls', () => check(), { busy: pending })
+  useAnalysisCheck('server-side', endpoint === 'public-documents' ? 'documents' : 'tls', report, { loading: pending, error })
   useEffect(() => () => request.current?.abort(), [])
   async function check(refresh = false) {
     if (request.current) return
@@ -31,6 +36,7 @@ function CheckActions({ domain, endpoint, report, onReport, label }) {
         <button type="button" className="web-check-button" disabled={pending} onClick={() => check()}>{pending ? 'Checking…' : label}</button>
         <button type="button" className="web-refresh" title="Refresh check" aria-label="Refresh check" disabled={pending || !report} onClick={() => check(true)}>↻</button>
       </div>
+      {pending && <AnalysisState kind="loading">Running check…</AnalysisState>}
       {error && <ErrorNotice message={error} />}
       <APIOutcomeNotice report={report} />
       {report?.checked_at && <p className="data-source">Checked: {new Date(report.checked_at).toLocaleString()} · {report.cached ? 'Cached result' : 'Live check'}</p>}

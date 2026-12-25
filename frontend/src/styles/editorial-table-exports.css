@@ -51,7 +51,7 @@
 
 /* One unique accent for each server-side dropdown.
    --panel-accent is the variable used by ServerSidePanel's border and toggle. */
-.editorial-dashboard .web-security-page .web-dropdown.web-overview { --panel-accent: #A69CE8; }
+.editorial-dashboard .web-security-page .web-dropdown.web-overview { --panel-accent: #B2A0E8; }
 .editorial-dashboard .web-security-page .web-dropdown.web-information { --panel-accent: #F38C9B; }
 .editorial-dashboard .web-security-page .web-dropdown.web-cookies { --panel-accent: #F2D479; }
 .editorial-dashboard .web-security-page .web-dropdown.web-headers { --panel-accent: #66D9C7; }

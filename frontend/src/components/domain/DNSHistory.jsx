@@ -1,3 +1,5 @@
+import { useCheckAllStep } from '../../hooks/useCheckAll'
+import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import { useState } from 'react'
 import { useDomainHistory } from '../../hooks/useDomainHistory'
 import { currentDNSMatch, filterHistory } from '../../utils/history'
@@ -15,6 +17,8 @@ const MATCH = {
 export default function DNSHistory({ domain, domainData }) {
   const state = useDomainHistory(domain, 'dns-history', 'resolutions')
   const { report } = state
+  useCheckAllStep('history', () => state.lookup(), { busy: state.pending })
+  useAnalysisCheck('general', 'history', report, { loading: state.pending, error: state.error })
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
   const rows = (report?.resolutions || []).map(row => ({
@@ -61,7 +65,7 @@ export default function DNSHistory({ domain, domainData }) {
     </>}
     <p className="data-source">
       Observed dates are provider observations, not DNS change dates or continuous validity intervals.
-      A current DNS match only means an address was also seen in the current SiteCheck lookup.
+      A current DNS match only means an address was also seen in the current lookup in Site/Check.
       This is IP resolution history, not a full history of all DNS record types.
     </p>
   </div>

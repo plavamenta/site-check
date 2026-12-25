@@ -1,3 +1,4 @@
+import AnalysisState from '../shared/AnalysisState'
 import ErrorNotice from '../shared/ErrorNotice'
 import { formatDateTime } from '../../utils/formatters'
 import { providerEvents, formatEvidenceDate } from '../../utils/reputationEvidence'
@@ -46,10 +47,10 @@ export default function URLScan({ expanded, onToggle, report, pending, consent, 
               </svg>
             </button>
           </div>
-          {pending && <p className="pending">Retrieving historical scans…</p>}
-          {!pending && !report && <p className="pending">Use Check Reputation to retrieve a report.</p>}
+          {pending && <AnalysisState kind="loading">Retrieving historical scans…</AnalysisState>}
+          {!pending && !report && <AnalysisState>Use Check Reputation to retrieve a report.</AnalysisState>}
           {!pending && report?.error && <ErrorNotice message={report.error} />}
-          {!pending && report?.status === 'no_data' && <p className="pending">No matching public scans found.</p>}
+          {!pending && report?.status === 'no_data' && <AnalysisState>No matching public scans found.</AnalysisState>}
           {!pending && report?.status === 'ok' && (
             <>
               <div className="info-grid">

@@ -1,3 +1,6 @@
+import CheckAllProvider from '../context/CheckAllProvider'
+import { useCheckAll, useCheckAllStep } from '../hooks/useCheckAll'
+import { useAnalysisCheck } from '../hooks/useAnalysisStatus'
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import APIOutcomeNotice from '../components/shared/APIOutcomeNotice'
@@ -15,9 +18,6 @@ import CORSAnalysis from '../components/server-side/CORSAnalysis'
 import CORSPreflight from '../components/server-side/CORSPreflight'
 import ResponsePolicies from '../components/server-side/ResponsePolicies'
 import { InformationDisclosure, ProtocolAndHSTS } from '../components/server-side/ResponseInsights'
-import '../styles/editorial-server-side.css'
-import '../styles/editorial-response-insights.css'
-import '../styles/editorial-final-analysis.css'
 import { PublicDocuments, TLSCapabilities } from '../components/server-side/AdditionalChecks'
 import { validateTargetURL } from '../hooks/useServerSecurity'
 
@@ -31,12 +31,15 @@ function ServerSideDashboard({ domain }) {
     checkSecurity
   } = useServerSecurity(domain)
 
+  const batch = useCheckAll()
+  useCheckAllStep('headers', () => checkSecurity(), { busy: loading })
   const [supplemental, setSupplemental] = useState({})
   function updateReport(key, data) {
     setSupplemental(previous => ({ ...previous, [key]: data }))
   }
 
   function changeTarget(value) {
+    batch?.resetSummary()
     setTargetURL(value)
     setSupplemental(previous => ({ ...previous, cors: null, preflight: null }))
   }
@@ -46,6 +49,13 @@ function ServerSideDashboard({ domain }) {
   const currentResult = selected && result?.requested_path === (selected.pathname || '/') &&
     result?.requested_scheme === selected.protocol.slice(0, -1) ? result : null
 
+  useAnalysisCheck('server-side', 'headers', currentResult, { loading, error,
+    status: !loading && !error && currentResult && !currentResult.security_headers && currentResult.api?.status === 'ok' ? 'unavailable' : undefined
+  })
+  const redirects = currentResult?.https_redirects
+  useAnalysisCheck('server-side', 'redirects', redirects, { loading, checkedAt: currentResult?.api?.checked_at,
+    status: !loading && redirects ? (redirects.https?.completed && redirects.http?.completed ? 'observed' : 'partial') : undefined
+  })
   const [expandedPanels, setExpandedPanels] = useState({
     headers: false,
     cookies: false,
@@ -81,7 +91,7 @@ function ServerSideDashboard({ domain }) {
       <SecurityTarget
         targetURL={targetURL}
         onTargetChange={changeTarget}
-        loading={loading}
+        loading={loading || batch?.running}
         error={error}
         onCheck={checkSecurity}
       />
@@ -96,7 +106,7 @@ function ServerSideDashboard({ domain }) {
       )}
 
       <ServerSidePanel
-        title="Security Overview"
+        title="Server-Side Security Overview"
         accent="overview"
         defaultExpanded={true}
       >
@@ -106,6 +116,7 @@ function ServerSideDashboard({ domain }) {
           result={currentResult}
           loading={loading}
           onOpen={openPanel}
+          checkDisabled={!selected}
         />
       </ServerSidePanel>
 
@@ -182,5 +193,5 @@ function ServerSideDashboard({ domain }) {
 export default function ServerSide() {
   const { domain } = useParams()
 
-  return <ServerSideDashboard key={domain} domain={domain} />
+  return <CheckAllProvider key={domain} tab="server-side"><ServerSideDashboard domain={domain} /></CheckAllProvider>
 }

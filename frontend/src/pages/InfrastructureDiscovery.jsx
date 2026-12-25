@@ -1,3 +1,10 @@
+import CheckAllProvider from '../context/CheckAllProvider'
+import { useCheckAllStep } from '../hooks/useCheckAll'
+import { useAnalysisCheck } from '../hooks/useAnalysisStatus'
+import WorkspaceOverview from '../components/shared/WorkspaceOverview'
+import AnalysisState from '../components/shared/AnalysisState'
+import { buildCollectedHostInventory } from '../utils/hostInventory'
+import { reportStatus } from '../utils/analysisStatus'
 import APIOutcomeNotice from '../components/shared/APIOutcomeNotice'
 import ErrorNotice from '../components/shared/ErrorNotice'
 import { useState, useEffect } from 'react'
@@ -10,9 +17,6 @@ import DomainPanel from '../components/domain/DomainPanel'
 import { getDiscovery } from '../api/discovery'
 import CloudStorage from '../components/discovery/CloudStorage'
 
-import '../styles/editorial-domain.css'
-import '../styles/editorial-discovery.css'
-import '../styles/editorial-final-analysis.css'
 
 function DiscoveryWorkspace({ domain }) {
 
@@ -46,6 +50,18 @@ function DiscoveryWorkspace({ domain }) {
 
   const loading = !current
   const addresses = current?.data?.public_addresses || []
+  useCheckAllStep('addresses', null, { busy: loading, skipReason: current?.error })
+  useCheckAllStep('reverse', null, { enabled: Boolean(current?.error), skipReason: 'No successful public IP lookup' })
+  const { discovery, manualHostnames, verification, cnameReports, discoverySources } = useNetworkInventory()
+  const collected = buildCollectedHostInventory(domain, manualHostnames, verification, cnameReports, discoverySources)
+  const checked = collected.filter(row => row.dns)
+  const resolved = checked.filter(row => row.dns.status === 'Resolved')
+  const cname = collected.filter(row => row.cname)
+  const dangling = cname.filter(row => row.cname.status === 'potential_dangling')
+  const report = discovery?.domain === domain ? discovery.data : null
+  const usableDiscovery = ['observed', 'partial', 'no_data'].includes(reportStatus(report))
+  useAnalysisCheck('discovery', 'addresses', current?.data, { loading, error: current?.error, detail: current?.data ? addresses.length + ' public addresses' : null })
+
 
   return (
     <div className="infrastructure-discovery">
@@ -53,17 +69,23 @@ function DiscoveryWorkspace({ domain }) {
       <APIOutcomeNotice report={current?.data} />
       {current?.error && <ErrorNotice message={current.error} />}
 
-      <p className="panel-description">
-        Discover subdomains, associated hosts
-        and related network infrastructure.
-      </p>
+
+      <WorkspaceOverview tab="discovery" title="Infrastructure Discovery Security Overview" target={domain}
+        metrics={[
+          { label: 'Discovered hostnames', value: usableDiscovery ? report?.total_found : null },
+          { label: 'DNS checked', value: checked.length || null },
+          { label: 'Resolved hostnames', value: checked.length ? resolved.length : null },
+          { label: 'Potential dangling CNAMEs', value: cname.length ? dangling.length : null, tone: dangling.length ? 'sitecheck-warning' : 'sitecheck-info' }
+        ]}
+        findings={dangling.map(row => ({ severity: 'Review', title: 'Potential dangling CNAME', detail: row.hostname, panel: 'discovery-subdomains' }))}
+        notice="Check all verifies at most 15 visible subdomains, checks the selected public IP, and runs both storage methods. Reverse IP DNS verification and Verify all remain manual." />
 
       {/* ==================== SUBDOMAIN DISCOVERY ==================== */}
 
       <DomainPanel
         key={`subdomain-panel-${domain}`}
-        title="Discovered Subdomains"
-        defaultExpanded
+        anchor="discovery-subdomains" title="Discovered Subdomains"
+        mountInitially
         accent="#66D9C7"
       >
         <Subdomains
@@ -76,13 +98,11 @@ function DiscoveryWorkspace({ domain }) {
 
       <DomainPanel
         key={`reverse-panel-${domain}`}
-        title="Reverse IP Lookup"
+        anchor="discovery-reverse" title="Reverse IP Lookup"
         accent="#84B8ED"
       >
         {loading ? (
-          <p className="pending">
-            Resolving IP addresses...
-          </p>
+          <AnalysisState kind="loading">Resolving IP addresses…</AnalysisState>
         ) : current?.error ? (
           <p className="data-source">Reverse IP lookup requires a successful public IP discovery.</p>
         ) : (
@@ -95,7 +115,7 @@ function DiscoveryWorkspace({ domain }) {
 
       <DomainPanel
         key={`cloud-storage-${domain}`}
-        title="Cloud Storage Discovery"
+        anchor="discovery-storage" title="Cloud Storage Discovery"
         accent="#F2D479"
       >
         <CloudStorage domain={domain} />
@@ -107,5 +127,5 @@ function DiscoveryWorkspace({ domain }) {
 
 export default function InfrastructureDiscovery() {
   const { scope } = useNetworkInventory()
-  return <DiscoveryWorkspace key={scope} domain={scope} />
+  return <CheckAllProvider key={scope} tab="discovery"><DiscoveryWorkspace domain={scope} /></CheckAllProvider>
 }

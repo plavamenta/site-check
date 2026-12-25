@@ -1,3 +1,6 @@
+import { useCheckAllStep } from '../../hooks/useCheckAll'
+import AnalysisState from '../shared/AnalysisState'
+import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import ErrorNotice from '../shared/ErrorNotice'
 import { apiRequest } from '../../api/client'
@@ -48,6 +51,8 @@ useEffect(() => {
   const data = current?.data
 
   const error = current?.error
+  useCheckAllStep('dns', null, { busy: loading, skipReason: error })
+  useAnalysisCheck('general', 'dns', data, { loading, error })
 
 
   function getStatusClass(status) {
@@ -117,9 +122,7 @@ useEffect(() => {
       </p>
 
       {loading && (
-        <p className="pending">
-          Retrieving DNS records...
-        </p>
+        <AnalysisState kind="loading">Retrieving DNS records...</AnalysisState>
       )}
 
       {error && (

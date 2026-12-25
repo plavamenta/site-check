@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { parseAnalysisTarget } from '../utils/analysisTarget'
 import { clearInventorySession } from '../utils/inventorySession'
-import '../styles/editorial-home.css'
 
 function Home() {
   const [url, setUrl] = useState('')
@@ -48,7 +47,7 @@ function Home() {
               <ellipse key={angle} cx="48" cy="48" rx="8" ry="43" transform={'rotate(' + angle + ' 48 48)'} />
             ))}
           </svg>
-          <h1 id="eh-title">SiteCheck<span>.</span></h1>
+          <h1 id="eh-title">Site/Check<span>.</span></h1>
           <p className="eh-tagline">LOOK BEYOND THE URL.</p>
           <p className="eh-description">Explore a website's infrastructure, reputation and security.</p>
         </section>
@@ -77,7 +76,10 @@ function Home() {
               <button type="submit">CHECK</button>
             </form>
             <p id="eh-hint" className={error ? 'eh-error' : 'eh-hint'} aria-live="polite">
-              {error || 'e.g. example.com — query parameters and fragments are ignored.'}
+              {error || 'e.g. example.com '}
+            </p>
+            <p className="eh-scope-note">
+              Lookups may send the target to external intelligence providers; some checks contact the target directly. 
             </p>
           </div>
         </section>
@@ -86,7 +88,7 @@ function Home() {
       </main>
 
       <footer className="eh-footer">
-        <span>SITECHECK / WEB INTELLIGENCE</span>
+        <span>SITE/CHECK / WEB INTELLIGENCE</span>
         <span>LOOK CLOSER.</span>
       </footer>
     </div>

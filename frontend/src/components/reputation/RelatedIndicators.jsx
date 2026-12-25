@@ -1,10 +1,11 @@
+import AnalysisState from '../shared/AnalysisState'
 import { useState } from 'react'
 import { collectRelatedIndicators, formatEvidenceDate } from '../../utils/reputationEvidence'
 
 const PAGE_SIZE = 15
 
 export default function RelatedIndicators({ reports }) {
-  const [expanded, setExpanded] = useState(true)
+  const [expanded, setExpanded] = useState(false)
   const [provider, setProvider] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -30,7 +31,7 @@ export default function RelatedIndicators({ reports }) {
         <p className="panel-description">
           Indicators observed in collected provider reports. A shared IP or historical reference is not proof of compromise or common ownership.
         </p>
-        {!rows.length ? <p className="pending">No indicator evidence collected yet.</p> : <>
+        {!rows.length ? <AnalysisState>No indicator evidence collected yet.</AnalysisState> : <>
           <div className="rep-actions">
             <input aria-label="Search related indicators" placeholder="Search indicators…" value={search}
               onChange={event => { setSearch(event.target.value); setPage(1) }} />
@@ -60,7 +61,7 @@ export default function RelatedIndicators({ reports }) {
               })}</tbody>
             </table>
           </div>
-          {!matching.length && <p className="pending">No matching indicators.</p>}
+          {!matching.length && <AnalysisState>No matching indicators.</AnalysisState>}
           {totalPages > 1 && <div className="pagination">
             <button className="pagination-arrow pagination-prev" type="button" aria-label="Previous indicator page"
               disabled={current === 1} onClick={() => setPage(current - 1)} />

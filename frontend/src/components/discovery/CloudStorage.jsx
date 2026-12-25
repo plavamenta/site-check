@@ -1,3 +1,6 @@
+import { useCheckAll, useCheckAllStep } from '../../hooks/useCheckAll'
+import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
+import AnalysisState from '../shared/AnalysisState'
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import { useEffect, useId, useRef, useState } from 'react'
 import { apiRequest } from '../../api/client'
@@ -39,26 +42,35 @@ export default function CloudStorage({ domain }) {
   const [method, setMethod] = useState('dns')
   const [reports, setReports] = useState({})
   const [errors, setErrors] = useState({})
-  const [loading, setLoading] = useState(false)
+  const [activeMode, setActiveMode] = useState(null)
+  const loading = activeMode !== null
+  const batch = useCheckAll()
   const requestRef = useRef(null)
   const methodId = useId()
 
   const report = reports[method]
   const error = errors[method]
   const selected = METHODS[method]
+  useAnalysisCheck('discovery', 'storage-dns', reports.dns, { loading: activeMode === 'dns', error: errors.dns })
+  useAnalysisCheck('discovery', 'storage-content', reports.content, { loading: activeMode === 'content', error: errors.content })
 
   useEffect(() => {
     return () => requestRef.current?.abort()
   }, [])
 
-  async function checkHostname(event) {
-    event.preventDefault()
+  useCheckAllStep('storage-dns', () => runStorageCheck('dns'), { busy: loading })
+  useCheckAllStep('storage-content', () => runStorageCheck('content'), { busy: loading })
 
+  function checkHostname(event) {
+    event.preventDefault()
+    return runStorageCheck(method)
+  }
+
+  async function runStorageCheck(mode) {
     if (requestRef.current) return
 
     const target = hostname.trim().toLowerCase().replace(/\.$/, '')
     const scope = domain.toLowerCase().replace(/\.$/, '')
-    const mode = method
 
     setReports(previous => ({ ...previous, [mode]: null }))
     setErrors(previous => ({ ...previous, [mode]: null }))
@@ -73,7 +85,7 @@ export default function CloudStorage({ domain }) {
 
     const controller = new AbortController()
     requestRef.current = controller
-    setLoading(true)
+    setActiveMode(mode)
 
     try {
       const base = `/api/cloud-storage/${encodeURIComponent(domain)}`
@@ -113,7 +125,7 @@ export default function CloudStorage({ domain }) {
       if (requestRef.current === controller) {
         requestRef.current = null
         if (!controller.signal.aborted) {
-          setLoading(false)
+          setActiveMode(null)
         }
       }
     }
@@ -173,7 +185,7 @@ export default function CloudStorage({ domain }) {
           id={methodId}
           className="dns-resolver-select"
           value={method}
-          disabled={loading}
+          disabled={loading || batch?.running}
           onChange={event => setMethod(event.target.value)}
         >
           {Object.entries(METHODS).map(([key, item]) => (
@@ -203,13 +215,13 @@ export default function CloudStorage({ domain }) {
           spellCheck={false}
           required
           maxLength={254}
-          disabled={loading}
+          disabled={loading || batch?.running}
         />
 
         <button
           type="submit"
           className="verify-button"
-          disabled={loading || !hostname.trim()}
+          disabled={loading || batch?.running || !hostname.trim()}
         >
           {loading ? 'Checking...' : selected.button}
         </button>
@@ -218,7 +230,7 @@ export default function CloudStorage({ domain }) {
       {error && <ErrorNotice message={error} />}
 
       {loading && (
-        <p className="pending" role="status">{selected.pending}</p>
+        <AnalysisState kind="loading">{METHODS[activeMode].pending}</AnalysisState>
       )}
 
       <APIOutcomeNotice report={report} />

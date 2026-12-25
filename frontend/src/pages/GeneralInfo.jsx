@@ -1,3 +1,9 @@
+import CheckAllProvider from '../context/CheckAllProvider'
+import { useCheckAllStep } from '../hooks/useCheckAll'
+import { useAnalysisCheck } from '../hooks/useAnalysisStatus'
+import WorkspaceOverview from '../components/shared/WorkspaceOverview'
+import AnalysisState from '../components/shared/AnalysisState'
+import { expirationStatus, endpointExpirySummary } from '../utils/expiration'
 import APIOutcomeNotice from '../components/shared/APIOutcomeNotice'
 import ErrorNotice from '../components/shared/ErrorNotice'
 import { useParams } from 'react-router'
@@ -11,18 +17,50 @@ import DomainPanel from '../components/domain/DomainPanel'
 import CertificateHistory from '../components/domain/CertificateHistory'
 import DNSHistory from '../components/domain/DNSHistory'
 
-import '../styles/editorial-domain.css'
 
-function GeneralInfo() {
+function GeneralWorkspace() {
   const { domain } = useParams()
   const { data, loading, error } = useDomainInfo()
+  useCheckAllStep('base', null, { busy: loading, skipReason: error || (!loading && !data ? 'No domain data available' : null) })
 
+  const registration = data?.registration
+  const expiry = expirationStatus(registration?.error ? null : registration?.expiration_date, Date.parse(data?.api?.checked_at))
+  const endpoints = data?.endpoints || []
+  const certificates = endpoints.filter(item => item.ssl?.certificate_present || item.ssl?.fingerprint_sha256 || item.ssl?.expiration_date)
+  const verified = certificates.filter(item => item.ssl?.valid === true)
+  const assessed = certificates.filter(item => typeof item.ssl?.valid === 'boolean')
+  const expiryEntries = endpointExpirySummary(certificates, Date.parse(data?.api?.checked_at)).entries
+  const expiring = expiryEntries.filter(item => ['expired', 'critical', 'soon'].includes(item.status))
+  const findings = [
+    ...(['expired', 'critical', 'soon'].includes(expiry.status) ? [{
+      severity: 'Warning', title: 'Domain expiration', detail: expiry.status === 'expired' ? 'Reported registration expiration has passed.' : 'Reported registration expires in ' + expiry.days + ' days.', panel: 'domain-registration'
+    }] : []),
+    ...expiring.map(item => ({
+      severity: 'Warning', title: 'Certificate expiration', detail: item.ip + ': ' + (item.status === 'expired' ? 'Expired' : item.days + ' days remaining'), panel: 'domain-tls'
+    })),
+    ...certificates.filter(item => item.ssl?.valid === false && !item.ssl?.expired).map(item => ({
+      severity: 'Review', title: 'Certificate validation failed', detail: item.ip, panel: 'domain-tls'
+    }))
+  ]
+  useAnalysisCheck('general', 'registration', registration, { loading, error, status: loading ? 'checking' : error ? 'error' : registration?.error ? 'unavailable' : registration?.registration_date || registration?.expiration_date || registration?.registrar ? 'observed' : registration ? 'unavailable' : 'not_checked', checkedAt: data?.api?.checked_at })
+  useAnalysisCheck('general', 'tls', null, {
+    status: loading ? 'checking' : error ? 'error' : certificates.length ? (certificates.length < endpoints.length || assessed.length < certificates.length ? 'partial' : 'observed') : data ? 'unavailable' : 'not_checked',
+    checkedAt: data?.api?.checked_at, detail: certificates.length ? certificates.length + ' certificate endpoints' : null
+  })
   return (
     <div className="general-info">
 
-      {loading && <p>Retrieving domain information...</p>}
+      {loading && <AnalysisState kind="loading">Retrieving domain information…</AnalysisState>}
       {error && <ErrorNotice message={error} />}
       <APIOutcomeNotice report={data} />
+
+      <WorkspaceOverview tab="general" title="Domain Intelligence Security Overview" target={domain}
+        metrics={[
+          { label: 'Domain days remaining', value: expiry.days },
+          { label: 'Certificate endpoints', value: data && endpoints.length ? certificates.length : null },
+          { label: 'Verified TLS endpoints', value: assessed.length ? verified.length : null },
+          { label: 'Expiring / expired certificates', value: expiryEntries.some(item => item.days != null) ? expiring.length : null, tone: expiring.length ? 'sitecheck-warning' : 'sitecheck-info' }
+        ]} findings={findings} />
 
       <DomainRegistration
         registration={data?.registration}
@@ -39,22 +77,22 @@ function GeneralInfo() {
         error={error}
       />
 
-      <DomainPanel title="Certificate Transparency History" accent="#E8BB7D">
+      <DomainPanel anchor="domain-ct" title="Certificate Transparency History" accent="#E8BB7D">
         <CertificateHistory key={domain} domain={domain} />
       </DomainPanel>
 
-      <DomainPanel title="DNS Records" accent="#91C995" nested>
+      <DomainPanel anchor="domain-dns" title="DNS Records" accent="#91C995" nested>
         <DNSRecords
           key={`dns-records-${domain}`}
           domain={domain}
         />
       </DomainPanel>
 
-      <DomainPanel title="Historical DNS Resolutions" accent="#84B8ED">
+      <DomainPanel anchor="domain-history" title="Historical DNS Resolutions" accent="#84B8ED">
         <DNSHistory key={domain} domain={domain} domainData={data} />
       </DomainPanel>
 
-      <DomainPanel title="DNS Security" accent="#F38C9B" nested>
+      <DomainPanel anchor="domain-dns-security" title="DNS Security" accent="#F38C9B" nested>
         <DNSSecurity
           key={`dns-security-${domain}`}
           domain={domain}
@@ -64,4 +102,7 @@ function GeneralInfo() {
   )
 }
 
-export default GeneralInfo
+export default function GeneralInfo() {
+  const { domain } = useParams()
+  return <CheckAllProvider key={domain} tab="general"><GeneralWorkspace /></CheckAllProvider>
+}

@@ -1,7 +1,10 @@
+import { useCheckAll, useCheckAllStep } from '../../hooks/useCheckAll'
+import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
+import AnalysisState from '../shared/AnalysisState'
+import { summarizeStoredReports } from '../../utils/analysisStatus'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { apiRequest } from '../../api/client'
 import { useNetworkInventory } from '../../hooks/useNetworkInventory'
-import '../../styles/editorial-infrastructure-mapping.css'
 import { Link, useLocation } from 'react-router'
 import { enrichInfrastructureGroups } from '../../utils/hostInventory'
 import DomainPanel from '../domain/DomainPanel'
@@ -38,7 +41,8 @@ function Values({ values, empty = '—' }) {
 
 function InfrastructureMapping({ rows = [], inventory = [], loading = false, exportData }) {
   const { state } = useLocation()
-  const { setBGPReports, setHostingReports } = useNetworkInventory()
+  const batch = useCheckAll()
+  const { setBGPReports, setHostingReports, hostingReports } = useNetworkInventory()
   const [progress, setProgress] = useState(null)
   const requestRef = useRef(null)
   const [mode, setMode] = useState('ip')
@@ -72,6 +76,10 @@ function InfrastructureMapping({ rows = [], inventory = [], loading = false, exp
   const hostnameCount = new Set(rows.flatMap(row => row.hostnames)).size
 
   const publicRows = rows.filter(row => row.addressScope === 'Public')
+  useAnalysisCheck('network', 'hosting', null, {
+    ...summarizeStoredReports(Object.fromEntries(publicRows.map(row => [row.ip, hostingReports[row.ip]]))),
+    ...(progress != null ? { status: 'checking' } : {})
+  })
   const remaining = publicRows.filter(row =>
     row.routingStatus === 'Not checked' || row.hostingStatus === 'Not checked'
   ).length
@@ -80,6 +88,9 @@ function InfrastructureMapping({ rows = [], inventory = [], loading = false, exp
   ).length
   const nextBatch = selectEnrichmentBatch(rows)
   const retryBatch = selectEnrichmentBatch(rows, true)
+  useCheckAllStep('hosting', nextBatch.length || retryBatch.length
+    ? () => checkBatch(nextBatch.length ? nextBatch : retryBatch) : null,
+    { busy: loading || progress != null, skipReason: !publicRows.length ? 'No public IP available' : null })
 
   useEffect(() => () => {
     requestRef.current?.abort()
@@ -143,7 +154,7 @@ function InfrastructureMapping({ rows = [], inventory = [], loading = false, exp
   }
 
   return (
-    <DomainPanel title="Infrastructure Mapping" accent="#F2D479">
+    <DomainPanel anchor="network-mapping" title="Infrastructure Mapping" accent="#F2D479">
       <div className="domain-inner-content">
         <p className="panel-description">
           Group the selected domain and DNS-verified subdomains by IP address,
@@ -156,7 +167,7 @@ function InfrastructureMapping({ rows = [], inventory = [], loading = false, exp
           <div className="info-card"><span>Hostnames DNS-checked</span><strong>{verifiedCount}/{inventory.length}</strong></div>
         </div>
 
-        {loading && <p className="pending">Loading domain information...</p>}
+        {loading && <AnalysisState kind="loading">Loading domain information…</AnalysisState>}
 
         <p className="data-source">
           <Link to="../discovery" state={state}>Open Discovered Subdomains</Link>
@@ -168,13 +179,13 @@ function InfrastructureMapping({ rows = [], inventory = [], loading = false, exp
         {rows.length > 0 && (
           <>
             <div className="privacy-controls">
-              <button type="button" disabled={!!progress || !nextBatch.length}
+              <button type="button" disabled={!!progress || batch?.running || !nextBatch.length}
                 onClick={() => checkBatch(nextBatch)}>
                 {progress ? `Checking ${progress.done}/${progress.total}…`
                   : nextBatch.length ? `Check network details (${nextBatch.length} IPs)` : 'Network details checked'}
               </button>
               {failures > 0 && (
-                <button type="button" disabled={!!progress || !retryBatch.length}
+                <button type="button" disabled={!!progress || batch?.running || !retryBatch.length}
                   onClick={() => checkBatch(retryBatch)}>
                   Retry unavailable ({retryBatch.length})
                 </button>
