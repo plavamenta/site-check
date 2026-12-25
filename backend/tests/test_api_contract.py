@@ -13,7 +13,7 @@ from main import app
 from routers import discovery, dns, reputation, network, server_side, client_side, domain
 from schemas.api import ReportResponse
 from services.common.api_result import response, dns_comparison_outcome
-from services.dns.comparison_cache import DNSComparisonCache
+from services.dns.dns_comparison import create_comparison_cache
 
 KEYS = {"status", "target", "source", "checked_at", "cached", "data", "warnings", "error"}
 TIME = "2026-01-01T00:00:00+00:00"
@@ -225,10 +225,10 @@ def test_response_model_rejects_bad_dns_payload():
 
 
 def test_dns_cache_provenance_and_timestamp():
-    cache = DNSComparisonCache()
+    cache = create_comparison_cache()
     report = dns_report(ips=["8.8.8.8"])
-    first = cache.get_or_lookup("example.com", lambda _: report)
-    second = cache.get_or_lookup("example.com", lambda _: pytest.fail("Unexpected new lookup"))
+    first = cache.get_or_fetch("example.com", lambda: report)
+    second = cache.get_or_fetch("example.com", lambda: pytest.fail("Unexpected new lookup"))
     assert first["cached"] is False and second["cached"] is True
     assert first["checked_at"] == second["checked_at"]
 

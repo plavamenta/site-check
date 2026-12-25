@@ -4,7 +4,7 @@ import requests
 from datetime import datetime, timezone
 from urllib.parse import quote
 
-from services.reputation.cache import ReputationCache
+from services.reputation.cache import create_reputation_cache
 
 
 
@@ -92,7 +92,7 @@ def _fetch_virustotal_reputation(target: str, kind: str = "domain"):
     except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError):
         return {**result, "status": "error", "error": "VirusTotal lookup failed"}
 
-_cache = ReputationCache()
+_cache = create_reputation_cache()
 
 
 def get_virustotal_reputation(target: str, kind: str = "domain", refresh: bool = False):

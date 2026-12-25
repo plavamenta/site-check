@@ -7,11 +7,7 @@ from datetime import datetime, timezone
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from services.common.domains import DOMAIN_PATTERN
-from services.server_side.cache import (
-    CACHE_TTL,
-    get_cached_result,
-    set_cached_result,
-)
+from services.server_side.cache import CACHE, CACHE_TTL
 from services.server_side.document_connection import connect_document
 from services.server_side.http_client import (
     DEFAULT_PORTS,
@@ -473,14 +469,7 @@ def get_cors_analysis(domain, path="/", scheme="https", refresh=False):
     url = build_target(domain, path, scheme)
     cache_key = ("cors-v2", url)
 
-    if not refresh:
-        cached = get_cached_result(cache_key)
-        if cached is not None:
-            return {**cached, "cached": True, "cache_ttl": CACHE_TTL}
-
-    result = _run_cors_analysis(url)
-
-    if result["status"] == "ok":
-        set_cached_result(cache_key, result)
-
-    return {**result, "cached": False, "cache_ttl": CACHE_TTL}
+    result = CACHE.get_or_fetch(
+        cache_key, lambda: _run_cors_analysis(url), refresh=refresh
+    )
+    return {**result, "cache_ttl": CACHE_TTL}

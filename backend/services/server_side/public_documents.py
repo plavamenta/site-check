@@ -10,7 +10,7 @@ from services.server_side.http_client import (
     validate_destination, resolve_public_addresses, PublicHTTPSConnection
 )
 from services.server_side.document_connection import connect_document
-from services.server_side.cache import get_cached_result, set_cached_result
+from services.server_side.cache import CACHE
 
 MAX_BYTES = 256 * 1024
 MAX_REDIRECTS = 5
@@ -200,16 +200,14 @@ def inspect_document(hostname, kind):
 def get_public_documents(domain, refresh=False):
     domain = domain.lower().rstrip(".")
     key = ("public-documents-v1", domain)
-    if not refresh:
-        cached = get_cached_result(key)
-        if cached is not None:
-            return {**cached, "cached": True}
+    return CACHE.get_or_fetch(key, lambda: _fetch_public_documents(domain), refresh=refresh)
+
+
+def _fetch_public_documents(domain):
     kinds = ("security.txt", "robots.txt", "sitemap.xml")
     with ThreadPoolExecutor(max_workers=3) as executor:
         documents = list(executor.map(lambda kind: inspect_document(domain, kind), kinds))
     report = {"domain": domain, "checked_at": datetime.now(timezone.utc).isoformat(),
               "documents": documents, "cached": False,
               "status": "ok" if all(doc["status"] in {"present", "missing"} for doc in documents) else "partial"}
-    if report["status"] == "ok":
-        set_cached_result(key, report)
     return report

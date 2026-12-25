@@ -3,6 +3,7 @@
 import unittest
 from unittest.mock import patch
 
+from services.common.ttl_cache import TTLCache
 from services.server_side.header_analysis import (
     analyze_headers,
     summarize_headers,
@@ -253,22 +254,22 @@ class ResponseAccessTests(unittest.TestCase):
 
     def test_partial_results_are_not_cached(self):
         self.mock_response(429)
-        with patch.object(security_headers, "get_cached_result", return_value=None):
-            with patch.object(security_headers, "set_cached_result") as cache:
-                result = security_headers.get_security_headers("example.com")
-                self.assert_partial_without_analysis(result, "Rate limited")
-                self.assertFalse(result["cached"])
-                cache.assert_not_called()
+        cache = TTLCache(ttl=1200, max_entries=10, cacheable=lambda r: r["status"] == "ok")
+        with patch.object(security_headers, "CACHE", cache):
+            result = security_headers.get_security_headers("example.com")
+            self.assert_partial_without_analysis(result, "Rate limited")
+            self.assertFalse(result["cached"])
+            self.assertFalse(security_headers.get_security_headers("example.com")["cached"])
 
     def test_successful_results_can_be_cached(self):
         self.mock_response()
-        with patch.object(security_headers, "get_cached_result", return_value=None):
-            with patch.object(security_headers, "set_cached_result") as cache:
-                result = security_headers.get_security_headers("example.com")
-                self.assertEqual(result["status"], "ok")
-                self.assertFalse(result["cached"])
-                cache.assert_called_once()
-                self.assertEqual(cache.call_args.args[1]["status"], "ok")
+        cache = TTLCache(ttl=1200, max_entries=10, cacheable=lambda r: r["status"] == "ok")
+        with patch.object(security_headers, "CACHE", cache):
+            result = security_headers.get_security_headers("example.com")
+            self.assertEqual(result["status"], "ok")
+            self.assertFalse(result["cached"])
+            second = security_headers.get_security_headers("example.com")
+            self.assertEqual(second, {**result, "cached": True})
 
 
 if __name__ == "__main__":

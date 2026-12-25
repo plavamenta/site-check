@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 from concurrent.futures import ThreadPoolExecutor
 
-from services.dns.comparison_cache import DNSComparisonCache
+from services.common.ttl_cache import TTLCache
 
 
 from services.dns.resolver import (
@@ -16,7 +16,19 @@ from services.dns.resolver import (
 )
 
 
-_comparison_cache = DNSComparisonCache()
+def create_comparison_cache():
+    return TTLCache(
+        ttl=30,
+        max_entries=128,
+        cacheable=lambda result: bool(
+            result["resolvers"]
+            and (result["unique_ipv4"] or result["unique_ipv6"])
+            and all(not resolver["errors"] for resolver in result["resolvers"])
+        ),
+    )
+
+
+_comparison_cache = create_comparison_cache()
 
 
 def query_resolver(domain, name, server):
@@ -188,4 +200,4 @@ def _compare_dns_resolvers(domain):
 
 
 def compare_dns_resolvers(domain):
-    return _comparison_cache.get_or_lookup(domain, _compare_dns_resolvers)
+    return _comparison_cache.get_or_fetch(domain, lambda: _compare_dns_resolvers(domain))

@@ -56,7 +56,7 @@ def test_subfinder_command_and_output_are_scoped(scope, recursive):
     with patch.object(subdomains.subprocess, "run", return_value=SimpleNamespace(
         stdout=raw, returncode=0
     )) as run:
-        result = subdomains.run_subfinder.__wrapped__(scope, 0)
+        result = subdomains.run_subfinder(scope)
         cmd = run.call_args.args[0]
         assert cmd[cmd.index("-d") + 1] == scope
         assert ("-recursive" in cmd) == recursive

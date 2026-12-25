@@ -2,10 +2,10 @@ import os
 import requests
 from datetime import datetime, timezone
 
-from services.reputation.cache import ReputationCache
+from services.reputation.cache import create_reputation_cache
 
 
-_cache = ReputationCache()
+_cache = create_reputation_cache()
 
 
 def _fetch(domain):
