@@ -97,6 +97,18 @@
   overflow-wrap: anywhere;
 }
 
+.web-header-assessment {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.web-header-findings {
+  margin: 8px 0 0;
+  padding-inline-start: 16px;
+  font-size: 12px;
+  color: var(--web-yellow);
+}
+.web-header-findings li + li { margin-top: 5px; }
+
 /* ==================== RESPONSIVE LAYOUT ==================== */
 
 @media (max-width: 700px) {

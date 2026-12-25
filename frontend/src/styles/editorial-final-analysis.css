@@ -49,6 +49,7 @@
   gap: 6px;
 }
 .sitecheck-severity strong { font-size: 1.65rem; }
+.sitecheck-unchecked { color: #a7abb6; }
 .sitecheck-critical { color: #f18c9b; }
 .sitecheck-high { color: #f1a17c; }
 .sitecheck-warning { color: #f2d479; }

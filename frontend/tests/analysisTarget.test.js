@@ -34,3 +34,18 @@ test('uses the saved target only for the selected hostname', () => {
   assert.equal(getInitialTargetURL('example.com', 'https://other.com/login'), 'https://example.com/')
   assert.equal(getInitialTargetURL('example.com'), 'https://example.com/')
 })
+
+test('rejects IP literals, including URL-canonicalized alternate IPv4 spellings', () => {
+  for (const input of ['8.8.8.8', 'http://8.8.8.8/path', '127.1',
+    '0x08080808', '134744072', 'http://[2001:db8::1]/']) {
+    assert.throws(() => parseAnalysisTarget(input), /domain name, not an IP address/)
+  }
+})
+
+test('validates hostname labels like the backend while retaining IDN support', () => {
+  for (const input of ['localhost', 'a..example.com', '-host.example.com',
+    'host_.example.com', 'example.123', 'a'.repeat(64) + '.com']) {
+    assert.throws(() => parseAnalysisTarget(input))
+  }
+  assert.equal(parseAnalysisTarget('https://bücher.example/path').hostname, 'xn--bcher-kva.example')
+})

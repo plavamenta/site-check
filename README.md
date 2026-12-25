@@ -48,7 +48,9 @@ Cloud storage references are not proof that a bucket exists, belongs to the targ
 1. Open **Server-Side Analysis**, choose a same-host target URL and click **CHECK**.
 2. Review the **Security Overview** findings ordered by severity. Click a finding or coverage entry to open the source panel.
 3. Run CORS, HSTS preload, public documents and TLS checks on demand. Completed observations update the overview; unchecked or failed analyses stay distinguishable.
-4. Export the current findings, coverage and selected observations as JSON or CSV.
+4. Export the current findings, coverage and selected observations as JSON or CSV. Severity counts show a dash and export is disabled until usable evidence is collected.
+
+Header assessment is conservative: HSTS accepts quoted or unquoted max-age and uses a one-year recommended baseline rather than treating every positive lifetime as adequate. Referrer-Policy evaluates the last recognized fallback token. Enforced CSP checks inspect effective script and object sources, broad sources, unsafe-inline/eval, default-src fallback and duplicate directives, including multiple enforced policies. Report-only CSP is not enforcement. Passing these checks is not a browser simulation, complete policy audit or proof against XSS. See [RFC 6797](https://www.rfc-editor.org/rfc/rfc6797), [Referrer-Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy) and [CSP Level 3](https://www.w3.org/TR/CSP3/).
 
 The public documents check retrieves `/.well-known/security.txt` (falls back to `/security.txt` only on 404/410), `/robots.txt` and `/sitemap.xml`. It reports recognized documents, response failures and bounded samples of their published metadata. References are not fetched, and robots.txt is not authorization to access a resource. See [RFC 9116](https://www.rfc-editor.org/rfc/rfc9116.html), [RFC 9309](https://www.rfc-editor.org/rfc/rfc9309.html) and the [Sitemaps protocol](https://www.sitemaps.org/protocol.html).
 
