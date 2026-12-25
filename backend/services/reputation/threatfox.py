@@ -1,6 +1,7 @@
 """Read-only ThreatFox IOC search; never contact or expand returned indicators."""
 import ipaddress
 import os
+import re
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
@@ -125,7 +126,7 @@ def _fetch(target, kind):
         "source": "ThreatFox", "target": target, "kind": kind,
         "checked_at": datetime.now(timezone.utc).isoformat(),
         "returned_count": 0, "skipped_count": 0, "truncated": False,
-        "iocs": [], "error": None, "warnings": [],
+        "iocs": [], "error": None, "warnings": [], "provider_status": None,
     }
     token = os.getenv("THREATFOX_API_KEY")
     if not token:
@@ -148,6 +149,14 @@ def _fetch(target, kind):
         if not isinstance(data, dict):
             raise ValueError("Unexpected response")
         status = data.get("query_status")
+        # Keep only a bounded status token, never arbitrary provider messages.
+        if isinstance(status, str) and re.fullmatch(r"[a-zA-Z0-9_]{1,64}", status):
+            result["provider_status"] = status
+        if status == "illegal_search_term":
+            message = "ThreatFox rejected this search term. No IOC verdict was returned."
+            if kind == "domain":
+                message += " You can check a discovered public IP instead."
+            return {**result, "status": "blocked", "error": message}
         if status in ("no_result", "no_results"):
             return {**result, "status": "no_data"}
         rows = data.get("data")

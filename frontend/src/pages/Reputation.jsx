@@ -137,6 +137,7 @@ function ReputationDashboard({ domain }) {
 
         <p className="data-source">
           Provider event times are independent of lookup timestamps (UTC). Results are cached for 20 minutes.
+          ThreatFox is an optional manual IOC lookup.
         </p>
       </section>
 
