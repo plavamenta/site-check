@@ -13,7 +13,7 @@ It is built with **React and Vite** on the frontend and **Python and FastAPI** o
 | **Domain Intelligence** | Domain registration through RDAP and RNIDS WHOIS fallback for .rs domains, TLS certificates, expiration indicators, Certificate Transparency history, historical DNS IP resolutions, DNS records, resolver comparison, DNSSEC, SPF, DKIM, DMARC, CAA and MX observations. |
 | **Infrastructure Discovery** | Passive subdomain discovery with Subfinder, paginated snapshots, source and hostname filters, page or bulk DNS verification (15-name batches with progress and cancellation), wildcard A/AAAA detection, dangling CNAME indicators, hostname labels, paginated reverse IP lookup with optional current DNS verification, CDN/WAF indicators, and cloud storage references from DNS and public HTML (Amazon S3, Google Cloud Storage, Azure Blob, DigitalOcean Spaces, Cloudflare R2). |
 | **Network Intelligence** | Root-domain IP addresses and hosting information, IP intelligence and privacy indicators, BGP prefix and origin ASN checks, and infrastructure mapping grouped by IP, prefix, ASN or provider. |
-| **Reputation** | Existing reports from VirusTotal, AbuseIPDB, URLhaus, and urlscan.io, subject to provider availability and API quotas. |
+| **Reputation** | Existing reports from VirusTotal, AbuseIPDB, URLhaus, urlscan.io, and ThreatFox, with provider-specific event times and related indicator evidence; subject to provider availability and API quotas. |
 | **Server-Side Analysis** | Ranked security findings and coverage, HTTP/HTTPS redirects (up to five redirects), security headers, cookie attributes, CORS, information disclosure, technology indicators, HTTP/2 and HTTP/3 advertisements, HSTS preload status, standard public web documents, TLS version and negotiated cipher observations. |
 | **Client-Side Analysis** | Static HTML analysis for a selected same-host URL, including script inventory, SRI attribute presence, external hosts, mixed content, forms, inline scripts, and observed HTML redirect indicators. |
 | **Script Threat Hunting** | Dedicated client-side analysis workspace for future malicious JavaScript detection. Currently under development. |
@@ -46,6 +46,14 @@ Reverse IP endpoints: `GET /api/reverse-ip/{ip}` accepts an optional `cursor` re
 Only verified results already collected in the current analysis can populate the subdomain mapping. Unchecked routing information is not a routing failure; non-public addresses are not sent to public-IP enrichment providers.
 
 Cloud storage references are not proof that a bucket exists, belongs to the target, or permits public access. Content discovery inspects public HTML; it does not enumerate guessed buckets, list objects, or download discovered bucket contents.
+
+### Reputation workflow
+
+After confirming that the indicators may be shared with the listed providers, run **Check Reputation** to load the existing domain, public IP and historical scan records. ThreatFox uses its read-only `search_ioc` query with exact matching on the original target hostname; the **ThreatFox** panel also supports an explicit lookup of a selected discovered public IP (including matching IP:port IOCs). Configure the optional `THREATFOX_API_KEY` in `backend/.env` using an abuse.ch Auth-Key from [the authentication portal](https://auth.abuse.ch/). Without the key, ThreatFox is unavailable and the other providers continue working. The API (not the browser) uses the secret. No IOC is submitted, visited, or automatically queried against another provider.
+
+The Intelligence Summary separates the provider event time from the SiteCheck lookup time (UTC). VirusTotal's last analysis time is not necessarily the last historical detection; AbuseIPDB reports, URLhaus listings, ThreatFox first/last-seen values and urlscan.io verdicts have distinct meanings. Latest listing/scan/IOC dates are calculated only from returned records; unknown dates remain unknown. Expired ThreatFox IOCs (older than its six-month retention window) are not available via its community API.
+
+**Related Indicators** combines already collected evidence, groups identical defanged indicators by type, shows the provider and event time for each observation, and allows filtering. URLs in this view omit credentials, query parameters and fragments; URLs that differ only by omitted parameters are grouped. Historical IP relationships and shared infrastructure are not IP verdicts. No additional network requests or combined reputation score are used. ThreatFox accepts `GET /api/reputation/threatfox/{indicator}?refresh=true` for a validated hostname or public IP. Up to 100 provider records are inspected; invalid or unrelated results are reported as partial evidence. Each lookup has the same 20-minute cache policy as the existing reputation integrations.
 
 ### Server-side workflow
 
@@ -191,8 +199,8 @@ different keys may trigger concurrent provider requests.
 (and urllib3 connection pools) across trusted provider API calls. Each call
 uses a fresh Session to keep cookies, credentials and other per-request state
 isolated. This covers VirusTotal (reputation, reverse IP and DNS history),
-crt.sh, IANA/RDAP, IPinfo, RIPEstat, ProxyCheck, AbuseIPDB, URLhaus, urlscan.io
-and Google DNS-over-HTTPS. Existing timeout, redirect, proxy, TLS verification
+crt.sh, IANA/RDAP, IPinfo, RIPEstat, ProxyCheck, AbuseIPDB, URLhaus, urlscan.io,
+ThreatFox and Google DNS-over-HTTPS. Existing timeout, redirect, proxy, TLS verification
 and API error-handling settings are retained.
 
 The transport normally retains pools for up to 32 origins and up to eight
@@ -302,6 +310,7 @@ Edit `backend/.env` with your own credentials. Do not put secrets in frontend co
 | `ABUSEIPDB_API_KEY` | [AbuseIPDB](https://www.abuseipdb.com/) | IP abuse reputation |
 | `URLHAUS_API_KEY` | [URLhaus](https://urlhaus.abuse.ch/) | Malware-related URL reputation |
 | `URLSCAN_API_KEY` | [urlscan.io](https://urlscan.io/) | Search for existing public scan reports |
+| `THREATFOX_API_KEY` | [ThreatFox](https://threatfox.abuse.ch/api/) | Exact-match IOC searches for the target hostname or selected public IP |
 
 Leave unused keys empty. The app can still start, but features depending on a missing key or an unavailable external service may return an error or no data. Provider quotas and account permissions affect which results are available. Running a lookup may share the queried domain, IP, or URL with the relevant provider.
 

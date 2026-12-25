@@ -187,7 +187,9 @@ def outcome(report, kind):
     if kind == "domain":
         return domain_outcome(report)
     if kind == "reputation":
-        return (legacy_failure(error) if status == "error" else S(status)), []
+        return (legacy_failure(error) if status == "error" else S(status)), (
+            report.get("warnings", []) if status == "partial" else []
+        )
     if kind == "subdomains":
         if error:
             return legacy_failure(error), []

@@ -1,4 +1,5 @@
 import ErrorNotice from '../shared/ErrorNotice'
+import { providerEvents, formatEvidenceDate } from '../../utils/reputationEvidence'
 export default function URLhaus({ expanded, onToggle, report, pending, consent, onRefresh }) {
   const fields = [
     ['Recorded URLs (total)', report?.url_count],
@@ -6,6 +7,7 @@ export default function URLhaus({ expanded, onToggle, report, pending, consent, 
     ['Offline (returned)', report?.offline_count],
     ['Unknown (returned)', report?.unknown_count],
     ['First Seen (UTC)', report?.first_seen],
+    ...providerEvents('urlhaus', report).map(event => [event.label, formatEvidenceDate(event.at)]),
     ['SURBL', report?.blacklists?.surbl],
     ['Spamhaus DBL', report?.blacklists?.spamhaus_dbl]
   ]

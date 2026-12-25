@@ -1,6 +1,7 @@
-from schemas.api import API_ERROR_RESPONSES, ReportResponse
+from schemas.api import API_ERROR_RESPONSES, APIResponse, ReportResponse, ThreatFoxData
 from services.common.api_result import wrap
 from urllib.parse import urlsplit
+import ipaddress
 
 from fastapi import APIRouter, HTTPException
 
@@ -8,6 +9,7 @@ from services.reputation.virustotal_reputation import get_virustotal_reputation
 from services.reputation.abuseipdb import get_abuseipdb_reputation
 from services.reputation.urlhaus import get_urlhaus_reputation
 from services.reputation.urlscan import get_urlscan_reputation
+from services.reputation.threatfox import get_threatfox_reputation
 from validators import validate_domain, validate_public_ip
 
 router = APIRouter(responses=API_ERROR_RESPONSES, prefix="/api/reputation")
@@ -69,3 +71,19 @@ def urlhaus_reputation(domain: str, refresh: bool = False):
 def urlscan_reputation(domain: str, refresh: bool = False):
     domain = validate_domain(domain)
     return wrap(domain, "urlscan.io", get_urlscan_reputation(domain, refresh), "reputation")
+
+
+@router.get("/threatfox/{indicator}", response_model=APIResponse[ThreatFoxData])
+def threatfox_reputation(indicator: str, refresh: bool = False):
+    if "%" in indicator:
+        raise HTTPException(status_code=400, detail="Scoped IP addresses are not supported")
+    try:
+        ipaddress.ip_address(indicator)
+    except ValueError:
+        target = validate_domain(indicator)
+        kind = "domain"
+    else:
+        target = validate_public_ip(indicator)
+        kind = "ip"
+    report = get_threatfox_reputation(target, kind, refresh=refresh)
+    return wrap(target, "ThreatFox", report, "reputation")

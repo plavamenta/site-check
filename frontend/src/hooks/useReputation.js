@@ -2,6 +2,12 @@ import { useState } from 'react'
 import { apiRequest } from '../api/client'
 import { getDiscovery } from '../api/discovery'
 
+// Preserve provider metadata even when its lookup fails.
+async function getReputationReport(url, errorMessage) {
+  const report = await apiRequest(url, { errorMessage, keepReport: true })
+  return { ...report, status: report.api.status, error: report.api.error?.message || report.error }
+}
+
 function useVirusTotal(domain, consent) {
   const [url, setUrl] = useState('https://' + domain + '/')
   const [reports, setReports] = useState({})
@@ -35,9 +41,9 @@ function useVirusTotal(domain, consent) {
 
       const query = params.size ? '?' + params.toString() : ''
 
-      const data = await apiRequest(
+      const data = await getReputationReport(
         `/api/reputation/virustotal/${encodeURIComponent(domain)}${query}`,
-        { errorMessage: 'Lookup failed' }
+        'Lookup failed'
       )
 
       setReports(previous => ({
@@ -92,9 +98,9 @@ function useAbuseIPDB(domain, consent) {
 
       setSelectedIP(target)
 
-      const data = await apiRequest(
+      const data = await getReputationReport(
         `/api/reputation/abuseipdb/${encodeURIComponent(target)}${refresh ? '?refresh=true' : ''}`,
-        { errorMessage: 'AbuseIPDB lookup failed' }
+        'AbuseIPDB lookup failed'
       )
 
       setReport(data)
@@ -119,14 +125,37 @@ function useDomainProvider(domain, consent, provider, errorMessage) {
     setReport(null)
 
     try {
-      const data = await apiRequest(
+      const data = await getReputationReport(
         `/api/reputation/${provider}/${encodeURIComponent(domain)}${refresh ? '?refresh=true' : ''}`,
-        { errorMessage }
+        errorMessage
       )
 
       setReport(data)
     } catch (err) {
       setReport({ status: err.apiStatus || 'error', error: err.message })
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return { report, pending, lookup }
+}
+
+function useThreatFoxIP(consent) {
+  const [pending, setPending] = useState(false)
+  const [report, setReport] = useState(null)
+
+  async function lookup(ip, refresh = false) {
+    if (!ip || pending || !consent) return
+    setPending(true)
+    setReport(null)
+    try {
+      setReport(await getReputationReport(
+        `/api/reputation/threatfox/${encodeURIComponent(ip)}${refresh ? '?refresh=true' : ''}`,
+        'ThreatFox IP lookup failed'
+      ))
+    } catch (err) {
+      setReport({ target: ip, status: err.apiStatus || 'error', error: err.message })
     } finally {
       setPending(false)
     }
@@ -153,11 +182,16 @@ export function useReputation(domain, consent) {
     'urlscan.io lookup failed'
   )
 
+  const threatfox = useDomainProvider(domain, consent, 'threatfox', 'ThreatFox lookup failed')
+  const threatfoxIP = useThreatFoxIP(consent)
+
   const checking =
     !!virusTotal.pending ||
     abuse.pending ||
     urlhaus.pending ||
-    urlscan.pending
+    urlscan.pending ||
+    threatfox.pending ||
+    threatfoxIP.pending
 
   function checkReputation() {
     if (!consent || checking) return
@@ -166,7 +200,8 @@ export function useReputation(domain, consent) {
     abuse.lookup()
     urlhaus.lookup()
     urlscan.lookup()
+    threatfox.lookup()
   }
 
-  return { virusTotal, abuse, urlhaus, urlscan, checking, checkReputation }
+  return { virusTotal, abuse, urlhaus, urlscan, threatfox, threatfoxIP, checking, checkReputation }
 }

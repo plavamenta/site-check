@@ -1,6 +1,7 @@
 import ErrorNotice from '../shared/ErrorNotice'
 import { useState } from 'react'
 import { formatDateTime } from '../../utils/formatters'
+import { formatEvidenceDate } from '../../utils/reputationEvidence'
 
 function formatDate(value) {
   return formatDateTime(value, {
@@ -26,7 +27,8 @@ export default function VirusTotalReport({ report }) {
     ['Community Reputation', report.reputation ?? '—'],
     ['Harmless Votes', votes.harmless ?? '—'],
     ['Malicious Votes', votes.malicious ?? '—'],
-    ['Last Analysis', formatDate(report.last_analysis_date)]
+    ['Last Analysis', formatDate(report.last_analysis_date)],
+    ['Checked at (UTC)', formatEvidenceDate(report.api?.checked_at || report.checked_at)]
   ]
   return (
     <>

@@ -1,5 +1,6 @@
 import ErrorNotice from '../shared/ErrorNotice'
 import { formatDateTime } from '../../utils/formatters'
+import { providerEvents, formatEvidenceDate } from '../../utils/reputationEvidence'
 
 function formatDate(value) {
   return formatDateTime(value, {
@@ -19,6 +20,7 @@ export default function URLScan({ expanded, onToggle, report, pending, consent, 
     ['Flagged (returned)', report?.malicious_count],
     ['Unknown Verdict (returned)', report?.unknown_count],
     ['Latest Scan', formatDate(latest?.scanned_at)],
+    ...providerEvents('urlscan', report).filter(event => event.label.includes('flagged')).map(event => [event.label, formatEvidenceDate(event.at)]),
     ['Latest Verdict', verdict(latest?.malicious)],
     ['Page Title', latest?.title],
     ['HTTP Status', latest?.http_status],
