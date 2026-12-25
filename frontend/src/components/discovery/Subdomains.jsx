@@ -2,6 +2,7 @@ import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import ErrorNotice from '../shared/ErrorNotice'
+import OpenAnalysisLink from '../shared/OpenAnalysisLink'
 import { buildHostExport, toCSV } from '../../utils/resultExport'
 import { saveFile } from '../../utils/saveFile'
 import { loadDiscoveryInventory } from '../../api/subdomains'
@@ -601,11 +602,14 @@ function Subdomains({ domain }) {
                     )}
                   </td>
                   <td>
-                    <button className="subdomain-cname-action" type="button"
-                      disabled={disabled} onClick={() => analyze([row.hostname], true)}
-                      aria-label={`Analyze ${row.hostname}`}>
-                      {busy === row.hostname ? 'Checking…' : row.cname ? 'Recheck' : 'Analyze'}
-                    </button>
+                    <div className="discovery-row-actions">
+                      <button className="subdomain-cname-action" type="button"
+                        disabled={disabled} onClick={() => analyze([row.hostname], true)}
+                        aria-label={`Analyze ${row.hostname}`}>
+                        {busy === row.hostname ? 'Checking…' : row.cname ? 'Recheck' : 'Analyze'}
+                      </button>
+                      <OpenAnalysisLink hostname={row.hostname} />
+                    </div>
                   </td>
                 </tr>
               )

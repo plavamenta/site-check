@@ -1,5 +1,6 @@
 from schemas.api import (API_ERROR_RESPONSES, APIResponse, APIStatus, ReportResponse,
-                         ScopeData, DiscoveryData, DNSVerificationData, SubdomainsData)
+                         ScopeData, DiscoveryData, DNSVerificationData, SubdomainsData,
+                         ReverseIPData, ReverseIPVerificationData)
 from services.common.api_result import response, wrap, dns_comparison_outcome
 import ipaddress
 from typing import Annotated
@@ -9,7 +10,8 @@ from pydantic import BaseModel, Field
 
 from services.discovery.subdomains import get_subdomains, SnapshotExpired, PAGE_SIZE, MAX_PAGE_SIZE
 from services.discovery.dns_verify import verify_subdomains
-from services.discovery.reverse_ip import get_reverse_ip
+from services.discovery.reverse_ip import (get_reverse_ip, cached_page, association_for,
+                                            CURSOR_PATTERN)
 from services.dns.dns_comparison import compare_dns_resolvers
 from services.common.network import is_public_ip
 from services.common.investigation_scope import describe_scope, is_in_scope
@@ -121,13 +123,37 @@ def discovery_info(domain: str):
                     cached=comparison.get("cached"))
 
 
-@router.get("/reverse-ip/{ip}", response_model=ReportResponse)
-def reverse_ip_lookup(ip: str):
+class ReverseIPVerificationRequest(DNSVerificationRequest):
+    cursor: str | None = Field(default=None, pattern=CURSOR_PATTERN)
+
+
+@router.get("/reverse-ip/{ip}", response_model=APIResponse[ReverseIPData])
+def reverse_ip_lookup(
+    ip: str,
+    cursor: Annotated[str | None, Query(pattern=CURSOR_PATTERN)] = None,
+):
     ip = validate_public_ip(ip)
-    report = get_reverse_ip(ip)
-    if report.get("error") == "IP address not found in VirusTotal":
+    report = get_reverse_ip(ip, cursor=cursor)
+    if cursor is None and report.get("error") == "IP address not found in VirusTotal":
         report = {**report, "error": None}
     return wrap(ip, "VirusTotal", report, "reverse_ip")
+
+
+@router.post("/reverse-ip/{ip}/verify", response_model=APIResponse[ReverseIPVerificationData])
+def verify_reverse_ip(ip: str, request: ReverseIPVerificationRequest):
+    ip = validate_public_ip(ip)
+    hostnames = list(dict.fromkeys(validate_domain(name) for name in request.hostnames))
+    page = cached_page(ip, request.cursor)
+    if page is None:
+        raise HTTPException(status_code=409, detail="Reverse IP page expired. Run the lookup again.")
+    if not set(hostnames).issubset(page["domains"]):
+        raise HTTPException(status_code=400, detail="Hostname was not returned on this Reverse IP page")
+    report = verify_subdomains(hostnames)
+    report = {**report, "ip": ip, "results": [
+        {**row, "association": association_for(ip, row)} for row in report["results"]
+    ]}
+    return wrap(ip, "Cloudflare / Google DNS", report, "dns_verify", cached=False)
+
 
 @router.get("/cloud-storage/{domain}", response_model=ReportResponse)
 def cloud_storage_lookup(domain: str, hostname: str | None = None):
