@@ -19,7 +19,7 @@ export function normalizeClientHostname(value) {
   }
 }
 
-export function validateClientTarget(value, domain) {
+export function validateClientTarget(value, domain, defaultScheme = 'https') {
   const input = value.trim()
   if (!input || input.includes('?') || input.includes('#') ||
       input.includes('\\') || Array.from(input).some(char =>
@@ -31,8 +31,9 @@ export function validateClientTarget(value, domain) {
   try {
     const hasScheme = /^[a-z][a-z\d+.-]*:\/\//i.test(input)
     if (input.startsWith('//')) throw new Error('Invalid URL')
-    target = new URL(input.startsWith('/') ? `https://${domain}${input}`
-      : hasScheme ? input : 'https://' + input)
+    const protocol = defaultScheme === 'http' ? 'http' : 'https'
+    target = new URL(input.startsWith('/') ? `${protocol}://${domain}${input}`
+      : hasScheme ? input : protocol + '://' + input)
   } catch {
     throw new Error('Enter a valid HTTP or HTTPS URL.')
   }
@@ -89,12 +90,16 @@ export function useClientSideAnalysis(domain) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const requestRef = useRef(null)
+  const selectedScheme = useRef(targetURL.startsWith('http://') ? 'http' : 'https')
 
   useEffect(() => {
     return () => requestRef.current?.abort()
   }, [])
 
   function changeTarget(value) {
+    if (/^https?:\/\//i.test(value.trim())) {
+      selectedScheme.current = value.trim().toLowerCase().startsWith('http://') ? 'http' : 'https'
+    }
     setTargetURL(value)
     setReport(null)
     setError(null)
@@ -110,12 +115,13 @@ export function useClientSideAnalysis(domain) {
     }
     let target
     try {
-      target = validateClientTarget(targetURL, hostname)
+      target = validateClientTarget(targetURL, hostname, selectedScheme.current)
     } catch (err) {
       setError(err.message)
       return
     }
 
+    selectedScheme.current = target.scheme
     setTargetURL(target.url)
     const controller = new AbortController()
     requestRef.current = controller

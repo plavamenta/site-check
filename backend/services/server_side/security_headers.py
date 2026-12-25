@@ -2,7 +2,9 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 from services.server_side.cookie_security import get_cookie_security
+from services.server_side.blocked_response import describe_blocked_response
 from services.server_side.response_insights import analyze_response_insights
+from services.server_side.response_policies import analyze_response_policies
 from services.server_side.cache import CACHE, CACHE_TTL
 from services.server_side.https_redirects import (
     REDIRECT_CODES,
@@ -15,11 +17,11 @@ from services.server_side.header_analysis import (
 )
 
 
-def classify_response_access(response):
+def classify_response_access(response, scheme="https"):
     if response is None:
         return (
             "Unavailable",
-            "HTTPS response unavailable. "
+            f"{scheme.upper()} response unavailable. "
             "Header and cookie analysis could not be performed."
         )
 
@@ -88,20 +90,26 @@ def classify_response_access(response):
     return "Response received", None
 
 
-def _fetch_security_headers(domain, path="/"):
+def _fetch_security_headers(domain, path="/", scheme="https"):
     result = {
         "domain": domain,
-        "url": f"https://{domain}{path}",
+        "url": f"{scheme}://{domain}{path}",
+        "requested_url": f"{scheme}://{domain}{path}",
+        "requested_scheme": scheme,
         "requested_path": path,
         "source": "HTTP response",
         "checked_at": datetime.now(timezone.utc).isoformat()
     }
 
-    redirect_security, response = get_https_redirects(domain, path)
+    redirect_security, response = get_https_redirects(domain, path, scheme=scheme)
 
-    access_status, access_warning = classify_response_access(response)
+    access_status, access_warning = classify_response_access(response, scheme)
+
+    if response is None and scheme == "https" and redirect_security.get("http_available"):
+        access_warning += " The HTTP entry returned a response; select an HTTP URL to inspect it separately."
 
     result.update({
+        "response_scheme": urlsplit(response["url"]).scheme if response else None,
         "url": display_url(response["url"]) if response else result["url"],
         "http_status": response["http_status"] if response else None,
         "connected_ip": response["connected_ip"] if response else None,
@@ -119,6 +127,8 @@ def _fetch_security_headers(domain, path="/"):
             **result,
             "status": "partial",
             "security_headers": None,
+            "blocked_response_headers": describe_blocked_response(response, result["url"]),
+            "response_policies": None,
             "summary": None,
             "cookie_security": None,
             "analysis_warning": access_warning
@@ -138,8 +148,8 @@ def _fetch_security_headers(domain, path="/"):
     )
 
     complete = (
-        redirect_security["https"]["completed"]
-        and not redirect_security["https"]["downgrade"]
+        redirect_security[scheme]["completed"]
+        and not redirect_security[scheme]["downgrade"]
     )
 
     return {
@@ -149,14 +159,16 @@ def _fetch_security_headers(domain, path="/"):
             access_status if complete else "Last reachable response"
         ),
         "security_headers": security_headers,
+        "blocked_response_headers": None,
+        "response_policies": analyze_response_policies(headers, https=parsed_url.scheme == "https"),
         "summary": summary,
         "cookie_security": cookie_security,
         "analysis_warning": (
             None
             if complete
             else (
-                "Analysis describes the last reachable HTTPS "
-                "response, not necessarily the final destination."
+                "Analysis describes the last reachable response from the selected entry. "
+                "The redirect chain was incomplete or downgraded."
             )
         )
     }
@@ -165,17 +177,22 @@ def _fetch_security_headers(domain, path="/"):
 def get_security_headers(
     domain: str,
     refresh: bool = False,
-    path: str = "/"
+    path: str = "/",
+    scheme: str = "https"
 ):
     domain = domain.lower().strip().rstrip(".")
 
+    if scheme not in ("http", "https"):
+        raise ValueError("Unsupported entry scheme")
+
     cache_key = (
-        "server-side-v5",
+        "server-side-v7",
+        scheme,
         domain,
         path
     )
 
     result = CACHE.get_or_fetch(
-        cache_key, lambda: _fetch_security_headers(domain, path), refresh=refresh
+        cache_key, lambda: _fetch_security_headers(domain, path, scheme=scheme), refresh=refresh
     )
     return {**result, "cache_ttl": CACHE_TTL}

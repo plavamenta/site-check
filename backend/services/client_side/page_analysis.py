@@ -29,6 +29,7 @@ from services.client_side.document_client import (
     redirect_target,
 )
 from services.server_side.http_client import DestinationBlocked
+from services.server_side.https_redirects import display_url
 
 
 logger = logging.getLogger("uvicorn.error")
@@ -83,7 +84,9 @@ def new_report(hostname, target_url=None):
         "status": "partial",
         "http_status": None,
         "redirect_count": 0,
-        "start_protocol": None,
+        "start_protocol": urlsplit(target_url).scheme.upper() if target_url else None,
+        "last_attempted_url": None,
+        "failure_stage": None,
         "final_protocol": None,
         "http_fallback": False,
         "https_downgrade": False,
@@ -106,18 +109,22 @@ def _analyze_page(hostname, scheme, path):
     report = new_report(hostname, f"{scheme}://{hostname}{path}")
     report["start_protocol"] = scheme.upper()
     robots_by_scheme = {}
+    stage = "target"
     try:
         url = validate_page_target(hostname, path, scheme)
         visited = {url}
 
         for hop in range(MAX_REDIRECTS + 1):
             current_scheme = urlsplit(url).scheme
+            report["last_attempted_url"] = display_url(url)
+            stage = "robots"
             if current_scheme not in robots_by_scheme:
                 robots_by_scheme[current_scheme] = load_robots_policy(
                     hostname, current_scheme
                 )
             check_robots(robots_by_scheme[current_scheme], url)
 
+            stage = "page"
             status, body, body_limited, location = fetch_document(
                 hostname, url, HTML_LIMIT, HTML_MEDIA_TYPES
             )
@@ -125,6 +132,8 @@ def _analyze_page(hostname, scheme, path):
             report["redirect_count"] = hop
 
             if status in REDIRECT_CODES:
+                stage = "redirect"
+                report["failure_stage"] = stage
                 if hop == MAX_REDIRECTS:
                     report["error"] = "Page redirect limit reached"
                     return report, False
@@ -142,11 +151,14 @@ def _analyze_page(hostname, scheme, path):
                 continue
 
             if status != 200 or body is None:
+                report["failure_stage"] = stage
                 report["error"] = f"Page unavailable (HTTP {status})"
                 return report, False
 
+            stage = "html"
             analysis = analyze_html(body, url)
             report.update(analysis)
+            report["failure_stage"] = None
             report["final_protocol"] = current_scheme.upper()
             report["truncated"] = body_limited or analysis["truncated"]
             report["status"] = "partial" if report["truncated"] else "ok"
@@ -169,12 +181,14 @@ def _analyze_page(hostname, scheme, path):
         # Never silently fall back because HTTPS certificate verification failed.
         report["error"] = "TLS connection or certificate verification failed"
     except OSError:
-        report["error"] = f"Unable to connect to the {scheme.upper()} page"
+        report["error"] = f"Unable to connect to the {current_scheme.upper() if report['last_attempted_url'] else scheme.upper()} {'robots.txt' if stage == 'robots' else 'page'}"
+        report["failure_stage"] = stage
         # No fallback after a page response, or after policy/TLS rejection.
         return report, scheme == "https" and report["http_status"] is None
     except (http.client.HTTPException, ValueError):
         report["error"] = f"Unable to inspect the {scheme.upper()} page"
 
+    report["failure_stage"] = stage
     return report, False
 
 
@@ -193,6 +207,7 @@ def analyze_page(hostname, path="/", scheme="https"):
 
     report, _ = _analyze_page(hostname, "http", path)
     report["target_url"] = target_url
+    report["start_protocol"] = scheme.upper()
     report["http_fallback"] = True
     note = "HTTPS connection unavailable; HTTP page attempted."
     report["note"] = " ".join(filter(None, [note, report["note"]]))
@@ -203,6 +218,7 @@ def run_worker(hostname, path="/", scheme="https"):
     """Run an isolated static analysis with a hard subprocess timeout."""
     target_url = validate_page_target(hostname, path, scheme)
     report = new_report(hostname, target_url)
+    report["failure_stage"] = "worker"
 
     if not WORKERS.acquire(blocking=False):
         report["error"] = "Client-side analysis is busy. Try again later."

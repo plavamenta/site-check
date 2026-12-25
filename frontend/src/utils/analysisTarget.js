@@ -64,3 +64,12 @@ export function isHostname(name) {
     return false
   }
 }
+
+
+// Only replace an explicitly selected HTTP(S) scheme; leave the rest of the
+// input unchanged so normal target validation still applies before any request.
+export function switchTargetScheme(value, scheme) {
+  if (typeof value !== 'string' || !['http', 'https'].includes(scheme) ||
+      !/^https?:\/\//i.test(value.trim())) return value
+  return value.trim().replace(/^https?:\/\//i, scheme + '://')
+}

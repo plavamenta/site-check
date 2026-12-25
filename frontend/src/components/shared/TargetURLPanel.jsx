@@ -1,4 +1,5 @@
 import ErrorNotice from './ErrorNotice'
+import { switchTargetScheme } from '../../utils/analysisTarget'
 import '../../styles/editorial-server-side.css'
 function TargetURLPanel({
   targetURL,
@@ -10,6 +11,7 @@ function TargetURLPanel({
   inputType = 'url',
   children
 }) {
+  const scheme = /^https?:\/\//i.exec(targetURL.trim())?.[0].slice(0, -3).toLowerCase()
   return (
     <section className="web-target-panel">
       <div className="web-target-bar">
@@ -63,6 +65,17 @@ function TargetURLPanel({
           </button>
         </form>
 
+        <div className="web-target-protocol">
+          <span className="data-source">Protocol</span>
+          {['http', 'https'].map(protocol => (
+            <button key={protocol} type="button" disabled={loading || !scheme}
+              aria-pressed={scheme === protocol}
+              onClick={() => onTargetChange(switchTargetScheme(targetURL, protocol))}>
+              {protocol.toUpperCase()}
+            </button>
+          ))}
+          {scheme === 'http' && <span className="web-review data-source">Unencrypted HTTP</span>}
+        </div>
         <p className="data-source">
           Enter a URL belonging to the selected hostname.
         </p>

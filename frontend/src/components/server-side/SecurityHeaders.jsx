@@ -1,3 +1,5 @@
+import CSPDetails from './CSPDetails'
+
 function SecurityHeaders({ headers, summary, loading }) {
 
   const statistics = [
@@ -22,6 +24,10 @@ function SecurityHeaders({ headers, summary, loading }) {
       className: 'web-present'
     }
   ]
+
+  if (summary?.not_applicable) {
+    statistics.push({ label: 'Not applicable', value: summary.not_applicable, className: 'web-unknown' })
+  }
 
   // ==================== STATUS DISPLAY ====================
 
@@ -157,6 +163,8 @@ function SecurityHeaders({ headers, summary, loading }) {
         </div>
 
       )}
+
+      <CSPDetails groups={headers?.find(header => header.name === 'Content-Security-Policy')?.policies} />
 
       <p className="data-source">
         Present means the selected basic checks passed. CSP checks are heuristic;

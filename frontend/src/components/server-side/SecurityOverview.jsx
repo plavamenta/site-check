@@ -18,6 +18,7 @@ export default function SecurityOverview({ domain, result, supplemental, loading
           <div className="info-card"><span>Analyzed URL</span><strong>{result.url || '—'}</strong></div>
         </div>
       )}
+      {result?.response_scheme === 'http' && <p className="web-review">The analyzed response was served over unencrypted HTTP.</p>}
       {result?.analysis_warning && <p className="web-review">{result.analysis_warning}</p>}
       <div className="sitecheck-severity-grid">
         {levels.map(([level, label]) => (

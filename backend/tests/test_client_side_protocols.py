@@ -89,6 +89,23 @@ class PageProtocolTests(unittest.TestCase):
         ))
         self.ok = (200, b"<html></html>", False, None)
 
+    def test_explicit_http_never_attempts_https_without_redirect(self):
+        self.fetch.return_value = self.ok
+        result = page.analyze_page(HOST, scheme="http")
+        self.assertEqual(result["status"], "ok")
+        self.assertEqual(result["start_protocol"], "HTTP")
+        self.assertEqual(result["final_protocol"], "HTTP")
+        self.assertIsNone(result["failure_stage"])
+        self.robots.assert_called_once_with(HOST, "http")
+        self.fetch.assert_called_once_with(HOST, HTTP, page.HTML_LIMIT, page.HTML_MEDIA_TYPES)
+
+    def test_http_robots_failure_is_distinguished_from_page_failure(self):
+        self.robots.side_effect = document.ContentUnavailable("Robots policy unavailable (HTTP 503)")
+        result = page.analyze_page(HOST, scheme="http")
+        self.assertEqual(result["failure_stage"], "robots")
+        self.assertEqual(result["last_attempted_url"], HTTP)
+        self.fetch.assert_not_called()
+
     def test_https_preferred(self):
         self.fetch.return_value = self.ok
         result = page.analyze_page(HOST)

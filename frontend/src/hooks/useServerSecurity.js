@@ -62,6 +62,7 @@ export function useServerSecurity(domain) {
     try {
       const params = new URLSearchParams()
       params.set('path', target.pathname || '/')
+      params.set('scheme', target.protocol.slice(0, -1))
 
       if (refresh) {
         params.set('refresh', 'true')

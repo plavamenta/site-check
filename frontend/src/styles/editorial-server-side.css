@@ -662,3 +662,38 @@
   cursor: pointer;
   margin: 10px 0;
 }
+.web-security-page .web-dropdown.web-policies { --panel-accent: #90C6DA; }
+.web-policy-detail { border-top: 1px solid var(--border-color, #555); padding-top: 16px; margin-top: 20px; }
+.web-policy-group { margin: 14px 0; }
+.web-policy-group summary { cursor: pointer; font-weight: 600; }
+.web-policy-group h5 { margin: 10px 0; font-size: .95rem; }
+.web-policy-detail .sitecheck-compact-table td,
+.web-dropdown.web-policies .sitecheck-compact-table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+.web-policy-directives { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.web-policy-directives code { border: 1px solid var(--border-color, #555); padding: 4px 7px; overflow-wrap: anywhere; }
+
+
+.web-target-protocol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.editorial-dashboard .web-target-protocol button {
+  background: transparent;
+  color: var(--ed-text);
+  border: 1px solid var(--ed-line);
+  box-shadow: none;
+  padding: 5px 12px;
+  font-size: 12px;
+}
+.editorial-dashboard .web-target-protocol button[aria-pressed="true"] {
+  background: #66D9C7;
+  color: #151922;
+  border-color: #66D9C7;
+}
