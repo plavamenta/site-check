@@ -193,7 +193,7 @@ def outcome(report, kind):
             return legacy_failure(error), []
         if report.get("truncated"):
             return S.PARTIAL, ["Subdomain result limit reached."]
-        return (S.OK if report.get("subdomains") else S.NO_DATA), []
+        return (S.OK if report.get("total_found") else S.NO_DATA), []
     if kind == "reverse_ip":
         if error == "IP address not found in VirusTotal":
             return S.NO_DATA, []

@@ -5,7 +5,7 @@ export default function InvestigationScope() {
   const scopeId = useId()
   const {
     targetHostname, registeredDomain, scope, allowedScopes,
-    scopeLoading, scopeError, changeScope
+    scopeLoading, scopeError, changeScope, inventoryRestoredAt, inventoryStorageWarning
   } = useNetworkInventory()
 
   return (
@@ -33,6 +33,12 @@ export default function InvestigationScope() {
       </p>
       {scope !== targetHostname && (
         <p className="data-source">Expanded scope includes sibling hosts of {targetHostname}.</p>
+      )}
+      {inventoryRestoredAt !== null && inventoryRestoredAt !== undefined && (
+        <p className="data-source">Saved session evidence restored ({new Date(inventoryRestoredAt).toLocaleString()}). Previous observations are not automatically rechecked.</p>
+      )}
+      {inventoryStorageWarning && (
+        <p className="error-notice" role="status">Browser session storage is unavailable or full. Some results may not survive a reload; export important findings before leaving.</p>
       )}
       {scopeError && <p className="error-notice">Unable to determine the registered domain. Scope remains limited to the target hostname.</p>}
     </section>

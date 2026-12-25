@@ -18,6 +18,23 @@ class TTLCache:
         self._pending = {}
         self._lock = Lock()
 
+    def get_if_present(self, key):
+        """Read a completed snapshot without triggering a new provider call."""
+        with self._lock:
+            entry = self._entries.get(key)
+            if entry is None or key in self._pending:
+                return None
+            expires, snapshot = entry
+            if expires <= monotonic():
+                self._entries.pop(key, None)
+                return None
+            self._entries.move_to_end(key)
+
+        result = deepcopy(snapshot)
+        if self._mark_cached:
+            result["cached"] = True
+        return result
+
     def get_or_fetch(self, key, fetch, *, refresh=False):
         """Return an isolated snapshot, or run one fetch for this key.
 

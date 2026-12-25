@@ -2,11 +2,12 @@ from schemas.api import (API_ERROR_RESPONSES, APIResponse, APIStatus, ReportResp
                          ScopeData, DiscoveryData, DNSVerificationData, SubdomainsData)
 from services.common.api_result import response, wrap, dns_comparison_outcome
 import ipaddress
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from services.discovery.subdomains import get_subdomains
+from services.discovery.subdomains import get_subdomains, SnapshotExpired, PAGE_SIZE, MAX_PAGE_SIZE
 from services.discovery.dns_verify import verify_subdomains
 from services.discovery.reverse_ip import get_reverse_ip
 from services.dns.dns_comparison import compare_dns_resolvers
@@ -40,9 +41,31 @@ def investigation_scope(domain: str):
 
 
 @router.get("/subdomains/{domain}", response_model=APIResponse[SubdomainsData])
-def subdomain_info(domain: str):
+def subdomain_info(
+    domain: str,
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = PAGE_SIZE,
+    search: Annotated[str, Query(max_length=253)] = "",
+    provider: Annotated[str, Query(max_length=64)] = "",
+    hide_dynamic: bool = False,
+    interesting: bool = False,
+    refresh: bool = False,
+    snapshot_id: Annotated[str | None, Query(pattern=r"^[a-f0-9]{32}$")] = None,
+):
     domain = require_scope(domain)["target_hostname"]
-    return wrap(domain, "Subfinder", get_subdomains(domain), "subdomains")
+    if refresh and snapshot_id is not None:
+        raise HTTPException(status_code=400, detail="Refresh must start a new discovery snapshot")
+    try:
+        data = get_subdomains(
+            domain, page=page, page_size=page_size, search=search,
+            provider=provider.strip().lower(), hide_dynamic=hide_dynamic,
+            interesting=interesting, refresh=refresh, snapshot_id=snapshot_id,
+        )
+    except SnapshotExpired as error:
+        raise HTTPException(
+            status_code=409, detail="Discovery snapshot expired or changed. Refresh discovery to continue."
+        ) from error
+    return wrap(domain, "Subfinder", data, "subdomains")
 
 
 @router.post("/subdomains/{domain}/verify", response_model=APIResponse[DNSVerificationData])

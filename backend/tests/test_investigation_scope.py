@@ -33,7 +33,10 @@ def test_multilabel_and_private_suffix_boundaries():
 
 
 def test_subfinder_uses_the_exact_scope():
-    fake_data = {"subdomains": ["api.shop.example.com"], "total_found": 1}
+    fake_data = subdomains.parse_subfinder_output(
+        json.dumps({"host": "api.shop.example.com", "sources": ["test"]}), "shop.example.com"
+    )
+    fake_data["snapshot_id"] = "a" * 32
     with patch.object(subdomains, "get_or_run_subfinder", return_value=fake_data) as scan:
         envelope = discovery.subdomain_info("shop.example.com")
         assert envelope["status"] == "ok"

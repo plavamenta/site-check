@@ -164,8 +164,12 @@ def test_dns_comparison_preserves_cache_policy(addresses, errors, expected):
 def test_subfinder_scope_keys_and_api_cache_provenance(monkeypatch):
     monkeypatch.setattr(subdomains, "CACHE", TTLCache(ttl=3600, max_entries=128, cacheable=lambda _: True))
     def run(scope):
-        return {"total_found": 1, "subdomains": ["www." + scope],
-                "details": {}, "truncated": False, "checked_at": "2026-01-01T00:00:00Z"}
+        return {
+            "total_found": 1, "retained_count": 1, "subdomains": ["www." + scope],
+            "details": {"www." + scope: []}, "truncated": False,
+            "source_counts": {}, "dynamic_count": 0,
+            "snapshot_id": "a" * 32, "checked_at": "2026-01-01T00:00:00Z",
+        }
     fetch = Mock(side_effect=run)
     monkeypatch.setattr(subdomains, "run_subfinder", fetch)
     first = discovery.subdomain_info("shop.example.com")

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { parseAnalysisTarget } from '../utils/analysisTarget'
+import { clearInventorySession } from '../utils/inventorySession'
 import '../styles/editorial-home.css'
 
 function Home() {
@@ -21,6 +22,7 @@ function Home() {
 
     try {
       const { hostname, targetURL } = parseAnalysisTarget(value)
+      clearInventorySession()
       navigate('/scan/' + encodeURIComponent(hostname) + '/general', {
         state: { initialTargetURL: targetURL }
       })

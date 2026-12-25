@@ -5,12 +5,15 @@ import { normalizeHostname } from '../utils/hostInventory'
 import {
   getScopeInventory, readScopeMetadata, updateScopeInventory
 } from '../utils/investigationScope'
+import { readInventorySession, saveInventorySession } from '../utils/inventorySession'
 
 export default function NetworkInventoryProvider({ domain, children }) {
   const targetHostname = normalizeHostname(domain)
-  const [selectedScope, setSelectedScope] = useState(targetHostname)
+  const [initial] = useState(() => readInventorySession(targetHostname))
+  const [selectedScope, setSelectedScope] = useState(initial.selectedScope)
   const [metadata, setMetadata] = useState(null)
-  const [inventories, setInventories] = useState({})
+  const [inventories, setInventories] = useState(initial.inventories)
+  const [storageWarning, setStorageWarning] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -31,6 +34,21 @@ export default function NetworkInventoryProvider({ domain, children }) {
   const scope = allowedScopes.includes(selectedScope) ? selectedScope : targetHostname
   const inventory = getScopeInventory(inventories, scope)
 
+  // Debounce bulk evidence updates, but flush the last completed state before
+  // a full page reload. Don't persist passive discovery pages.
+  useEffect(() => {
+    const persist = () => saveInventorySession(
+      targetHostname, metadata?.allowedScopes ? scope : selectedScope, inventories
+    )
+    const timer = setTimeout(() => setStorageWarning(!persist()), 250)
+    const flush = () => { persist() }
+    window.addEventListener('pagehide', flush)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('pagehide', flush)
+    }
+  }, [targetHostname, selectedScope, scope, metadata, inventories])
+
   // Each callback captures its own scope, so even a late completion cannot
   // overwrite the inventory of a different investigation scope.
   const setters = useMemo(() => {
@@ -41,6 +59,7 @@ export default function NetworkInventoryProvider({ domain, children }) {
       setBGPReports: setter('bgpReports'),
       setHostingReports: setter('hostingReports'),
       setDiscovery: setter('discovery'),
+      setDiscoverySources: setter('discoverySources'),
       setManualHostnames: setter('manualHostnames'),
       setCnameReports: setter('cnameReports')
     }
@@ -54,6 +73,8 @@ export default function NetworkInventoryProvider({ domain, children }) {
     allowedScopes,
     scopeLoading: metadata === null,
     scopeError: metadata?.error,
+    inventoryRestoredAt: Object.hasOwn(initial.inventories, scope) ? initial.savedAt : null,
+    inventoryStorageWarning: storageWarning,
     changeScope(next) {
       if (allowedScopes.includes(next)) setSelectedScope(next)
     }
@@ -61,7 +82,9 @@ export default function NetworkInventoryProvider({ domain, children }) {
 
   return (
     <NetworkInventoryContext.Provider value={value}>
-      {children}
+      {metadata === null && selectedScope !== targetHostname
+        ? <p className="pending" role="status">Restoring investigation scope…</p>
+        : children}
     </NetworkInventoryContext.Provider>
   )
 }

@@ -1,9 +1,12 @@
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import ErrorNotice from '../shared/ErrorNotice'
-import { ExportButtons } from '../shared/ExportButtons'
-import { buildHostExport } from '../../utils/resultExport'
+import { buildHostExport, toCSV } from '../../utils/resultExport'
+import { saveFile } from '../../utils/saveFile'
+import { loadDiscoveryInventory } from '../../api/subdomains'
+import { useSubdomainDiscovery } from '../../hooks/useSubdomainDiscovery'
+import '../../styles/editorial-table-exports.css'
 import DeliveryIndicators from '../shared/DeliveryIndicators'
 import {
   hostDeliveryIndicators, matchesDeliveryFilter, deliverySearchText
@@ -14,7 +17,7 @@ import {
   useWildcardDNS, matchesWildcard, WILDCARD_STATUSES
 } from '../../hooks/useWildcardDNS'
 import {
-  buildHostInventory, CNAME_STATUSES, filterHosts, inScope, normalizeHostname
+  buildHostInventory, buildCollectedHostInventory, CNAME_STATUSES, filterHosts, inScope, normalizeHostname
 } from '../../utils/hostInventory'
 
 import {
@@ -67,12 +70,15 @@ function Subdomains({ domain }) {
   const { state } = useLocation()
   const scope = normalizeHostname(domain)
   const {
-    discovery, setDiscovery, manualHostnames, setManualHostnames,
-    verification, setVerification, cnameReports, setCnameReports
+    discovery, setDiscovery, discoverySources, setDiscoverySources,
+    manualHostnames, setManualHostnames, verification, setVerification, cnameReports, setCnameReports
   } = useNetworkInventory()
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('all')
   const [page, setPage] = useState(1)
+  const [provider, setProvider] = useState('')
+  const [hideDynamic, setHideDynamic] = useState(false)
+  const [refreshVersion, setRefreshVersion] = useState(0)
   const [busy, setBusy] = useState(null)
   const [bulkProgress, setBulkProgress] = useState(null)
   const stopBulkRef = useRef(false)
@@ -81,59 +87,66 @@ function Subdomains({ domain }) {
   const requestRef = useRef(null)
   const wildcard = useWildcardDNS(scope)
 
-  useEffect(() => {
-    if (discovery?.domain === scope) return
-    const controller = new AbortController()
-
-    async function fetchSubdomains() {
-      try {
-        const data = await apiRequest(
-          `/api/subdomains/${encodeURIComponent(scope)}`,
-          { signal: controller.signal, errorMessage: 'Subdomain lookup failed' }
-        )
-        if (data?.domain !== scope || !Array.isArray(data.subdomains)) {
-          throw new Error('Unexpected Subfinder scope or response.')
-        }
-        if (!controller.signal.aborted) setDiscovery({ domain: scope, data })
-      } catch (err) {
-        if (!controller.signal.aborted) setDiscovery({ domain: scope, error: err.message })
-      }
-    }
-
-    fetchSubdomains()
-    return () => controller.abort()
-  }, [scope, discovery, setDiscovery])
+  const localMode = !['all', 'interesting'].includes(filter)
+  const query = { search: search.trim(), provider, hideDynamic, interesting: filter === 'interesting' }
+  const discoveryPage = useSubdomainDiscovery(scope, discovery, setDiscovery, {
+    enabled: !localMode, page, ...query, refreshVersion
+  })
+  const report = discoveryPage.report
+  const remote = discoveryPage.data
 
   useEffect(() => () => {
     requestRef.current?.abort()
     requestRef.current = null
   }, [scope])
 
-  const current = discovery?.domain === scope ? discovery : null
-  const rows = buildHostInventory(scope, current?.data?.subdomains, manualHostnames,
-    verification, cnameReports)
-  const withDelivery = rows.map(row => ({
-    ...row, deliveryIndicators: hostDeliveryIndicators(row)
-  }))
-  const exportData = buildHostExport(scope, withDelivery)
+  const collected = useMemo(() => buildCollectedHostInventory(
+    scope, manualHostnames, verification, cnameReports, discoverySources
+  ).map(row => ({ ...row, deliveryIndicators: hostDeliveryIndicators(row) })),
+  [scope, manualHostnames, verification, cnameReports, discoverySources])
+
   const needle = search.trim().toLowerCase()
-  const filtered = filterHosts(withDelivery, '', filter).filter(row =>
+  const filtered = filterHosts(collected, '', filter).filter(row =>
+    (!provider || row.providers.includes(provider)) &&
+    (!hideDynamic || !row.dynamic) &&
     matchesDeliveryFilter(row.deliveryIndicators, filter) &&
     (filterHosts([row], search).length > 0 ||
       deliverySearchText(row.deliveryIndicators).some(value => value.toLowerCase().includes(needle))))
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
-  const currentPage = Math.min(page, totalPages)
-  const visible = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
-  const checked = rows.filter(row => row.dns).map(row => row.dns)
-  const cnameCount = rows.filter(row => row.cname).length
+  const totalPages = localMode ? Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)) : remote?.total_pages || 1
+  const currentPage = localMode ? Math.min(page, totalPages) : remote?.page || 1
+  const visible = localMode
+    ? filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE)
+    : buildHostInventory(scope, remote?.subdomains, [], verification, cnameReports, remote?.details)
+      .map(row => ({ ...row, deliveryIndicators: hostDeliveryIndicators(row) }))
+  const matchingCount = localMode ? filtered.length : remote?.total_matching || 0
+  const checked = collected.filter(row => row.dns).map(row => row.dns)
+  const cnameCount = collected.filter(row => row.cname).length
   const resolvedCount = checked.filter(item => item.status === 'Resolved').length
-  const danglingCount = rows.filter(row => row.cname?.status === 'potential_dangling').length
-  const disabled = Boolean(busy) || wildcard.loading
-  const pendingDNS = selectPendingDNSHostnames(rows, scope)
+  const danglingCount = collected.filter(row => row.cname?.status === 'potential_dangling').length
+  const disabled = Boolean(busy) || wildcard.loading || discoveryPage.refreshing
   const bulkRunning = busy === 'all'
   const bulkStopping = bulkProgress?.status === 'stopping'
+  const loadingPage = !localMode && discoveryPage.loading
 
-  async function verifyDNS(hostnames, signal) {
+  function rememberSources(names, details) {
+    const entries = names.filter(name => Object.hasOwn(details || {}, name))
+      .map(name => [name, details[name]])
+    if (entries.length) setDiscoverySources(previous => ({
+      ...previous, ...Object.fromEntries(entries)
+    }))
+  }
+
+  function refreshDiscovery() {
+    if (requestRef.current || wildcard.loading) return
+    setFilter('all')
+    setProvider('')
+    setPage(1)
+    setError(null)
+    setBulkProgress(null)
+    setRefreshVersion(previous => previous + 1)
+  }
+
+  async function verifyDNS(hostnames, signal, details = {}) {
     const data = await apiRequest(`/api/subdomains/${encodeURIComponent(scope)}/verify`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -143,35 +156,99 @@ function Subdomains({ domain }) {
     const updates = collectDNSUpdates(hostnames, data)
     if (signal.aborted) return 0
     setVerification(previous => ({ ...previous, ...updates }))
+    rememberSources(Object.keys(updates), details)
     return Object.keys(updates).length
   }
 
   async function verifyAllDNS() {
-    if (requestRef.current || wildcard.loading || !current || !pendingDNS.length) return
+    if (requestRef.current || wildcard.loading || loadingPage || !matchingCount) return
+    if (matchingCount > 1000 && !globalThis.confirm(
+      `Verify up to ${matchingCount.toLocaleString()} hostnames? This can take a long time and generate many DNS requests. Use search or filters to narrow the selection.`
+    )) return
     const controller = new AbortController()
-    const hostnames = [...pendingDNS]
     requestRef.current = controller
     stopBulkRef.current = false
     setBusy('all')
     setError(null)
-    setBulkProgress({ status: 'running', processed: 0, total: hostnames.length })
+    setBulkProgress({ status: 'preparing', processed: 0, total: matchingCount })
 
     try {
+      let candidates = filtered
+      let details = discoverySources
+      if (!localMode) {
+        const snapshot = await loadDiscoveryInventory(scope, {
+          snapshotId: remote.snapshot_id, filters: query, signal: controller.signal,
+          shouldStop: () => stopBulkRef.current
+        })
+        if (!snapshot) {
+          if (!controller.signal.aborted) setBulkProgress({ status: 'cancelled', processed: 0, total: matchingCount })
+          return
+        }
+        details = snapshot.details
+        candidates = buildHostInventory(scope, snapshot.names, [], verification, cnameReports, details)
+      }
+      if (controller.signal.aborted) return
+      const pending = selectPendingDNSHostnames(candidates, scope)
+      setBulkProgress({ status: 'running', processed: 0, total: pending.length })
       const result = await runDNSVerification({
-        hostnames,
-        verifyBatch: verifyDNS,
+        hostnames: pending,
+        verifyBatch: (names, signal) => verifyDNS(names, signal, details),
         signal: controller.signal,
         shouldStop: () => stopBulkRef.current,
         onProgress: progress => {
           if (requestRef.current !== controller || controller.signal.aborted) return
-          setBulkProgress(previous => ({
-            ...previous, ...progress
-          }))
+          setBulkProgress(previous => ({ ...previous, ...progress }))
         }
       })
       if (requestRef.current !== controller || controller.signal.aborted) return
       setBulkProgress(result)
       if (result.error) setError(result.error)
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setError(error.message || 'Unable to load discovery snapshot.')
+        setBulkProgress({ status: 'failed', processed: 0, total: matchingCount })
+      }
+    } finally {
+      if (requestRef.current === controller) {
+        requestRef.current = null
+        setBusy(null)
+      }
+    }
+  }
+
+  async function exportInventory(format) {
+    if (requestRef.current || (!report && !collected.length)) return
+    const controller = new AbortController()
+    requestRef.current = controller
+    setBusy('export')
+    setError(null)
+    try {
+      let inventory = collected
+      if (report) {
+        const snapshot = await loadDiscoveryInventory(scope, {
+          snapshotId: report.snapshot_id, signal: controller.signal
+        })
+        if (!snapshot || controller.signal.aborted) return
+        const rows = buildHostInventory(scope, snapshot.names, manualHostnames,
+          verification, cnameReports, { ...discoverySources, ...snapshot.details })
+        const seen = new Set(rows.map(row => row.hostname))
+        inventory = [
+          ...rows.map(row => ({ ...row, deliveryIndicators: hostDeliveryIndicators(row) })),
+          ...collected.filter(row => !seen.has(row.hostname))
+        ]
+      }
+      if (controller.signal.aborted) return
+      const { json, csv } = buildHostExport(scope, inventory)
+      if (report) json.discovery_snapshot = {
+        id: report.snapshot_id, checked_at: report.api.checked_at,
+        total_found: report.total_found, retained_count: report.retained_count,
+        truncated: report.truncated
+      }
+      saveFile(scope + '-host-inventory.' + format,
+        format === 'json' ? JSON.stringify(json, null, 2) : '\uFEFF' + toCSV(csv),
+        format === 'json' ? 'application/json' : 'text/csv;charset=utf-8')
+    } catch (error) {
+      if (!controller.signal.aborted) setError(error.message || 'Inventory export failed.')
     } finally {
       if (requestRef.current === controller) {
         requestRef.current = null
@@ -221,7 +298,9 @@ function Subdomains({ domain }) {
     setBusy(includeCNAME ? hostnames[0] : 'page')
     setError(null)
 
-    const dnsTask = verifyDNS(hostnames, controller.signal).then(received => {
+    const details = remote?.details || discoverySources
+    rememberSources(hostnames, details)
+    const dnsTask = verifyDNS(hostnames, controller.signal, details).then(received => {
       if (!controller.signal.aborted && received !== hostnames.length) {
         setError('Some DNS verification results were missing.')
       }
@@ -252,52 +331,98 @@ function Subdomains({ domain }) {
     setManualHostnames(previous => [...new Set([...previous, name])])
     setManual('')
     setSearch(name)
-    setFilter('all')
+    setProvider('')
+    setHideDynamic(false)
+    setFilter('collected')
     setPage(1)
     analyze([name], true)
   }
 
   return (
     <div className="subdomain-content">
-      <div className="section-heading">
-        <span className="status-count">{rows.length} subdomains</span>
+      <div className="section-heading discovery-header">
+        <span className="status-count">{report ? report.total_found.toLocaleString() : '—'} discovered</span>
+        <button type="button" className="verify-button" disabled={disabled || loadingPage}
+          onClick={refreshDiscovery}>Refresh discovery</button>
       </div>
       <p className="panel-description">
-        Verify DNS to populate Infrastructure Mapping. Verify all DNS works across every page
-        and skips completed results. Analyze a hostname to also check its CNAME chain.
+        Search the entire cached discovery snapshot. Names without the dynamic label appear first.
+        Verify DNS to populate Infrastructure Mapping; bulk verification uses the current selection.
       </p>
-      {scope !== current?.data?.registered_domain && current?.data?.recursive && (
+      {report?.recursive && (
         <p className="data-source">Nested scope uses recursive-capable Subfinder providers only; coverage can differ from registered-domain discovery.</p>
       )}
-      {!current && <p className="pending">Discovering subdomains using Subfinder...</p>}
-      <APIOutcomeNotice report={current?.data} />
-      {(current?.error || current?.data?.error) && (
-        <ErrorNotice message={current.error || current.data.error} />
+      {report && (
+        <>
+          <p className="data-source">
+            Checked: {new Date(report.api.checked_at).toLocaleString()} · {report.api.cached ? 'Cached snapshot' : 'Live result'}
+            {' · '}{report.retained_count.toLocaleString()} retained · {report.dynamic_count.toLocaleString()} dynamic names
+          </p>
+          <APIOutcomeNotice report={report} />
+          {report.truncated && <p className="pending">The retained snapshot limit was reached; some discovered names are not available.</p>}
+          <details className="discovery-sources">
+            <summary>Discovery sources ({Object.keys(report.source_counts).length})</summary>
+            <div className="discovery-source-list">
+              {Object.entries(report.source_counts).sort((a, b) => b[1] - a[1]).map(([source, count]) => (
+                <button type="button" key={source} className="discovery-source-button"
+                  disabled={disabled} aria-pressed={provider === source}
+                  onClick={() => { setProvider(provider === source ? '' : source); setFilter('all'); setPage(1) }}>
+                  <span>{source}</span><strong>{count.toLocaleString()}</strong>
+                </button>
+              ))}
+            </div>
+            <p className="data-source">Counts cover retained names; one name may have multiple sources.</p>
+          </details>
+        </>
       )}
-      {current?.data?.truncated && <p className="pending">Discovery results are limited.</p>}
+      {!localMode && discoveryPage.loading && <p className="pending" role="status">
+        {report ? 'Loading discovery results…' : 'Discovering subdomains using Subfinder…'}
+      </p>}
+      {!localMode && discoveryPage.error && <ErrorNotice message={discoveryPage.error} />}
 
-      <div className="subdomain-controls" style={{ flexWrap: 'wrap' }}>
-        <input className="subdomain-search" aria-label="Filter hostnames"
-          placeholder="Filter hostnames, labels, IPs or CDN providers..." value={search}
-          disabled={disabled && !bulkRunning}
+      <div className="subdomain-controls discovery-filters" style={{ flexWrap: 'wrap' }}>
+        <input className="subdomain-search" aria-label="Filter hostnames" maxLength={253}
+          placeholder={localMode ? 'Search collected names, labels, IPs…' : 'Search discovered hostnames…'}
+          value={search} disabled={disabled && !bulkRunning}
           onChange={e => { setSearch(e.target.value); setPage(1) }} />
         <select aria-label="Filter inventory" value={filter} disabled={disabled && !bulkRunning}
           onChange={e => { setFilter(e.target.value); setPage(1) }}>
-          <option value="all">All hostnames</option>
-          <option value="interesting">Interesting names</option>
-          <option value="resolved">Resolved</option>
-          <option value="edge">CDN / edge references</option>
-          <option value="waf">WAF service references</option>
-          <option value="dangling">Potential dangling CNAME</option>
-          <option value="unchecked">Missing DNS or CNAME result</option>
+          <optgroup label="Discovery snapshot">
+            <option value="all">All discovered hostnames</option>
+            <option value="interesting">Interesting names</option>
+          </optgroup>
+          <optgroup label="Collected DNS / CNAME evidence">
+            <option value="collected">Collected / manual hosts</option>
+            <option value="resolved">Resolved</option>
+            <option value="edge">CDN / edge references</option>
+            <option value="waf">WAF service references</option>
+            <option value="dangling">Potential dangling CNAME</option>
+            <option value="unchecked">Collected — missing DNS or CNAME</option>
+          </optgroup>
         </select>
+        <select aria-label="Discovery provider" value={provider} disabled={disabled && !bulkRunning}
+          onChange={e => { setProvider(e.target.value); setPage(1) }}>
+          <option value="">All providers</option>
+          {provider && !Object.hasOwn(report?.source_counts || {}, provider) && <option value={provider}>{provider}</option>}
+          {Object.keys(report?.source_counts || {}).sort().map(source => (
+            <option value={source} key={source}>{source}</option>
+          ))}
+        </select>
+        <label className="discovery-dynamic-filter">
+          <input type="checkbox" checked={hideDynamic} disabled={disabled && !bulkRunning}
+            onChange={e => { setHideDynamic(e.target.checked); setPage(1) }} />
+          Hide dynamic hostnames
+        </label>
+      </div>
+      <div className="subdomain-controls" style={{ flexWrap: 'wrap' }}>
         <button type="button" className="verify-button"
-          disabled={disabled || !current || !pendingDNS.length}
+          disabled={disabled || loadingPage || !matchingCount}
           onClick={verifyAllDNS}>
-          {bulkRunning ? 'Verifying all DNS…' : 'Verify all DNS'}
+          {bulkRunning ? 'Verifying DNS…' : localMode || search || provider || hideDynamic || filter !== 'all'
+            ? 'Verify matching DNS' : 'Verify all DNS'}
         </button>
         <button type="button" className="verify-button"
-          disabled={disabled || !visible.length}
+          disabled={disabled || loadingPage || !visible.length}
           onClick={() => analyze(visible.map(row => row.hostname))}>
           {busy === 'page' ? 'Verifying…' : 'Verify page DNS'}
         </button>
@@ -307,17 +432,19 @@ function Subdomains({ domain }) {
         </button>
       </div>
 
-      {current && rows.length > 0 && (
+      {(localMode || remote) && (
         <p className="data-source">
-          {rows.length - pendingDNS.length}/{rows.length} complete DNS results ·{' '}
-          {pendingDNS.length} unchecked or incomplete.
+          {matchingCount.toLocaleString()} matching {localMode ? 'collected' : 'discovered'} hostnames
+          {' · '}{checked.length.toLocaleString()} with collected DNS results in this scope.
+          {localMode && ' DNS, CNAME and CDN filters use collected evidence only.'}
         </p>
       )}
       {bulkProgress && (
         <div style={{ margin: '12px 0 20px' }}>
           <div className="subdomain-controls" style={{ justifyContent: 'space-between' }}>
             <span role="status">
-              {bulkProgress.status === 'running' ? 'Verifying DNS'
+              {bulkProgress.status === 'preparing' ? 'Loading matching hostnames'
+                : bulkProgress.status === 'running' ? 'Verifying DNS'
                 : bulkProgress.status === 'stopping' ? 'Stopping after current batch'
                 : bulkProgress.status === 'cancelled' ? 'Verification cancelled'
                 : bulkProgress.status === 'failed' ? 'Verification paused'
@@ -337,7 +464,7 @@ function Subdomains({ domain }) {
           <p className="data-source">
             {bulkRunning
               ? 'Results appear as each batch finishes. Cancel stops after the current batch.'
-              : 'Collected results are retained. Verify all DNS retries only unchecked or incomplete hostnames.'}
+              : 'Collected results are retained. Bulk verification retries only unchecked or incomplete matching hostnames.'}
           </p>
         </div>
       )}
@@ -418,16 +545,16 @@ function Subdomains({ domain }) {
 
       {error && <ErrorNotice message={error} />}
       {busy && !bulkRunning && <p className="pending" role="status">
-        {busy === 'page' ? 'Verifying visible DNS records…' : 'Analyzing ' + busy + '…'}
+        {busy === 'page' ? 'Verifying visible DNS records…' : busy === 'export' ? 'Preparing complete inventory export…' : 'Analyzing ' + busy + '…'}
       </p>}
 
       <div className="dns-verification-summary">
-        <div className="info-card"><span>DNS checked</span><strong>{checked.length}/{rows.length}</strong></div>
+        <div className="info-card"><span>DNS checked</span><strong>{checked.length}</strong></div>
         <div className="info-card"><span>Resolved</span><strong>{resolvedCount}</strong></div>
         <div className="info-card"><span>Potential dangling CNAMEs</span><strong>{danglingCount}</strong></div>
       </div>
       <p className="data-source">
-        {cnameCount}/{rows.length} CNAME checks complete or inconclusive ·{' '}
+        {cnameCount} collected CNAME checks ·{' '}
         <Link to="../network" state={state}>View Infrastructure Mapping →</Link>
       </p>
 
@@ -450,7 +577,10 @@ function Subdomains({ domain }) {
                   <td>
                     <div className="subdomain-name">{row.hostname}</div>
                     {row.labels.map(label => <span key={label} className="dns-status-badge dns-unverified">{label}</span>)}
-                    <div className="data-source">{row.source}</div>
+                    {row.dynamic && <span className="dns-status-badge dns-unverified">Dynamic name</span>}
+                    <div className="data-source discovery-row-sources">
+                      {row.providers.length ? row.providers.join(' · ') : row.source}
+                    </div>
                   </td>
                   <td>
                     <span className={'dns-status-badge ' + dnsTone(status)}>{status}</span>
@@ -483,9 +613,9 @@ function Subdomains({ domain }) {
           </tbody>
         </table>
       </div>
-      {current && !filtered.length && <p className="pending">No matching hostnames found.</p>}
+      {(localMode || remote) && !matchingCount && <p className="pending">No matching hostnames found.</p>}
 
-      {filtered.length > 0 && (
+      {matchingCount > 0 && (
 
         <div className="pagination">
           <button
@@ -537,9 +667,13 @@ function Subdomains({ domain }) {
         </div>
       )}
 
-      <ExportButtons name={scope + '-host-inventory'}
-        data={exportData.json} rows={exportData.csv} disabled={!rows.length} />
-      <p className="data-source">Export includes all collected host rows across pages and filters.</p>
+      <div className="sitecheck-export sitecheck-export-controls">
+        <button type="button" className="sitecheck-export-button sitecheck-export-json"
+          disabled={disabled || (!report && !collected.length)} onClick={() => exportInventory('json')}>Export JSON</button>
+        <button type="button" className="sitecheck-export-button sitecheck-export-csv"
+          disabled={disabled || (!report && !collected.length)} onClick={() => exportInventory('csv')}>Export CSV</button>
+      </div>
+      <p className="data-source">Export loads the entire retained snapshot and collected evidence across pages and filters on demand.</p>
 
       <p className="data-source">
         Name labels are heuristics, not evidence of exposed services. CNAME findings are DNS-only:

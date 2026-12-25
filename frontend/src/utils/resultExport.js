@@ -68,17 +68,17 @@ export function buildServerExport(domain, result, supplemental = {}, findings = 
 
 export function buildHostExport(domain, inventory) {
   const hosts = inventory.map(h => ({
-    hostname: h.hostname, source: h.source, labels: h.labels,
+    hostname: h.hostname, source: h.source, providers: h.providers || [], labels: h.labels,
     dns: h.dns, cname: h.cname, cname_error: h.cnameError, delivery_indicators: h.deliveryIndicators || []
   }))
   return {
     json: { schema_version: 1, scope: 'host-inventory', domain, exported_at: new Date().toISOString(), hosts },
     csv: [
-      ['Hostname', 'Source', 'Labels', 'DNS status', 'IPv4', 'IPv6', 'Public addresses', 'CNAME status', 'CNAME targets', 'DNS verified at', 'Delivery indicators', 'Storage references'],
+      ['Hostname', 'Source', 'Labels', 'DNS status', 'IPv4', 'IPv6', 'Public addresses', 'CNAME status', 'CNAME targets', 'DNS verified at', 'Delivery indicators', 'Storage references', 'Discovery providers'],
       ...hosts.map(h => [
         h.hostname, h.source, h.labels.join('; '), h.dns?.status || 'Not checked',
         h.dns?.ipv4?.join('; '), h.dns?.ipv6?.join('; '), h.dns?.public_addresses?.join('; '),
-        h.cname?.status || 'Not checked', h.cname?.cname_chain?.map(hop => hop.target).join('; '), h.dns?.verified_at, h.delivery_indicators, h.dns?.storage_references
+        h.cname?.status || 'Not checked', h.cname?.cname_chain?.map(hop => hop.target).join('; '), h.dns?.verified_at, h.delivery_indicators, h.dns?.storage_references, h.providers.join('; ')
       ])
     ]
   }

@@ -10,7 +10,7 @@ import IPPrivacy from '../components/domain/IPPrivacy'
 import { useDomainInfo } from '../hooks/useDomainInfo'
 import { useNetworkInventory } from '../hooks/useNetworkInventory'
 import { buildInfrastructureRows } from '../utils/infrastructureMapping'
-import { buildHostInventory, normalizeHostname } from '../utils/hostInventory'
+import { buildCollectedHostInventory, normalizeHostname } from '../utils/hostInventory'
 import BGPInfo from '../components/network/BGPInfo'
 import InfrastructureMapping from '../components/network/InfrastructureMapping'
 
@@ -21,12 +21,11 @@ import { buildNetworkExport } from '../utils/resultExport'
 
 function NetworkWorkspace({ domain, originalTarget = null }) {
   const { data, loading, error } = useDomainInfo()
-  const { verification, bgpReports, hostingReports, discovery, manualHostnames, cnameReports } = useNetworkInventory()
+  const { verification, bgpReports, hostingReports, manualHostnames, cnameReports, discoverySources } = useNetworkInventory()
   const scope = normalizeHostname(domain)
   const inventory = useMemo(
-    () => buildHostInventory(scope, discovery?.domain === scope
-      ? discovery.data?.subdomains : [], manualHostnames, verification, cnameReports),
-    [scope, discovery, manualHostnames, verification, cnameReports]
+    () => buildCollectedHostInventory(scope, manualHostnames, verification, cnameReports, discoverySources),
+    [scope, manualHostnames, verification, cnameReports, discoverySources]
   )
 
   const mappingRows = useMemo(
