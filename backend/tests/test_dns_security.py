@@ -9,7 +9,7 @@ from services.dns.doh_client import decode_txt
 class DNSSecurityTests(unittest.TestCase):
     def setUp(self):
         self.query = self.enterContext(patch.object(service, "doh_query"))
-        self.enterContext(patch("requests.get", side_effect=AssertionError("Unexpected HTTP")))
+        self.enterContext(patch("services.common.provider_http.get", side_effect=AssertionError("Unexpected HTTP")))
 
     def records(self, *values, error=None):
         self.query.return_value = {"records": list(values), "error": error,

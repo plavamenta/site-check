@@ -4,6 +4,7 @@ import requests
 
 from datetime import datetime, timezone
 
+from services.common import provider_http
 from services.common.ttl_cache import TTLCache
 
 
@@ -18,7 +19,7 @@ def _fetch_ip_privacy(ip: str):
 
     try:
 
-        response = requests.get(
+        response = provider_http.get(
             f"https://proxycheck.io/v3/{ip}",
             params=params,
             timeout=15

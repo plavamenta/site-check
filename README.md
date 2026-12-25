@@ -175,6 +175,30 @@ process-local: restarting the backend clears them and multiple workers do not
 share entries. Request coalescing is not an application or provider rate limiter;
 different keys may trigger concurrent provider requests.
 
+### External provider HTTP connections
+
+`services/common/provider_http.py` shares a process-local requests HTTPAdapter
+(and urllib3 connection pools) across trusted provider API calls. Each call
+uses a fresh Session to keep cookies, credentials and other per-request state
+isolated. This covers VirusTotal (reputation, reverse IP and DNS history),
+crt.sh, IANA/RDAP, IPinfo, RIPEstat, ProxyCheck, AbuseIPDB, URLhaus, urlscan.io
+and Google DNS-over-HTTPS. Existing timeout, redirect, proxy, TLS verification
+and API error-handling settings are retained.
+
+The transport normally retains pools for up to 32 origins and up to eight
+connections per origin (per pool manager, with separate managers for configured
+proxies). Extra concurrent connections can be opened when necessary rather
+than waiting for pool capacity; this is not a concurrency or rate limiter.
+No automatic retries are added. Non-streaming responses are read by requests;
+bounded streaming history clients consume or close responses with a context
+manager. The shared transport is closed at process exit.
+
+Target-facing HTTP/TLS analysis, including redirect checks, CORS, public
+documents and client-side analysis, keeps its existing destination validation
+and IP-pinned connections. Those connections, HSTS preload's existing
+IP-pinned client, DNS resolver sockets and WHOIS are not routed through the
+provider pool.
+
 ### Project structure
 
 ```text

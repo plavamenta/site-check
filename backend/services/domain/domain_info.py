@@ -1,5 +1,6 @@
 import requests
 import tldextract
+from services.common import provider_http
 from services.domain.whois_info import get_rs_whois_info
 from services.common.ttl_cache import TTLCache
 
@@ -28,7 +29,7 @@ def get_rdap_services():
 
 def _fetch_rdap_services():
 
-    response = requests.get(
+    response = provider_http.get(
         IANA_RDAP_URL,
         timeout=10,
         allow_redirects=False
@@ -115,7 +116,7 @@ def get_rdap_domain_info(hostname):
 
         result["rdap_server"] = server
 
-        response = requests.get(
+        response = provider_http.get(
             f"{server}/domain/{domain}",
             headers={
                 "Accept": "application/rdap+json"

@@ -3,6 +3,7 @@ import os
 import requests
 from concurrent.futures import ThreadPoolExecutor
 
+from services.common import provider_http
 from services.common.network import is_public_ip
 
 
@@ -36,7 +37,7 @@ def get_ip_details(address):
 
     try:
 
-        response = requests.get(
+        response = provider_http.get(
             f"{IPINFO_URL}/{address}",
             headers={
                 "Authorization": f"Bearer {token}"

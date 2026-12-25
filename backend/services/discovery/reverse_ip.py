@@ -3,6 +3,7 @@ import requests
 import ipaddress
 
 from datetime import datetime, timezone
+from services.common import provider_http
 from services.common.ttl_cache import TTLCache
 
 from services.common.network import is_public_ip
@@ -29,7 +30,7 @@ def _fetch_domains(address):
             "VirusTotal API key not configured"
         )
 
-    response = requests.get(
+    response = provider_http.get(
         f"{VIRUSTOTAL_URL}/ip_addresses/{address}/resolutions",
         headers={
             "x-apikey": api_key,

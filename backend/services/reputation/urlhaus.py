@@ -2,6 +2,7 @@ import os
 import requests
 from datetime import datetime, timezone
 
+from services.common import provider_http
 from services.reputation.cache import create_reputation_cache
 
 
@@ -19,7 +20,7 @@ def _fetch(domain):
         return {**result, "status": "error", "error": "URLhaus API key not configured"}
 
     try:
-        response = requests.post(
+        response = provider_http.post(
             "https://urlhaus-api.abuse.ch/v1/host/",
             headers={"Auth-Key": token, "Accept": "application/json"},
             data={"host": domain},

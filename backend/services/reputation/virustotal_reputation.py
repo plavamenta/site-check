@@ -4,6 +4,7 @@ import requests
 from datetime import datetime, timezone
 from urllib.parse import quote
 
+from services.common import provider_http
 from services.reputation.cache import create_reputation_cache
 
 
@@ -30,7 +31,7 @@ def _fetch_virustotal_reputation(target: str, kind: str = "domain"):
         path = f"domains/{quote(target, safe='')}"
 
     try:
-        response = requests.get(
+        response = provider_http.get(
             f"https://www.virustotal.com/api/v3/{path}",
             headers={"x-apikey": token, "Accept": "application/json"},
             timeout=15,

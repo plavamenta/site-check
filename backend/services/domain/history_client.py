@@ -4,6 +4,7 @@ from time import monotonic
 
 import requests
 
+from services.common import provider_http
 from schemas.api import APIStatus
 
 
@@ -17,7 +18,7 @@ def fetch_history_json(url, source, *, params, headers=None, max_bytes, not_foun
     """No redirect following, no returned provider URL fetching, bounded body."""
     deadline = monotonic() + 25
     try:
-        with requests.get(
+        with provider_http.get(
             url,
             params=params,
             headers={"Accept": "application/json", **(headers or {})},

@@ -90,7 +90,7 @@ class RDAPParsingTests(unittest.TestCase):
             top_domain_under_public_suffix="example.com")))
         self.enterContext(patch.object(rdap, "get_rdap_server",
                                       return_value="https://rdap.example.com"))
-        self.http = self.enterContext(patch.object(rdap.requests, "get"))
+        self.http = self.enterContext(patch.object(rdap.provider_http, "get"))
 
     def test_event_and_registrar_helpers(self):
         self.assertEqual(rdap.get_event(self.data, "registration"), "2020-01-01T00:00:00Z")
