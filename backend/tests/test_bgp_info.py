@@ -63,7 +63,7 @@ class BGPInfoTests(unittest.TestCase):
         self.assertEqual(report["status"], "unavailable")
         self.assertTrue(report["error"])
 
-    @patch.object(bgp.requests, "get")
+    @patch.object(bgp.provider_http, "get")
     def test_fixed_endpoint_and_request_options(self, get):
         get.return_value = Mock(
             status_code=200, json=Mock(return_value=payload("8.8.8.0/24", [15169]))
@@ -77,7 +77,7 @@ class BGPInfoTests(unittest.TestCase):
             allow_redirects=False,
         )
 
-    @patch.object(bgp.requests, "get")
+    @patch.object(bgp.provider_http, "get")
     def test_rate_limit_and_redirect(self, get):
         for code in (429, 302, 500):
             with self.subTest(code=code):
@@ -87,13 +87,13 @@ class BGPInfoTests(unittest.TestCase):
                 self.assertTrue(result["error"])
                 get.return_value.json.assert_not_called()
 
-    @patch.object(bgp.requests, "get", side_effect=requests.Timeout)
+    @patch.object(bgp.provider_http, "get", side_effect=requests.Timeout)
     def test_timeout(self, get):
         report = bgp.fetch_bgp_info(IP)
         self.assertEqual(report["status"], "unavailable")
         self.assertIn("timed out", report["error"])
 
-    @patch.object(bgp.requests, "get")
+    @patch.object(bgp.provider_http, "get")
     def test_malformed_json(self, get):
         get.return_value = Mock(status_code=200, json=Mock(side_effect=ValueError))
         report = bgp.fetch_bgp_info(IP)

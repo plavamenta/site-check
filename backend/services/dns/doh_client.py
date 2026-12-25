@@ -3,6 +3,8 @@ import dns.rdata
 import dns.rdataclass
 import dns.rdatatype
 
+from services.common import provider_http
+
 
 DOH_URL = "https://dns.google/resolve"
 
@@ -20,7 +22,7 @@ def doh_query(name, record_type):
 
     try:
 
-        response = requests.get(
+        response = provider_http.get(
             DOH_URL,
             params={
                 "name": name,

@@ -7,6 +7,7 @@ from threading import BoundedSemaphore
 
 import requests
 
+from services.common import provider_http
 from services.common.network import is_public_ip
 from services.common.ttl_cache import TTLCache
 
@@ -106,7 +107,7 @@ def fetch_bgp_info(address):
         return report
 
     try:
-        response = requests.get(
+        response = provider_http.get(
             RIPESTAT_URL,
             params={"resource": address, "sourceapp": "sitecheck"},
             headers={"Accept": "application/json"},

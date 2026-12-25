@@ -3,6 +3,7 @@ import ipaddress
 import requests
 from datetime import datetime, timezone
 
+from services.common import provider_http
 from services.reputation.cache import create_reputation_cache
 
 _cache = create_reputation_cache(cacheable_statuses=("ok",))
@@ -14,7 +15,7 @@ def _fetch(ip):
     if not token:
         return {**result, "status": "error", "error": "AbuseIPDB API key not configured"}
     try:
-        response = requests.get(
+        response = provider_http.get(
             "https://api.abuseipdb.com/api/v2/check",
             headers={"Key": token, "Accept": "application/json"},
             params={"ipAddress": ip, "maxAgeInDays": 90, "verbose": ""},

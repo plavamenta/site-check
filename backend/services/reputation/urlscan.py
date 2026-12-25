@@ -3,6 +3,7 @@ import requests
 from datetime import datetime, timezone
 from uuid import UUID
 
+from services.common import provider_http
 from services.reputation.cache import create_reputation_cache
 
 _cache = create_reputation_cache()
@@ -21,7 +22,7 @@ def _fetch(domain):
   
     try:
         
-        response = requests.get(
+        response = provider_http.get(
             "https://urlscan.io/api/v1/search/",
             headers={"API-Key": token, "Accept": "application/json"},
             params={

@@ -217,7 +217,7 @@ def test_bounded_http_client_rejects_redirect_oversized_and_invalid_json():
         (200, [b"<html>"], APIStatus.ERROR),
     ]
     for status, chunks, expected in cases:
-        with patch.object(history_client.requests, "get", return_value=mock_http(status, chunks)) as get:
+        with patch.object(history_client.provider_http, "get", return_value=mock_http(status, chunks)) as get:
             with pytest.raises(HistoryProviderError) as result:
                 history_client.fetch_history_json(ct.URL, "Test", params={}, max_bytes=8)
         assert result.value.status == expected
@@ -226,8 +226,8 @@ def test_bounded_http_client_rejects_redirect_oversized_and_invalid_json():
 
 
 def test_bounded_http_client_parses_valid_json_and_vt_404():
-    with patch.object(history_client.requests, "get", return_value=mock_http(200, [b'[', b']'])):
+    with patch.object(history_client.provider_http, "get", return_value=mock_http(200, [b'[', b']'])):
         assert history_client.fetch_history_json(ct.URL, "Test", params={}, max_bytes=8) == []
-    with patch.object(history_client.requests, "get", return_value=mock_http(404, [])):
+    with patch.object(history_client.provider_http, "get", return_value=mock_http(404, [])):
         assert history_client.fetch_history_json(dns.BASE, "Test", params={}, max_bytes=8,
                                                  not_found_empty=True) is None
