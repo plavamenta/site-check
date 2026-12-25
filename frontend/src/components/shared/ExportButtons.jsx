@@ -1,9 +1,8 @@
 import { toCSV } from '../../utils/resultExport'
-import '../../styles/editorial-table-exports.css'
 
 import { saveFile } from '../../utils/saveFile'
 
-export function ExportButtons({ name, data, rows, disabled }) {
+export function ExportButtons({ name, data, rows, disabled, action }) {
   return (
     <div className="sitecheck-export sitecheck-export-controls">
       <button
@@ -31,6 +30,7 @@ export function ExportButtons({ name, data, rows, disabled }) {
       >
         Export CSV
       </button>
+      {action}
     </div>
   )
 }

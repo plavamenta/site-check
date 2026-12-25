@@ -4,3 +4,18 @@
 @import "./styles/shared-components.css";
 @import "./styles/discovery-base.css";
 @import "./styles/domain-base.css";
+
+/* Keep the existing global CSS cascade independent of lazy tab visit order. */
+@import "./styles/editorial-home.css";
+@import "./styles/editorial-dashboard.css";
+@import "./styles/editorial-table-exports.css";
+@import "./styles/editorial-analysis-state.css";
+@import "./styles/editorial-final-analysis.css";
+@import "./styles/editorial-workspace-overview.css";
+@import "./styles/editorial-domain.css";
+@import "./styles/editorial-discovery.css";
+@import "./styles/editorial-reputation.css";
+@import "./styles/editorial-server-side.css";
+@import "./styles/editorial-response-insights.css";
+@import "./styles/editorial-client-side.css";
+@import "./styles/editorial-infrastructure-mapping.css";

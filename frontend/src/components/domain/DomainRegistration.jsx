@@ -62,7 +62,7 @@ function DomainRegistration({ registration, loading, error, checkedAt }) {
   const domainStatuses = registration?.domain_status || []
 
   return (
-    <DomainPanel title="Domain Registration" accent="#66D9C7"
+    <DomainPanel anchor="domain-registration" title="Domain Registration" accent="#66D9C7"
       indicator={!loading && <ExpirationBadge {...expiry} />}>
       <div className="domain-inner-content">
 

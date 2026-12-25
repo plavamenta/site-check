@@ -138,3 +138,12 @@
 @media (prefers-reduced-motion: reduce) {
   .editorial-home .eh-search button { transition: none; }
 }
+
+.editorial-home .eh-scope-note {
+  color: var(--eh-muted);
+  font-size: 12px;
+  line-height: 1.55;
+  border-top: 1px solid var(--eh-line);
+  padding-top: 13px;
+  margin: 16px 0 0;
+}

@@ -1,3 +1,4 @@
+import AnalysisState from '../shared/AnalysisState'
 import ErrorNotice from '../shared/ErrorNotice'
 import { formatDateTime } from '../../utils/formatters'
 
@@ -36,8 +37,8 @@ export default function AbuseIPDB({ expanded, onToggle, addresses, selectedIP, o
           <button type="button" disabled={pending || !consent} onClick={() => onLookup(selectedIP)}> {pending ? 'Checking…' : addresses.length ? 'Check IP' : 'Discover & check IP'}</button>
           <button type="button" className="rep-refresh" title="Refresh IP report" aria-label="Refresh IP report" disabled={pending || !consent || !report?.ip || report.ip !== selectedIP} onClick={() => onLookup(report.ip, true)}>↻</button>
         </div>
-        {pending && <p className="pending">Retrieving IP reputation…</p>}
-        {report && report.status !== 'ok' && (report.error ? <ErrorNotice message={report.error} /> : <p className="pending">No report available</p>)}
+        {pending && <AnalysisState kind="loading">Retrieving IP reputation…</AnalysisState>}
+        {report && report.status !== 'ok' && (report.error ? <ErrorNotice message={report.error} /> : <AnalysisState>No report available</AnalysisState>)}
         {report?.status === 'ok' && <>
           <p className="data-source">Checked IP: {report.ip} · {report.cached ? 'Cached' : 'Live lookup'}</p>
           <div className="info-grid">
@@ -52,7 +53,7 @@ export default function AbuseIPDB({ expanded, onToggle, addresses, selectedIP, o
           <h4>Recent Abuse Reports</h4>
           {report.reports?.length ? <div className="dns-table-wrapper"><table><thead><tr><th>Reported at</th><th>Category IDs</th><th>Reporter country</th></tr></thead><tbody>
             {report.reports.map((item, i) => <tr key={i}><td>{date(item.reported_at)}</td><td>{item.categories?.join(', ') || '—'}</td><td>{item.country || '—'}</td></tr>)}
-          </tbody></table></div> : <p className="pending">No report details available.</p>}
+          </tbody></table></div> : <AnalysisState>No report details available.</AnalysisState>}
           <p className="data-source">Showing up to 50 recent reports · Checked: {date(report.checked_at)}</p>
         </>}
         <p className="data-source">An IP reputation score is not a website verdict. Shared hosting and CDN addresses may be used by multiple unrelated sites.</p>

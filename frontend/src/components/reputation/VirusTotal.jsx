@@ -1,3 +1,4 @@
+import AnalysisState from '../shared/AnalysisState'
 import ErrorNotice from '../shared/ErrorNotice'
 import { useState } from 'react'
 import { formatDateTime } from '../../utils/formatters'
@@ -17,7 +18,7 @@ export default function VirusTotalReport({ report }) {
   const [showAll, setShowAll] = useState(false)
   if (!report) return null
   if (report.status !== 'ok') {
-    return (report.error ? <ErrorNotice message={report.error} /> : <p className="pending">No existing report available for this target.</p>)
+    return (report.error ? <ErrorNotice message={report.error} /> : <AnalysisState>No existing report available for this target.</AnalysisState>)
   }
   const stats = report.stats || {}
   const votes = report.votes || {}
@@ -64,7 +65,7 @@ export default function VirusTotalReport({ report }) {
             ))}</tbody>
           </table>
         </div>
-      ) : <p className="pending">No categories available.</p>}
+      ) : <AnalysisState>No categories available.</AnalysisState>}
       {report.tags?.length > 0 && (
         <p className="data-source">Tags: {report.tags.join(', ')}</p>
       )}

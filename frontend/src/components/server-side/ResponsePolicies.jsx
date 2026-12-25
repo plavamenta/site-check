@@ -1,9 +1,10 @@
+import AnalysisState from '../shared/AnalysisState'
 const statuses = { observed: 'Observed', not_observed: 'Not observed', review: 'Review' }
 const statusClass = value => value === 'review' ? 'web-review' : 'web-unknown'
 const values = fields => fields?.length ? fields.join(' · ') : '—'
 
 export default function ResponsePolicies({ report, loading }) {
-  if (!report) return <p className="pending">{loading ? 'Retrieving response policies…' : 'No response policy results available.'}</p>
+  if (!report) return <AnalysisState kind={loading ? "loading" : "empty"}>{loading ? 'Retrieving response policies…' : 'No response policy results available.'}</AnalysisState>
   const cache = report.cache_control
   return <>
     <p className="panel-description">Cache and browser isolation policies from the sampled HTTP response. Missing optional policies are not automatically security findings.</p>

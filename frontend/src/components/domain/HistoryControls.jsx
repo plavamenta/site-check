@@ -1,3 +1,4 @@
+import AnalysisState from '../shared/AnalysisState'
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import ErrorNotice from '../shared/ErrorNotice'
 import { formatDateTime } from '../../utils/formatters'
@@ -10,6 +11,7 @@ export default function HistoryControls({ state, label }) {
         {pending ? 'Retrieving history…' : report ? 'Refresh history' : label}
       </button>
     </div>
+    {pending && <AnalysisState kind="loading">Retrieving history…</AnalysisState>}
     {error && <ErrorNotice message={error} />}
     <APIOutcomeNotice report={report} />
     {report?.api && <p className="data-source">

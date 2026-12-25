@@ -1,16 +1,20 @@
+import { useCheckAll } from '../../hooks/useCheckAll'
 import { useId, useState } from 'react'
 
 function DomainPanel({
   title,
+  anchor,
   accent,
   children,
   indicator,
-  defaultExpanded = false
+  defaultExpanded = false,
+  mountInitially = false
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded)
   const [hasExpanded, setHasExpanded] = useState(defaultExpanded)
 
   const panelId = useId()
+  const mountPanels = useCheckAll()?.mountPanels
 
   function handleToggle() {
     setHasExpanded(true)
@@ -19,6 +23,7 @@ function DomainPanel({
 
   return (
     <section
+      id={anchor}
       className="panel domain-dropdown"
       style={{ '--domain-accent': accent }}
     >
@@ -38,7 +43,7 @@ function DomainPanel({
         className="domain-panel-content"
         hidden={!expanded}
       >
-        {hasExpanded && children}
+        {(hasExpanded || mountInitially || mountPanels) && children}
       </div>
     </section>
   )

@@ -1,3 +1,5 @@
+import { useCheckAllStep } from '../../hooks/useCheckAll'
+import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../api/client'
@@ -153,6 +155,8 @@ export function ProtocolAndHSTS({ domain, result, loading, onReport }) {
   const [preload, setPreload] = useState(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(null)
+  useCheckAllStep('preload', () => checkPreload(), { busy: pending })
+  useAnalysisCheck('server-side', 'preload', preload, { loading: pending, error })
   const requestRef = useRef(null)
   useEffect(() => () => requestRef.current?.abort(), [])
 

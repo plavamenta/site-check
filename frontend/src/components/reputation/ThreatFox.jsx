@@ -1,14 +1,15 @@
+import AnalysisState from '../shared/AnalysisState'
 import { useState } from 'react'
 import ErrorNotice from '../shared/ErrorNotice'
 import { formatEvidenceDate, isUsableReport, providerEvents } from '../../utils/reputationEvidence'
 
 function IOCReport({ report, pending }) {
-  if (pending) return <p className="pending" role="status">Retrieving ThreatFox records…</p>
-  if (!report) return <p className="pending">Not checked.</p>
+  if (pending) return <AnalysisState kind="loading">Retrieving ThreatFox records…</AnalysisState>
+  if (!report) return <AnalysisState>Not checked.</AnalysisState>
   return (
     <>
       {report.error && <ErrorNotice message={report.error} />}
-      {report.status === 'no_data' && <p className="pending">No matching IOC records found.</p>}
+      {report.status === 'no_data' && <AnalysisState>No matching IOC records found.</AnalysisState>}
       {report.api?.warnings?.length > 0 && (
         <ul className="data-source">{report.api.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
       )}

@@ -96,7 +96,7 @@ function NetworkInfrastructure({ data, loading, error }) {
   ]
 
   return (
-    <DomainPanel title="Network Infrastructure" accent="#84B8ED">
+    <DomainPanel anchor="network-details" title="Network Infrastructure" accent="#84B8ED">
       <div className="domain-inner-content">
 
         <div className="section-heading">

@@ -1,10 +1,13 @@
+import CheckAllProvider from '../context/CheckAllProvider'
+import { useCheckAll, useCheckAllStep } from '../hooks/useCheckAll'
+import { useAnalysisCheck } from '../hooks/useAnalysisStatus'
+import AnalysisState from '../components/shared/AnalysisState'
 import { useParams } from 'react-router'
 import { useClientSideAnalysis, normalizeClientHostname } from '../hooks/useClientSideAnalysis'
 import ClientSideResults from '../components/client-side/ClientSideResults'
 import ErrorNotice from '../components/shared/ErrorNotice'
 import APIOutcomeNotice from '../components/shared/APIOutcomeNotice'
 import TargetURLPanel from '../components/shared/TargetURLPanel'
-import '../styles/editorial-client-side.css'
 
 function ReportStatus({ report }) {
   if (!report) return null
@@ -58,31 +61,33 @@ function ReportStatus({ report }) {
 function ClientSideDashboard({ domain }) {
   const { report, loading, error, targetURL, changeTarget, analyzePage } = useClientSideAnalysis(domain)
 
+  const batch = useCheckAll()
+  useCheckAllStep('html', () => analyzePage(), { busy: loading })
+  useAnalysisCheck('client-side', 'html', report, { loading, error })
   return (
     <div className="client-side-page">
 
       <TargetURLPanel
         targetURL={targetURL}
-        onTargetChange={changeTarget}
-        loading={loading}
+        onTargetChange={value => { batch?.resetSummary(); changeTarget(value) }}
+        loading={loading || batch?.running}
         error={error}
         onCheck={analyzePage}
         inputType="text"
-        scopeNotice="Static HTML analysis of the selected page. JavaScript is not executed, external resources are not fetched and forms are never submitted."
       >
         <p className="data-source">
-          HTTP and HTTPS are supported. Complete reports may be reused for up to 10 minutes.
+          Complete reports may be reused for up to 10 minutes.
         </p>
 
         {loading && (
-          <p className="pending" role="status">
-            Retrieving and analyzing the page…
-          </p>
+          <AnalysisState kind="loading" progress>Retrieving and analyzing the page…</AnalysisState>
         )}
-        <ReportStatus report={report} />
+        {report && (report.status !== 'ok' || report.https_downgrade || report.truncated) && (
+          <ReportStatus report={report} />
+        )}
       </TargetURLPanel>
 
-      <ClientSideResults report={report} />
+      <ClientSideResults report={report} domain={domain} />
     </div>
   )
 }
@@ -91,5 +96,5 @@ export default function ClientSide() {
   const { domain } = useParams()
 
   const hostname = normalizeClientHostname(domain)
-  return <ClientSideDashboard key={hostname} domain={hostname} />
+  return <CheckAllProvider key={hostname} tab="client-side"><ClientSideDashboard domain={hostname} /></CheckAllProvider>
 }

@@ -1,3 +1,4 @@
+import AnalysisState from '../shared/AnalysisState'
 import VirusTotalReport from './VirusTotal'
 
 function VirusTotalPanel({ expanded, onToggle, consent, virusTotal }) {
@@ -77,7 +78,7 @@ function VirusTotalPanel({ expanded, onToggle, consent, virusTotal }) {
           </div>
 
           {pending === active && (
-            <p className="pending">Retrieving VirusTotal results…</p>
+            <AnalysisState kind="loading">Retrieving VirusTotal results…</AnalysisState>
           )}
 
           <VirusTotalReport

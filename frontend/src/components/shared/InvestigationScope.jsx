@@ -1,15 +1,17 @@
+import { useCheckAll } from '../../hooks/useCheckAll'
 import { useId } from 'react'
 import { useNetworkInventory } from '../../hooks/useNetworkInventory'
 
 export default function InvestigationScope() {
   const scopeId = useId()
+  const batch = useCheckAll()
   const {
     targetHostname, registeredDomain, scope, allowedScopes,
     scopeLoading, scopeError, changeScope, inventoryRestoredAt, inventoryStorageWarning
   } = useNetworkInventory()
 
   return (
-    <section className="panel" aria-label="Investigation scope">
+    <section className="panel investigation-scope" aria-label="Investigation scope">
       <div className="info-grid">
         <div className="info-card"><span>Target hostname</span><strong>{targetHostname}</strong></div>
         <div className="info-card"><span>Registered domain</span><strong>{registeredDomain || (scopeLoading ? 'Checking…' : 'Unavailable')}</strong></div>
@@ -19,7 +21,7 @@ export default function InvestigationScope() {
             id={scopeId}
             value={scope}
             onChange={event => changeScope(event.target.value)}
-            disabled={allowedScopes.length < 2}
+            disabled={allowedScopes.length < 2 || batch?.running}
           >
             {allowedScopes.map(name => (
               <option key={name} value={name}>{name}</option>
@@ -28,8 +30,7 @@ export default function InvestigationScope() {
         </div>
       </div>
       <p className="data-source">
-        Discovery and network analysis cover the selected hostname and its descendants.
-        Other analysis tabs remain on the original target. Host inventory and enrichment results are kept separately per scope.
+        Discovery and Network cover the selected scope and descendants. Other tabs use the original target; evidence is separate per scope.
       </p>
       {scope !== targetHostname && (
         <p className="data-source">Expanded scope includes sibling hosts of {targetHostname}.</p>

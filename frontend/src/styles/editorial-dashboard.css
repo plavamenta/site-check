@@ -547,26 +547,75 @@
   --tab-accent: #F4D2B9;
 }
 
-.editorial-dashboard .editorial-sidebar nav a.editorial-subtab {
-  margin-left: 18px;
-  padding: 11px 10px;
-  font-size: 13px;
-}
 
 .editorial-dashboard .editorial-sidebar nav a.editorial-subtab {
   position: relative;
-  margin-left: 42px;
+  margin-left: 35px;
   padding: 10px 8px;
   font-size: 12px;
   overflow: visible;
 }
-
 .editorial-dashboard .editorial-sidebar nav a.editorial-subtab::before {
-  content: "↳";
+  content: "";
   position: absolute;
-  left: -23px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: #E8AD82;
-  font-size: 19px;
+  left: -21px;
+  top: -6px;
+  width: 15px;
+  height: calc(50% + 6px);
+  border-left: 1px solid #E8AD82;
+  border-bottom: 1px solid #E8AD82;
+  pointer-events: none;
 }
+
+/* Navigation status describes analysis coverage, never site safety. */
+.editorial-nav-label { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.sidebar-status { flex: 0 0 auto; display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1px solid #b2b5bf; background: transparent; }
+.sidebar-status-observed { background: #66d9c7; border-color: #66d9c7; }
+.sidebar-status-no_data { background: #84b8ed; border-color: #84b8ed; }
+.sidebar-status-checking { border: 2px solid #68707d; border-top-color: #84b8ed; animation: sidebar-spin .85s linear infinite; }
+.sidebar-status-partial, .sidebar-status-rate_limited { background: #f9d66d; border-color: #f9d66d; border-radius: 2px; transform: rotate(45deg); width: 8px; height: 8px; }
+.sidebar-status-blocked, .sidebar-status-unavailable, .sidebar-status-error { background: #f38c9b; border-color: #f38c9b; border-radius: 1px; }
+.sidebar-status-not_available { border-style: dashed; opacity: .65; }
+.editorial-sidebar a.active .sidebar-status { border-color: #191b22; box-shadow: 0 0 0 1px #191b22; }
+.editorial-sidebar a.active .sidebar-status-checking { border-top-color: transparent; }
+.editorial-mobile-menu { display: none; }
+.dashboard-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@keyframes sidebar-spin { to { transform: rotate(360deg); } }
+@media (min-width: 721px) {
+  .editorial-dashboard .editorial-sidebar {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    max-height: 100vh;
+    max-height: 100dvh;
+    overflow-y: auto;
+    min-height: min(100vh, 570px);
+  }
+}
+@media (max-width: 720px) {
+  .editorial-dashboard .editorial-sidebar { padding: 10px 16px; }
+  .editorial-dashboard .desktop-navigation-label { display: none; }
+  .editorial-dashboard .editorial-mobile-menu {
+    width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    text-align: left; color: var(--ed-text); border: 1px solid var(--ed-inner);
+    background: var(--ed-panel); box-shadow: none; padding: 10px 12px;
+  }
+  .editorial-dashboard .editorial-mobile-menu:hover:not(:disabled) { background: #30323b; }
+  .editorial-mobile-menu > span:first-child { min-width: 0; display:grid; gap:3px; }
+  .editorial-mobile-menu small { font: 10px var(--ed-mono); color: var(--ed-muted); }
+  .mobile-menu-right { display:flex; gap:14px; flex-shrink:0; align-items:center; }
+  .mobile-chevron { display: block; width: 9px; height: 9px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin-bottom: 4px; }
+  .editorial-sidebar[data-menu-open="true"] .mobile-chevron { transform: rotate(225deg); margin-bottom: -4px; }
+  .editorial-sidebar[data-menu-open="false"] .editorial-navigation { display: none; }
+  .editorial-dashboard .editorial-sidebar nav { display:flex; flex-direction:column; margin:10px 0; }
+  .editorial-dashboard .editorial-sidebar nav a { margin-bottom:0; padding:9px 12px; }
+  .editorial-dashboard .editorial-new { padding:12px; }
+}
+@media (prefers-reduced-motion: reduce) { .sidebar-status-checking { animation: none; } }
+
+.sidebar-status-legend { font-size: 12px; color: var(--ed-muted); margin: 0 0 14px; }
+.sidebar-status-legend summary { cursor: pointer; padding: 8px 10px; }
+.sidebar-status-legend ul { list-style: none; display: grid; gap: 8px; padding: 4px 10px; margin: 0; }
+.sidebar-status-legend li { display: flex; align-items: center; gap: 10px; }
+.sidebar-status-legend p { padding: 0 10px; line-height: 1.4; }
+.sidebar-status-legend .sidebar-status-checking { animation: none; }
