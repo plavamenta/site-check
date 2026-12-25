@@ -189,9 +189,7 @@ export function useReputation(domain, consent) {
     !!virusTotal.pending ||
     abuse.pending ||
     urlhaus.pending ||
-    urlscan.pending ||
-    threatfox.pending ||
-    threatfoxIP.pending
+    urlscan.pending
 
   function checkReputation() {
     if (!consent || checking) return
@@ -200,7 +198,7 @@ export function useReputation(domain, consent) {
     abuse.lookup()
     urlhaus.lookup()
     urlscan.lookup()
-    threatfox.lookup()
+    // ThreatFox is an optional, separately initiated IOC lookup.
   }
 
   return { virusTotal, abuse, urlhaus, urlscan, threatfox, threatfoxIP, checking, checkReputation }

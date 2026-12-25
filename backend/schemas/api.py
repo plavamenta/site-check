@@ -200,6 +200,7 @@ class ThreatFoxIOC(BaseModel):
 
 class ThreatFoxData(BaseModel):
     model_config = ConfigDict(extra="allow")
+    provider_status: str | None = None
     target: str
     kind: Literal["domain", "ip"]
     status: APIStatus

@@ -124,3 +124,22 @@ def test_missing_key_and_invalid_inputs_do_not_call_provider(provider, monkeypat
     for value in ("10.0.0.1", "127.0.0.1", "example.com:443", "2001:4860::1%eth0", "bad"):
         assert request(URL + value)[0] == 400
     assert not provider.called
+
+
+def test_rejected_valid_domain_is_blocked_not_no_data(provider):
+    provider.side_effect = [
+        answer({"query_status": "illegal_search_term",
+                "data": "The search_term you have provided is not valid"}),
+        answer({"query_status": "no_result"}),
+        answer({"query_status": "illegal_search_term",
+                "data": "The search_term you have provided is not valid"}),
+    ]
+    http, report = request(URL + "a1.rs")
+    assert http == 200
+    assert report["status"] == "blocked"
+    assert report["data"]["provider_status"] == "illegal_search_term"
+    assert report["error"] and "rejected" in report["error"]["message"]
+    assert not report["data"]["iocs"] and not report["cached"]
+    assert request(URL + "8.8.8.8")[1]["status"] == "no_data"
+    assert request(URL + "a1.rs")[1]["status"] == "blocked"
+    assert provider.call_count == 3

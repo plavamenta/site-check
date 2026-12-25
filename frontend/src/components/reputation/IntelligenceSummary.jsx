@@ -13,6 +13,9 @@ function summarize(provider, report) {
   if (!report) return ['—', 'Not checked']
   if (!isUsableReport(report)) {
     const status = report.status
+    if (provider === 'threatfox' && report.provider_status === 'illegal_search_term' && status === 'blocked') {
+      return ['No verdict', 'Search term rejected']
+    }
     if (status === 'no_data' && report.error) return [report.error, 'Not checked']
     return [
       status === 'no_data' ? 'No matching records' : '—',
@@ -74,7 +77,7 @@ export default function IntelligenceSummary({
       report: urlhaus, pending: urlhausPending, open: onURLhausOpen },
     { id: 'urlscan', provider: 'urlscan', name: 'urlscan.io', target: urlscan?.target || 'Host',
       report: urlscan, pending: urlscanPending, open: onURLScanOpen },
-    { id: 'threatfox', provider: 'threatfox', name: 'ThreatFox', target: threatfox?.target || 'Domain',
+    { id: 'threatfox', provider: 'threatfox', name: 'ThreatFox', target: threatfox?.target || 'Domain (optional)',
       report: threatfox, pending: threatfoxPending, open: onThreatFoxOpen },
     { id: 'threatfox-ip', provider: 'threatfox', name: 'ThreatFox', target: threatfoxIP?.target || 'IP (optional)',
       report: threatfoxIP, pending: threatfoxIPPending, open: onThreatFoxOpen }
@@ -96,7 +99,7 @@ export default function IntelligenceSummary({
                 <td><span className={!row.pending && isUsableReport(row.report) ? 'summary-result' : ''}>
                   {row.pending ? 'Retrieving…' : result}
                 </span></td>
-                <td>{row.pending ? 'Checking' : status}</td>
+                <td>{row.pending ? 'Checking' : row.provider === 'threatfox' && !row.report ? 'Manual lookup' : status}</td>
                 <td>{events.length ? events.map(event => (
                   <div className="rep-event-time" key={event.label}>
                     <small>{event.label}</small><div>{formatEvidenceDate(event.at)}</div>

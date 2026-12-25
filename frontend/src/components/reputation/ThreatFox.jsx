@@ -63,7 +63,8 @@ export default function ThreatFox({ expanded, onToggle, domain, domainReport, ip
       </button>
       {expanded && <div id="threatfox-details">
         <p className="panel-description">
-          Existing IOC reports for the exact hostname or selected public IP. No IOC is contacted or submitted.
+          Optional IOC lookup. Check the exact hostname or a selected public IP manually;
+          ThreatFox is not included in Check Reputation. No IOC is contacted or submitted.
           Listings have limited retention; no match does not establish safety.
         </p>
         <h4>Domain: {domain}</h4>
@@ -85,6 +86,7 @@ export default function ThreatFox({ expanded, onToggle, domain, domainReport, ip
             Check IP
           </button>
         </div>
+        {!addresses.length && <p className="data-source">Run Check Reputation to discover public IP addresses first.</p>}
         <IOCReport report={ipReport.report} pending={ipReport.pending} />
         <p className="data-source">IP:port listings describe reported infrastructure endpoints, not confirmed compromise of every website sharing that IP.</p>
       </div>}
