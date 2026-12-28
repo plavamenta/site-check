@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useReportHydration } from './useReportTransfer'
 import { apiRequest } from '../api/client'
 
 export const WILDCARD_STATUSES = {
@@ -46,6 +47,7 @@ export function useWildcardDNS(domain) {
   const scope = normalize(domain)
   const [state, setState] = useState(() => initialState(scope))
   const requestRef = useRef(null)
+  useReportHydration(['/api/wildcard-dns/' + encodeURIComponent(scope)], ([data]) => { if (data?.scope === scope && Object.hasOwn(WILDCARD_STATUSES, data.status) && Array.isArray(data.resolvers)) setState({ ...initialState(scope), report: data }) }, state.loading)
   const current = state.scope === scope ? state : initialState(scope)
 
   useEffect(() => {

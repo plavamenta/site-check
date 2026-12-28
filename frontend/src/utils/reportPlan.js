@@ -1,0 +1,213 @@
+import { apiRequest } from '../api/client.js'
+import { recentReportRequest } from './reportRequestCache.js'
+import { createReportTransfer } from './reportTransfer.js'
+import { inScope } from './hostInventory.js'
+import { SUBDOMAIN_LIMITS, DNS_CHECK_LIMITS, validLimit, enc, array, urls, usable, projectResult, unavailable, pick, safeEvidence } from './reportDefinitions.js'
+export { ALL_REPORT_ITEMS, REPORT_GROUPS, TEMPLATES, SUBDOMAIN_LIMITS, DNS_CHECK_LIMITS, reportContext, safeEvidence } from './reportDefinitions.js'
+
+export function reuseEstimate(items, context) {
+  return items.filter(item => item.url && item.operation !== 'subdomains' && recentReportRequest(item.url(context))).length
+}
+
+// Central orchestration; the existing backend endpoints are authoritative for
+// validation, provider TTL, SSRF/redirect policy and failure semantics.
+export async function runReport(items, context, { signal, onUpdate = () => {}, onTransfer = () => {}, request = apiRequest, recent = recentReportRequest, concurrency = 3 } = {}) {
+  if (items.some(item => item.external) && !context.consent) throw new Error('Confirm sharing public indicators with reputation providers first.')
+  const subdomainLimit = validLimit(context.subdomainLimit, SUBDOMAIN_LIMITS)
+  const dnsCheckLimit = validLimit(context.dnsCheckLimit, DNS_CHECK_LIMITS)
+  const listSelected = items.some(i => i.operation === 'subdomains')
+  const dnsSelected = items.some(i => ['verify', 'cname'].includes(i.operation))
+  const discoveryLimit = Math.max(listSelected ? subdomainLimit : 0, dnsSelected ? dnsCheckLimit : 0, 15)
+  const discoveryContext = { ...context, discoveryLimit }
+  const dedup = new Map()
+  const observations = []
+  let collectedDiscovery = null
+  const queue = []
+  let active = 0
+  function pump() {
+    while (active < concurrency && queue.length) {
+      const next = queue.shift()
+      if (signal?.aborted) { next.reject(new DOMException('Cancelled', 'AbortError')); continue }
+      active++
+      Promise.resolve().then(next.fn).then(next.resolve, next.reject).finally(() => { active--; pump() })
+    }
+  }
+  const limited = fn => new Promise((resolve, reject) => { queue.push({ fn, resolve, reject }); pump() })
+  function lookup(url, options = {}) {
+    const key = url + (options.body || '')
+    if (!dedup.has(key)) {
+      const cached = options.method || signal?.aborted ? null : recent(url)
+      const promise = cached ? Promise.resolve({ raw: cached, reused: true }) : limited(async () => ({
+        raw: await request(url, { ...options, signal, keepReport: true }), reused: false
+      }))
+      dedup.set(key, promise.then(result => {
+        if (!signal?.aborted) observations.push({ url, method: options.method || 'GET', body: options.body, raw: result.raw })
+        return result
+      }))
+    }
+    return dedup.get(key)
+  }
+  async function addresses(target) {
+    const { raw } = await lookup(target ? urls.targetAddresses(context) : urls.addresses(context))
+    return usable(raw) ? array(raw.public_addresses) : []
+  }
+  // One stable snapshot for all pages and dependent DNS checks.
+  let discoveryPromise
+  function discover() {
+    if (!discoveryPromise) discoveryPromise = (async () => {
+      const first = await lookup(urls.subdomains(discoveryContext))
+      if (!usable(first.raw)) return first
+      const names = new Set()
+      const details = Object.create(null)
+      const append = raw => {
+        for (const name of array(raw.subdomains)) {
+          if (typeof name !== 'string' || name === context.scope || !inScope(name, context.scope) || names.size >= discoveryLimit) continue
+          names.add(name)
+          details[name] = array(raw.details?.[name])
+        }
+      }
+      append(first.raw)
+      const expected = Math.min(discoveryLimit, Number.isInteger(first.raw.total_matching)
+        ? first.raw.total_matching : names.size)
+      const snapshot = first.raw.snapshot_id
+      const warnings = [...first.raw.api.warnings]
+      let incomplete = first.raw.api.status === 'partial'
+      const pageSize = Math.min(discoveryLimit, 250)
+      let reused = first.reused
+      let cached = first.raw.api.cached
+      for (let page = 2; page <= Math.ceil(expected / pageSize); page++) {
+        try {
+          if (!/^[a-f0-9]{32}$/.test(snapshot || '')) throw new Error('Discovery snapshot unavailable.')
+          const next = await lookup(urls.subdomains(discoveryContext, page, snapshot))
+          if (!usable(next.raw) || next.raw.snapshot_id !== snapshot || next.raw.page !== page ||
+              next.raw.total_matching !== first.raw.total_matching || next.raw.domain !== first.raw.domain ||
+              next.raw.page_size !== pageSize || next.raw.total_pages !== first.raw.total_pages) {
+            throw new Error('Discovery snapshot changed or a page was unavailable.')
+          }
+          append(next.raw)
+          warnings.push(...next.raw.api.warnings)
+          incomplete ||= next.raw.api.status === 'partial'
+          reused &&= next.reused
+          if (next.raw.api.cached !== true) cached = false
+        } catch (error) {
+          incomplete = true
+          warnings.push('Additional discovery pages could not be collected: ' + error.message)
+          break
+        }
+      }
+      if (names.size < expected) {
+        incomplete = true
+        warnings.push('Only ' + names.size + ' of ' + expected + ' requested matching hostnames were collected.')
+      }
+      const aggregated = { raw: { ...first.raw, subdomains: [...names], details,
+        api: { ...first.raw.api, cached, warnings: [...new Set(warnings)], status: incomplete ? 'partial' : names.size ? 'ok' : 'no_data' } }, reused }
+      collectedDiscovery = aggregated.raw
+      return aggregated
+    })()
+    return discoveryPromise
+  }
+  async function subdomains() {
+    const { raw } = await discover()
+    if (!usable(raw)) throw Object.assign(new Error(raw.api.error?.message || 'Subdomain discovery did not return usable evidence.'), { apiStatus: raw.api.status })
+    if (!raw.subdomains?.length && raw.api.status === 'partial') throw new Error('Discovery was incomplete; no hostnames were collected.')
+    return raw.subdomains.slice(0, dnsCheckLimit)
+  }
+  let verificationPromise
+  function verify() {
+    if (!verificationPromise) verificationPromise = (async () => {
+      const names = await subdomains()
+      if (!names.length) return null
+      const batches = []
+      for (let index = 0; index < names.length; index += 15) batches.push(names.slice(index, index + 15))
+      const results = await Promise.allSettled(batches.map(hostnames =>
+        lookup('/api/subdomains/' + enc(context.scope) + '/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hostnames }) })))
+      const reports = results.filter(r => r.status === 'fulfilled').map(r => r.value.raw)
+      const observed = reports.filter(usable)
+      const rows = observed.flatMap(raw => array(raw.results))
+      const total = observed.reduce((sum, raw) => sum + (raw.total_checked ?? array(raw.results).length), 0)
+      const failed = reports.find(raw => !usable(raw))
+      const complete = observed.length === batches.length && observed.every(raw => raw.api.status !== 'partial') && total >= names.length
+      const status = complete ? 'ok' : observed.length ? 'partial' : failed?.api.status || (signal?.aborted ? 'cancelled' : 'error')
+      const warnings = reports.flatMap(raw => [...raw.api.warnings, ...(raw.api.error ? [raw.api.error.message] : [])])
+      if (!complete) warnings.push('DNS verification incomplete: ' + total + ' of ' + names.length + ' hostnames checked.')
+      return { raw: { requested_limit: dnsCheckLimit, attempted_count: names.length, total_checked: total, results: rows,
+        api: { target: context.scope, source: reports[0]?.api.source || 'DNS verification', status,
+          checked_at: reports.map(raw => raw.api.checked_at).filter(Boolean).sort().at(-1) || null,
+          cached: reports.length ? reports.every(raw => raw.api.cached === true) : null, warnings,
+          error: observed.length ? null : failed?.api.error || { code: 'VERIFICATION_INCOMPLETE', message: 'DNS verification did not return evidence.' } } }, reused: false }
+    })()
+    return verificationPromise
+  }
+  async function execute(item) {
+    if (signal?.aborted) return unavailable(item, context.domain, 'Cancelled before execution.', 'cancelled')
+    onUpdate(item.key, 'checking')
+    try {
+      if (item.operation === 'manual') {
+        const saved = context.manualEvidence
+        return saved?.length ? { key: item.key, tab: item.tab, label: item.label, status: 'partial', target: context.targetURL, source: 'Previously saved manual IOC lookups', checked_at: null, cached: null, reused: true, warnings: ['Historical manual evidence; not rechecked. See individual timestamps.'], error: null, data: safeEvidence(saved) }
+          : unavailable(item, context.targetURL, 'No saved manual IOC reputation evidence for this exact page. Run it manually in Script Threat Hunting.')
+      }
+      if (item.operation === 'mapping') {
+        const apex = await lookup(urls.addresses(context))
+        const ips = usable(apex.raw) ? array(apex.raw.public_addresses) : []
+        const verified = Object.values(context.verification || {}).filter(v => v?.status === 'Resolved' && inScope(v.domain, context.scope))
+        let fresh = null
+        if (items.some(i => i.operation === 'verify')) {
+          try { fresh = await verify() } catch { /* keep already collected observations */ }
+        }
+        const combined = new Map(verified.map(v => [v.domain, v]))
+        if (usable(fresh?.raw)) for (const row of array(fresh.raw.results)) {
+          if (row?.status === 'Resolved' && inScope(row.domain, context.scope)) combined.set(row.domain, row)
+        }
+        const observed = [...combined.values()].map(v => pick(v, ['domain', 'status', 'ipv4', 'ipv6', 'public_addresses', 'verified_at']))
+        const scopeObserved = usable(apex.raw)
+        return { key: item.key, tab: item.tab, label: item.label, status: ips.length || observed.length ? 'partial' : scopeObserved ? 'no_data' : apex.raw.api.status, target: context.scope, source: 'Collected DNS observations', checked_at: apex.raw.api.checked_at,
+          cached: apex.raw.api.cached, warnings: ['Mapping includes scope addresses and collected scoped DNS verification only; host enrichment is a separate check. Previous verification timestamps are preserved.'], error: scopeObserved || observed.length ? null : apex.raw.api.error, data: safeEvidence({ scope_addresses: ips, verified: observed }) }
+      }
+      if (item.operation === 'subdomains') {
+        const { raw, reused } = await discover()
+        const names = array(raw.subdomains).slice(0, subdomainLimit)
+        return projectResult(item, { ...raw, requested_limit: subdomainLimit, included_count: names.length,
+          subdomains: names, details: Object.fromEntries(names.map(name => [name, array(raw.details?.[name])])) }, reused)
+      }
+      if (item.operation === 'verify' || item.operation === 'cname') {
+        const names = await subdomains()
+        if (!names.length) return { ...unavailable(item, context.scope, 'No discovered hostnames to check.'), status: 'no_data', error: null, warnings: ['No discovered hostnames to check.'] }
+        if (item.operation === 'verify') {
+          const { raw, reused } = await verify()
+          return projectResult(item, raw, reused)
+        }
+        const results = await Promise.allSettled(names.map(hostname => lookup('/api/dangling-dns/' + enc(context.scope) + '?' + new URLSearchParams({ hostname }))))
+        const rows = results.map((result, index) => result.status === 'fulfilled' ? projectResult(item, result.value.raw, result.value.reused) : { target: names[index], status: 'error', error: { message: 'CNAME lookup did not complete.' } })
+        const count = rows.filter(r => ['ok', 'no_data'].includes(r.status)).length
+        const partial = rows.some(r => ['ok', 'no_data', 'partial'].includes(r.status))
+        return { key: item.key, tab: item.tab, label: item.label, target: context.scope, source: 'Multi-resolver CNAME checks', status: count === rows.length ? 'ok' : partial ? 'partial' : rows.every(r => r.status === rows[0].status) ? rows[0].status : 'unavailable',
+          checked_at: rows.map(r => r.checked_at).filter(Boolean).sort().at(-1) || null, cached: rows.every(r => r.cached === true), warnings: ['Checked up to ' + dnsCheckLimit + ' non-dynamic discovered names.'], error: partial ? null : { code: 'CNAME_INCOMPLETE', message: 'CNAME checks incomplete.' }, data: { requested_limit: dnsCheckLimit, attempted_count: names.length, results: rows } }
+      }
+      let url = item.url?.(context)
+      if (item.ipPrefix) {
+        const ips = await addresses(item.targetIP)
+        const preferred = item.targetIP ? context.targetIP : context.scopeIP
+        const ip = preferred ? ips.includes(preferred) ? preferred : null : ips[0]
+        if (!ip) return unavailable(item, context.scope, 'No matching public IP was returned by DNS.')
+        url = item.ipPrefix + enc(ip)
+      }
+      const { raw, reused } = await lookup(url)
+      return projectResult(item, raw, reused)
+    } catch (error) {
+      return unavailable(item, context.domain, signal?.aborted ? 'Cancelled.' : error.message || 'Lookup failed.', signal?.aborted ? 'cancelled' : error.apiStatus || 'error')
+    }
+  }
+  const results = await Promise.all(items.map(async item => {
+    const result = await execute(item)
+    // Even fulfilled requests after cancellation must not be presented as newly completed.
+    const final = result
+    onUpdate(item.key, final.status, final)
+    return final
+  }))
+  const report = { schema_version: 1, target: context.domain, target_url: context.targetURL, investigation_scope: context.scope,
+    subdomain_limit: subdomainLimit, dns_check_limit: dnsCheckLimit, generated_at: new Date().toISOString(), cancelled: Boolean(signal?.aborted), results,
+    limitations: ['Selected sections only. Shared endpoints may collect related observations; evidence is bounded to 100 array entries, 150 object fields and 1,000 characters per string, except Subfinder results (up to 1,000 hostnames and their sources).', 'The report contains bounded evidence, not raw HTTP headers, cookie values, JavaScript bodies or full provider payloads.', 'Subfinder lists up to ' + subdomainLimit + ' non-dynamic hostnames; selected DNS verification and CNAME checks use up to ' + dnsCheckLimit + '. Reverse IP uses the first provider page.', 'IP-based checks use the selected or first returned public address; the exact IP is recorded per result.', 'Script collection is static and same-origin only; no automated IOC reputation submission or lookup.', 'Provider status, missing data and heuristics are not proof of safety or compromise.'] }
+  onTransfer(createReportTransfer(context, observations, report, collectedDiscovery))
+  return report
+}

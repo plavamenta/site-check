@@ -1,21 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
+import { useReportRun } from './useReportRun'
+import { transferredDiscoveryPage } from '../utils/reportTransfer'
 import { getDiscoveryPage } from '../api/subdomains'
 
 export function useSubdomainDiscovery(scope, discovery, setDiscovery, {
   enabled, page, search, provider, hideDynamic, interesting, refreshVersion
 }) {
+  const transfer = useReportRun()?.transfer
+  const imported = transfer?.scope === scope ? transfer.discovery : null
   const snapshotRef = useRef(discovery?.domain === scope ? discovery.data?.snapshot_id : null)
   const finishedRefresh = useRef(0)
   const [result, setResult] = useState(null)
   const key = JSON.stringify([scope, page, search, provider, hideDynamic, interesting, refreshVersion])
 
+  useEffect(() => { if (imported) finishedRefresh.current = 0 }, [imported])
+
   useEffect(() => {
     if (!enabled) return
     const controller = new AbortController()
     const refresh = refreshVersion > finishedRefresh.current
+    if (imported && !refresh && refreshVersion === 0) snapshotRef.current = imported.snapshot_id
     const timer = setTimeout(async () => {
       try {
-        const data = await getDiscoveryPage(scope, {
+        const supplied = imported && refreshVersion === 0 && hideDynamic && !search && !provider && !interesting
+          ? transferredDiscoveryPage(imported, page) : null
+        const data = supplied || await getDiscoveryPage(scope, {
           page, search, provider, hideDynamic, interesting,
           refresh, snapshotId: refresh ? null : snapshotRef.current,
           signal: controller.signal
@@ -35,7 +44,7 @@ export function useSubdomainDiscovery(scope, discovery, setDiscovery, {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [enabled, scope, page, search, provider, hideDynamic, interesting, refreshVersion, key, setDiscovery])
+  }, [enabled, scope, page, search, provider, hideDynamic, interesting, refreshVersion, key, setDiscovery, imported])
 
   const current = result?.key === key ? result : null
   return {

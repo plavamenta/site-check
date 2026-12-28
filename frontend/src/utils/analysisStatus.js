@@ -5,6 +5,7 @@ export const CHECKS = {
     ['tls', 'TLS certificates', 'domain-tls'],
     ['ct', 'Certificate Transparency', 'domain-ct'],
     ['dns', 'DNS records', 'domain-dns'],
+    ['dns-comparison', 'DNS resolver comparison', 'domain-dns-comparison'],
     ['history', 'DNS history', 'domain-history'],
     ['dns-security', 'DNS security', 'domain-dns-security']
   ],
@@ -26,14 +27,14 @@ export const CHECKS = {
     ['privacy', 'IP privacy', 'network-privacy']
   ],
   reputation: [
-    ['virustotal-domain', 'VirusTotal domain'], ['virustotal-url', 'VirusTotal URL'],
-    ['abuse', 'AbuseIPDB'], ['urlhaus', 'URLhaus'], ['urlscan', 'urlscan.io'],
-    ['threatfox', 'ThreatFox domain'], ['threatfox-ip', 'ThreatFox IP']
+    ['virustotal-domain', 'VirusTotal domain', 'rep-virustotal'], ['virustotal-url', 'VirusTotal URL', 'rep-virustotal'],
+    ['abuse', 'AbuseIPDB', 'rep-abuseipdb'], ['urlhaus', 'URLhaus', 'rep-urlhaus'], ['urlscan', 'urlscan.io', 'rep-urlscan'],
+    ['threatfox', 'ThreatFox domain', 'rep-threatfox'], ['threatfox-ip', 'ThreatFox IP', 'rep-threatfox']
   ],
   'server-side': [
-    ['headers', 'Headers & cookies'], ['redirects', 'Redirects'], ['cors', 'GET CORS'],
-    ['preflight', 'OPTIONS / preflight'], ['preload', 'HSTS preload'],
-    ['documents', 'Public web documents'], ['tls', 'TLS capabilities']
+    ['headers', 'Headers & cookies', 'web-panel-headers'], ['redirects', 'Redirects', 'web-panel-redirects'], ['cors', 'GET CORS', 'web-panel-cors'],
+    ['preflight', 'OPTIONS / preflight', 'web-panel-cors'], ['preload', 'HSTS preload', 'web-panel-protocols'],
+    ['documents', 'Public web documents', 'web-panel-documents'], ['tls', 'TLS capabilities', 'web-panel-tls']
   ],
   'client-side': [['html', 'Static HTML analysis', 'client-results']],
   'threat-hunting': [['inventory', 'Script collection', 'script-inventory'],
@@ -45,8 +46,8 @@ export const CHECKS = {
 }
 
 export const STATUS_LABELS = {
-  not_checked: 'Not checked', checking: 'Checking…', observed: 'Observed',
-  no_data: 'No data', partial: 'Partial result', blocked: 'Blocked',
+  not_checked: 'Not started', checking: 'Running', observed: 'Completed',
+  no_data: 'No data', partial: 'Partial', blocked: 'Blocked',
   rate_limited: 'Rate limited', unavailable: 'Unavailable', error: 'Failed',
   not_available: 'Not implemented'
 }

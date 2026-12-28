@@ -1,4 +1,4 @@
-import { useAnalysisCheck, useTabAnalysis } from '../hooks/useAnalysisStatus'
+import { useAnalysisCheck, useTabAnalysis, useOverviewEvidence } from '../hooks/useAnalysisStatus'
 import { LastAnalysis } from '../components/shared/WorkspaceOverview'
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router'
@@ -43,6 +43,23 @@ function ReputationDashboard({ domain }) {
   useAnalysisCheck('reputation', 'threatfox', threatfox.report, { loading: threatfox.pending })
   useAnalysisCheck('reputation', 'threatfox-ip', threatfoxIP.report, { loading: threatfoxIP.pending })
   const analysis = useTabAnalysis('reputation')
+
+  const providerReports = [
+    ['VirusTotal domain', virusTotal.reports.domain], ['VirusTotal URL', virusTotal.reports.url],
+    ['AbuseIPDB', abuse.report], ['URLhaus', urlhaus.report], ['urlscan.io', urlscan.report],
+    ['ThreatFox domain', threatfox.report], ['ThreatFox IP', threatfoxIP.report]
+  ]
+  const observed = providerReports.filter(([, report]) => ['ok', 'partial', 'no_data'].includes(report?.api?.status))
+  const reputationFindings = observed.flatMap(([name, report]) => {
+    const flagged = (report.stats?.malicious || 0) + (report.stats?.suspicious || 0)
+    if (flagged) return [{ severity: 'Review', title: name + ' — flagged engines', detail: flagged + ' malicious/suspicious engine reports', panel: 'rep-virustotal' }]
+    if (report.total_reports > 0) return [{ severity: 'Review', title: name + ' — abuse reports', detail: report.total_reports + ' reports', panel: 'rep-abuseipdb' }]
+    if (report.url_count > 0) return [{ severity: 'Review', title: name + ' — listed URLs', detail: report.url_count + ' URLs', panel: 'rep-urlhaus' }]
+    if (report.malicious_count > 0) return [{ severity: 'Review', title: name + ' — flagged scans', detail: report.malicious_count + ' returned flagged scans', panel: 'rep-urlscan' }]
+    if (report.returned_count > 0) return [{ severity: 'Review', title: name + ' — matching IOC records', detail: report.returned_count + ' records', panel: 'rep-threatfox' }]
+    return []
+  })
+  useOverviewEvidence('reputation', { target: domain, metrics: [{ label: 'Provider results', value: observed.length || null }, { label: 'VirusTotal domain flagged engines', value: observed.some(([label, r]) => label === 'VirusTotal domain' && r.stats && Number.isFinite(r.stats.malicious) && Number.isFinite(r.stats.suspicious)) ? virusTotal.reports.domain.stats.malicious + virusTotal.reports.domain.stats.suspicious : null }], findings: reputationFindings, checkedAt: analysis.lastChecked })
 
   // Scroll only after React has rendered the expanded panel.
   useEffect(() => {

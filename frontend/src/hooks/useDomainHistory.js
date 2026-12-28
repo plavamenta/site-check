@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useReportHydration } from './useReportTransfer'
 import { apiRequest } from '../api/client'
 
 export function useDomainHistory(domain, endpoint, listField) {
@@ -7,6 +8,9 @@ export function useDomainHistory(domain, endpoint, listField) {
   const [pending, setPending] = useState(false)
   const [receivedAt, setReceivedAt] = useState(null)
   const requestRef = useRef(null)
+  useReportHydration(['/api/domain/' + encodeURIComponent(domain) + '/' + endpoint], ([data]) => {
+    if (data?.domain === domain && Array.isArray(data[listField])) { setReport(data); setError(null); setReceivedAt(Date.parse(data.api.checked_at)) }
+  }, pending)
 
   useEffect(() => () => {
     requestRef.current?.abort()

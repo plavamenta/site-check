@@ -2,6 +2,7 @@ import { useCheckAllStep } from '../../hooks/useCheckAll'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import ErrorNotice from '../shared/ErrorNotice'
+import { useReportHydration } from '../../hooks/useReportTransfer'
 import { apiRequest } from '../../api/client'
 import { useState } from 'react'
 
@@ -11,6 +12,8 @@ function DNSSecurity({ domain }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [selector, setSelector] = useState('')
+  useReportHydration(['/api/dns-security/' + encodeURIComponent(domain)], ([data]) => { if (data) setSelector('') }, loading)
+  useReportHydration(['/api/dns-security/' + encodeURIComponent(domain) + (selector.trim() ? '?' + new URLSearchParams({ selector: selector.trim() }) : '')], ([data]) => { if (data) { setResult(data); setError(null) } }, loading)
   useCheckAllStep('dns-security', () => handleCheck(selector.trim()), { busy: loading })
   useAnalysisCheck('general', 'dns-security', result, { loading, error,
     findings: ['spf', 'dmarc'].flatMap(key => {

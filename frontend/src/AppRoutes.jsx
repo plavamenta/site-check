@@ -6,6 +6,9 @@ import LazySection from './components/shared/LazySection'
 
 // A separate module per analysis tab. Keep the navigation shell and Home
 // eager; each tab's first render requests only its own code and dependencies.
+const InvestigationSummary = lazy(() => import('./pages/InvestigationSummary'))
+const Documentation = lazy(() => import('./pages/Documentation'))
+const ReportBuilder = lazy(() => import('./pages/ReportBuilder'))
 const GeneralInfo = lazy(() => import('./pages/GeneralInfo'))
 const NetworkIntelligence = lazy(() => import('./pages/NetworkIntelligence'))
 const InfrastructureDiscovery = lazy(() => import('./pages/InfrastructureDiscovery'))
@@ -24,7 +27,10 @@ export default function AppRoutes() {
       <Route path="/" element={<Home />} />
 
       <Route path="/scan/:domain" element={<Dashboard />}>
-        <Route index element={<Navigate to="general" replace />} />
+        <Route index element={<Navigate to="summary" replace />} />
+        <Route path="summary" element={section(InvestigationSummary)} />
+        <Route path="documentation" element={section(Documentation)} />
+        <Route path="report" element={section(ReportBuilder)} />
         <Route path="general" element={section(GeneralInfo)} />
         <Route path="network" element={section(NetworkIntelligence)} />
         <Route path="discovery" element={section(InfrastructureDiscovery)} />

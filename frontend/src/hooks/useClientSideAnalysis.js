@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
+import { useReportHydration, useReportTarget } from './useReportTransfer'
+import { targetRequest } from '../utils/reportTransfer'
 import { apiRequest } from '../api/client'
 import { getInitialTargetURL } from '../utils/analysisTarget'
 
@@ -91,6 +93,9 @@ export function useClientSideAnalysis(domain) {
   const [error, setError] = useState(null)
   const requestRef = useRef(null)
   const selectedScheme = useRef(targetURL.startsWith('http://') ? 'http' : 'https')
+
+  useReportTarget(domain, '/api/client-side/', setTargetURL, loading)
+  useReportHydration([targetRequest('/api/client-side/', domain, targetURL)], ([data]) => { if (isValidReport(data, domain, targetURL)) { setReport(data); setError(null) } }, loading)
 
   useEffect(() => {
     return () => requestRef.current?.abort()

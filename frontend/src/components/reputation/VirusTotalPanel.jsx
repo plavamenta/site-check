@@ -1,3 +1,5 @@
+import { PanelCheckStatus } from '../shared/AnalysisStatus'
+import DocLink from '../shared/DocLink'
 import AnalysisState from '../shared/AnalysisState'
 import VirusTotalReport from './VirusTotal'
 
@@ -5,7 +7,8 @@ function VirusTotalPanel({ expanded, onToggle, consent, virusTotal }) {
   const { url, setUrl, reports, active, setActive, pending, lookup } = virusTotal
 
   return (
-    <section className="panel rep-provider rep-virustotal">
+    <section id="rep-virustotal" className="panel rep-provider rep-virustotal">
+      <DocLink anchor="rep-virustotal" />
       <button
         className="rep-panel-toggle"
         type="button"
@@ -13,7 +16,7 @@ function VirusTotalPanel({ expanded, onToggle, consent, virusTotal }) {
         aria-controls="vt-details"
         onClick={onToggle}
       >
-        <span>VirusTotal</span>
+        <span>VirusTotal<PanelCheckStatus anchor="rep-virustotal"/></span>
         <span>{expanded ? '−' : '+'}</span>
       </button>
 

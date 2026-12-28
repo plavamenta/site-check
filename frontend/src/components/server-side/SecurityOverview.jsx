@@ -1,8 +1,9 @@
+import StatusMark from '../shared/StatusMark'
 import { useState } from 'react'
 import { coverageAccent } from '../../utils/overviewAccents'
 import { paginateFindings } from '../../utils/findingPagination'
 import { CheckAllButton, CheckAllStatus } from '../shared/CheckAllControls'
-import { useTabAnalysis } from '../../hooks/useAnalysisStatus'
+import { useTabAnalysis, useOverviewEvidence } from '../../hooks/useAnalysisStatus'
 import { LastAnalysis } from '../shared/WorkspaceOverview'
 import AnalysisState from '../shared/AnalysisState'
 import { securityOverviewState } from '../../utils/securityFindings'
@@ -16,6 +17,7 @@ const levels = [
 export default function SecurityOverview({ domain, result, supplemental, loading, onOpen, checkDisabled }) {
   const { findings, coverage, attempted, available, counts } = securityOverviewState(result, supplemental)
   const analysis = useTabAnalysis('server-side')
+  useOverviewEvidence('server-side', { target: result?.api?.target || domain, metrics: levels.map(([key, label]) => ({ label, value: counts[key] ?? null })), findings: findings.map(item => ({ ...item, detail: item.evidence, panel: 'web-panel-' + item.panel })), checkedAt: analysis.lastChecked })
   const [requestedPage, setRequestedPage] = useState(1)
   const { page, totalPages, visible, start, end } = paginateFindings(findings, requestedPage)
   const exportData = buildServerExport(domain, result, supplemental, findings, coverage)
@@ -65,7 +67,7 @@ export default function SecurityOverview({ domain, result, supplemental, loading
       <div className="sitecheck-coverage workspace-coverage">
         {coverage.map(item => (
           <button key={item.name} type="button" style={{ '--coverage-accent': coverageAccent('server-side', item.panel) }} onClick={() => onOpen(item.panel)}>
-            <strong>{item.name}</strong><small>{item.status}</small>
+            <strong>{item.name}</strong><StatusMark status={analysis.coverage.find(r => r.id === ({ headers: 'headers', redirects: 'redirects', policies: 'headers', information: 'headers', protocols: 'preload', documents: 'documents', tls: 'tls' }[item.panel] || (item.name.includes('OPTIONS') ? 'preflight' : 'cors')))?.status || ({ 'Observed': 'observed', 'Partial response': 'partial', 'Incomplete': 'partial', 'Unavailable': 'unavailable', 'Not checked': 'not_checked' }[item.status] || 'not_checked')}/>
           </button>
         ))}
       </div>

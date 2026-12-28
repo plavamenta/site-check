@@ -3,6 +3,7 @@ import AnalysisState from '../shared/AnalysisState'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import ErrorNotice from '../shared/ErrorNotice'
+import { useReportHydration, useTransferredResponse } from '../../hooks/useReportTransfer'
 import { apiRequest } from '../../api/client'
 import { useState, useEffect } from 'react'
 
@@ -11,7 +12,10 @@ function DNSRecords({ domain }) {
   const [resolver, setResolver] = useState('cloudflare')
   const [result, setResult] = useState(null)
 
+useReportHydration(['/api/dns-records/' + encodeURIComponent(domain)], ([data]) => { if (data) setResolver('cloudflare') })
+const imported = useTransferredResponse('/api/dns-records/' + encodeURIComponent(domain) + '?resolver=' + encodeURIComponent(resolver))
 useEffect(() => {
+  if (imported && Array.isArray(imported.records)) return
   const controller = new AbortController()
 
   async function fetchRecords() {
@@ -37,10 +41,10 @@ useEffect(() => {
   fetchRecords()
 
   return () => controller.abort()
-}, [domain, resolver])
+}, [domain, resolver, imported])
 
 
-  const current =
+  const current = imported && Array.isArray(imported.records) ? { domain, resolver, data: imported } :
     result?.domain === domain &&
     result?.resolver === resolver
       ? result

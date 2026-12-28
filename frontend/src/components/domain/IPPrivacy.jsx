@@ -2,6 +2,7 @@ import { useCheckAll, useCheckAllStep } from '../../hooks/useCheckAll'
 import AnalysisState from '../shared/AnalysisState'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import ErrorNotice from '../shared/ErrorNotice'
+import { useReportHydration } from '../../hooks/useReportTransfer'
 import { apiRequest } from '../../api/client'
 import { formatDateTime } from '../../utils/formatters'
 import { useState } from 'react'
@@ -13,6 +14,15 @@ function IPPrivacy({ addresses = [] }) {
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const uniqueAddresses = [...new Set(addresses)]
+  const currentIP = uniqueAddresses.includes(selectedIP) ? selectedIP : uniqueAddresses[0] || ''
+  useReportHydration(uniqueAddresses.map(ip => '/api/ip-privacy/' + encodeURIComponent(ip)), values => {
+    const match = values.find(raw => raw?.ip && uniqueAddresses.includes(raw.ip))
+    if (match) setSelectedIP(match.ip)
+  }, loading)
+  useReportHydration([currentIP ? '/api/ip-privacy/' + encodeURIComponent(currentIP) : null], ([data]) => {
+    if (data?.ip === currentIP) { setResult(data); setError(null) }
+  }, loading)
   useAnalysisCheck('network', 'privacy', result, { loading, error,
     findings: ['vpn', 'proxy', 'tor', 'residential_proxy'].filter(key => result?.[key] === true).map(key => ({
       severity: 'Informational', title: key.replace('_', ' ').toUpperCase() + ' indicator',
@@ -20,11 +30,6 @@ function IPPrivacy({ addresses = [] }) {
     }))
   })
 
-  const uniqueAddresses = [...new Set(addresses)]
-
-  const currentIP = uniqueAddresses.includes(selectedIP)
-    ? selectedIP
-    : uniqueAddresses[0] || ''
   useCheckAllStep('privacy', handleLookup, { busy: loading, skipReason: !currentIP ? 'No public IP available' : null })
 
   async function handleLookup() {

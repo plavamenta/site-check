@@ -1,3 +1,5 @@
+import { PanelCheckStatus } from '../shared/AnalysisStatus'
+import DocLink from '../shared/DocLink'
 import { useId, useState } from 'react'
 
 function ServerSidePanel({
@@ -42,12 +44,13 @@ function ServerSidePanel({
         onClick={togglePanel}
       >
 
-        <span>{title}</span>
+        <span>{title}<PanelCheckStatus anchor={`web-panel-${accent}`}/></span>
 
         <span>{isExpanded ? '−' : '+'}</span>
 
       </button>
 
+      <DocLink anchor={`web-panel-${accent}`} label={title} />
       <div
         id={panelId}
         className="web-panel-content"

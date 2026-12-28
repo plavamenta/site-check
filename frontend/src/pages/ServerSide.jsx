@@ -5,6 +5,8 @@ import { useState } from 'react'
 import { useParams } from 'react-router'
 import APIOutcomeNotice from '../components/shared/APIOutcomeNotice'
 
+import { useReportHydration } from '../hooks/useReportTransfer'
+import { targetRequest } from '../utils/reportTransfer'
 import { useServerSecurity } from '../hooks/useServerSecurity'
 import SecurityTarget from '../components/server-side/SecurityTarget'
 import SecurityOverview from '../components/server-side/SecurityOverview'
@@ -34,6 +36,17 @@ function ServerSideDashboard({ domain }) {
   const batch = useCheckAll()
   useCheckAllStep('headers', () => checkSecurity(), { busy: loading })
   const [supplemental, setSupplemental] = useState({})
+  useReportHydration([
+    targetRequest('/api/server-side/cors/', domain, targetURL),
+    targetRequest('/api/server-side/cors-preflight/', domain, targetURL),
+    '/api/server-side/hsts-preload/' + encodeURIComponent(domain),
+    '/api/server-side/public-documents/' + encodeURIComponent(domain),
+    '/api/server-side/tls-capabilities/' + encodeURIComponent(domain)
+  ], ([cors, preflight, preload, documents, tls]) => {
+    setSupplemental(previous => ({ ...previous, ...(cors ? { cors } : {}), ...(preflight ? { preflight } : {}),
+      ...(preload ? { preload } : {}), ...(Array.isArray(documents?.documents) ? { documents } : {}),
+      ...(Array.isArray(tls?.versions) ? { tls } : {}) }))
+  }, loading)
   function updateReport(key, data) {
     setSupplemental(previous => ({ ...previous, [key]: data }))
   }
@@ -53,7 +66,7 @@ function ServerSideDashboard({ domain }) {
     status: !loading && !error && currentResult && !currentResult.security_headers && currentResult.api?.status === 'ok' ? 'unavailable' : undefined
   })
   const redirects = currentResult?.https_redirects
-  useAnalysisCheck('server-side', 'redirects', redirects, { loading, checkedAt: currentResult?.api?.checked_at,
+  useAnalysisCheck('server-side', 'redirects', redirects, { loading, checkedAt: currentResult?.api?.checked_at, cached: currentResult?.api?.cached, target: currentResult?.api?.target,
     status: !loading && redirects ? (redirects.https?.completed && redirects.http?.completed ? 'observed' : 'partial') : undefined
   })
   const [expandedPanels, setExpandedPanels] = useState({
@@ -88,7 +101,7 @@ function ServerSideDashboard({ domain }) {
 
   return (
     <div className="web-security-page">
-      <SecurityTarget
+      <SecurityTarget domain={domain} tab="server-side"
         targetURL={targetURL}
         onTargetChange={changeTarget}
         loading={loading || batch?.running}

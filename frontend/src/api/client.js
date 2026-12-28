@@ -1,3 +1,5 @@
+import { collectedEpoch, rememberCollectedResponse, rememberCollectedFailure } from '../utils/collectedEvidence.js'
+import { rememberReportRequest, reportCacheGeneration, forgetReportRequest } from '../utils/reportRequestCache.js'
 export class ApiError extends Error {
   constructor(message, { code = 'API_ERROR', status = null, apiStatus = null, cause } = {}) {
     super(message, { cause })
@@ -85,6 +87,10 @@ export async function apiRequest(
   url,
   { errorMessage = 'Request failed', keepReport = false, ...options } = {}
 ) {
+  const generation = reportCacheGeneration()
+  const evidenceEpoch = collectedEpoch()
+  const cacheable = !options.method || options.method === 'GET'
+  if (cacheable && /[?&]refresh=true(?:&|$)/.test(url)) forgetReportRequest(url)
   let response
 
   try {
@@ -94,10 +100,12 @@ export async function apiRequest(
       throw error
     }
 
-    throw new ApiError('Unable to connect to the backend. Please try again.', {
-      code: 'NETWORK_ERROR',
-      cause: error
+    if (cacheable && generation === reportCacheGeneration()) forgetReportRequest(url)
+    const failure = new ApiError('Unable to connect to the backend. Please try again.', {
+      code: 'NETWORK_ERROR', cause: error
     })
+    rememberCollectedFailure(url, failure, evidenceEpoch)
+    throw failure
   }
 
   let data = null
@@ -111,23 +119,39 @@ export async function apiRequest(
       }
 
       if (response.ok) {
-        throw new ApiError('Backend returned invalid JSON.', {
-          code: 'INVALID_RESPONSE',
-          status: response.status,
-          cause: error
+        const failure = new ApiError('Backend returned invalid JSON.', {
+          code: 'INVALID_RESPONSE', status: response.status, cause: error
         })
+        rememberCollectedFailure(url, failure, evidenceEpoch)
+        throw failure
       }
     }
   } else if (response.ok) {
-    throw new ApiError('Backend returned an unexpected response format.', {
-      code: 'INVALID_RESPONSE',
-      status: response.status
+    const failure = new ApiError('Backend returned an unexpected response format.', {
+      code: 'INVALID_RESPONSE', status: response.status
     })
+    if (!options.signal?.aborted) rememberCollectedFailure(url, failure, evidenceEpoch)
+    throw failure
   }
 
   if (!response.ok) {
-    throw getHttpError(response, data, errorMessage)
+    if (cacheable && generation === reportCacheGeneration()) forgetReportRequest(url)
+    const failure = getHttpError(response, data, errorMessage)
+    if (!options.signal?.aborted) rememberCollectedFailure(url, failure, evidenceEpoch)
+    throw failure
   }
 
-  return unpackReport(data, { keepReport })
+  let report
+  try { report = unpackReport(data, { keepReport: true }) } catch (error) {
+    if (cacheable && generation === reportCacheGeneration()) forgetReportRequest(url)
+    if (!options.signal?.aborted) rememberCollectedFailure(url, error, evidenceEpoch)
+    throw error
+  }
+  if (!options.signal?.aborted) rememberCollectedResponse(url, report, evidenceEpoch)
+  if (FAILED.has(report.api.status) && !keepReport) {
+    if (cacheable && generation === reportCacheGeneration()) forgetReportRequest(url)
+    throw new ApiError(report.api.error.message, { code: report.api.error.code, apiStatus: report.api.status })
+  }
+  if (cacheable && !options.signal?.aborted && generation === reportCacheGeneration()) rememberReportRequest(url, report)
+  return report
 }

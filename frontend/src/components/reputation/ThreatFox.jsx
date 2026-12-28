@@ -1,3 +1,5 @@
+import { PanelCheckStatus } from '../shared/AnalysisStatus'
+import DocLink from '../shared/DocLink'
 import AnalysisState from '../shared/AnalysisState'
 import { useState } from 'react'
 import ErrorNotice from '../shared/ErrorNotice'
@@ -55,12 +57,13 @@ function IOCReport({ report, pending }) {
 
 export default function ThreatFox({ expanded, onToggle, domain, domainReport, ipReport, addresses, consent }) {
   const [selectedIP, setSelectedIP] = useState('')
-  const currentIP = addresses.includes(selectedIP) ? selectedIP : addresses[0] || ''
+  const currentIP = addresses.includes(selectedIP) ? selectedIP : addresses.includes(ipReport.report?.target) ? ipReport.report.target : addresses[0] || ''
   return (
-    <section className="panel rep-provider rep-threatfox">
+    <section id="rep-threatfox" className="panel rep-provider rep-threatfox">
+      <DocLink anchor="rep-threatfox" />
       <button className="rep-panel-toggle" type="button" aria-expanded={expanded}
         aria-controls="threatfox-details" onClick={onToggle}>
-        <span>ThreatFox</span><span>{expanded ? '−' : '+'}</span>
+        <span>ThreatFox<PanelCheckStatus anchor="rep-threatfox"/></span><span>{expanded ? '−' : '+'}</span>
       </button>
       {expanded && <div id="threatfox-details">
         <p className="panel-description">

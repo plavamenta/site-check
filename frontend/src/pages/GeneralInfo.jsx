@@ -11,6 +11,7 @@ import { useParams } from 'react-router'
 import { useDomainInfo } from '../hooks/useDomainInfo'
 import DomainRegistration from '../components/domain/DomainRegistration'
 import TLSCertificates from '../components/domain/TLSCertificates'
+import DNSComparison from '../components/domain/DNSComparison'
 import DNSRecords from '../components/domain/DNSRecords'
 import DNSSecurity from '../components/domain/DNSSecurity'
 import DomainPanel from '../components/domain/DomainPanel'
@@ -42,10 +43,10 @@ function GeneralWorkspace() {
       severity: 'Review', title: 'Certificate validation failed', detail: item.ip, panel: 'domain-tls'
     }))
   ]
-  useAnalysisCheck('general', 'registration', registration, { loading, error, status: loading ? 'checking' : error ? 'error' : registration?.error ? 'unavailable' : registration?.registration_date || registration?.expiration_date || registration?.registrar ? 'observed' : registration ? 'unavailable' : 'not_checked', checkedAt: data?.api?.checked_at })
+  useAnalysisCheck('general', 'registration', registration, { loading, error, status: loading ? 'checking' : error ? 'error' : registration?.error ? 'unavailable' : registration?.registration_date || registration?.expiration_date || registration?.registrar ? 'observed' : registration ? 'unavailable' : 'not_checked', cached: data?.api?.cached, target: domain, checkedAt: data?.api?.checked_at })
   useAnalysisCheck('general', 'tls', null, {
     status: loading ? 'checking' : error ? 'error' : certificates.length ? (certificates.length < endpoints.length || assessed.length < certificates.length ? 'partial' : 'observed') : data ? 'unavailable' : 'not_checked',
-    checkedAt: data?.api?.checked_at, detail: certificates.length ? certificates.length + ' certificate endpoints' : null
+    cached: data?.api?.cached, target: domain, checkedAt: data?.api?.checked_at, detail: certificates.length ? certificates.length + ' certificate endpoints' : null
   })
   return (
     <div className="general-info">
@@ -86,6 +87,10 @@ function GeneralWorkspace() {
           key={`dns-records-${domain}`}
           domain={domain}
         />
+      </DomainPanel>
+
+      <DomainPanel anchor="domain-dns-comparison" title="DNS Resolver Comparison" accent="#91C995">
+        <DNSComparison domain={domain} resolutionSource={data?.dns_address_status}/>
       </DomainPanel>
 
       <DomainPanel anchor="domain-history" title="Historical DNS Resolutions" accent="#84B8ED">

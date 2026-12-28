@@ -3,7 +3,7 @@
 // continue through the same validation and cache policy as their own buttons.
 export const CHECK_ALL_PLANS = {
   general: [
-    ['base', 'Domain registration and TLS'], ['dns', 'DNS records'], ['ct', 'Certificate Transparency'],
+    ['base', 'Domain registration and TLS'], ['dns', 'DNS records'], ['dns-comparison', 'DNS resolver comparison'], ['ct', 'Certificate Transparency'],
     ['history', 'DNS history'], ['dns-security', 'DNS security']
   ],
   discovery: [

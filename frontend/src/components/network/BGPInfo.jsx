@@ -3,6 +3,7 @@ import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import AnalysisState from '../shared/AnalysisState'
 import { summarizeStoredReports } from '../../utils/analysisStatus'
 import { useEffect, useRef, useState } from 'react'
+import { useReportHydration } from '../../hooks/useReportTransfer'
 import { apiRequest } from '../../api/client'
 import { useNetworkInventory } from '../../hooks/useNetworkInventory'
 import { normalizeIP } from '../../utils/infrastructureMapping'
@@ -27,6 +28,10 @@ function BGPInfo({
   const currentIP = uniqueAddresses.includes(selectedIP)
     ? selectedIP
     : uniqueAddresses[0] || ''
+  useReportHydration(uniqueAddresses.map(ip => '/api/network/bgp/' + encodeURIComponent(ip)), values => {
+    const match = values.find(raw => raw?.ip && uniqueAddresses.includes(normalizeIP(raw.ip)))
+    if (match) setSelectedIP(normalizeIP(match.ip))
+  }, pending)
   useCheckAllStep('bgp', () => checkRouting(), { busy: pending || domainLoading, skipReason: !currentIP ? 'No public IP available' : null })
 
   // Mapping rows already join root and DNS-verified subdomain names by

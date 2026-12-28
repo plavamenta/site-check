@@ -14,14 +14,17 @@ import InvestigationScope from '../components/shared/InvestigationScope'
 import Subdomains from '../components/discovery/Subdomains'
 import ReverseIP from '../components/discovery/ReverseIP'
 import DomainPanel from '../components/domain/DomainPanel'
+import { useTransferredResponse } from '../hooks/useReportTransfer'
 import { getDiscovery } from '../api/discovery'
 import CloudStorage from '../components/discovery/CloudStorage'
 
 
 function DiscoveryWorkspace({ domain }) {
 
+  const imported = useTransferredResponse('/api/discovery/' + encodeURIComponent(domain))
   const [result, setResult] = useState(null)
   useEffect(() => {
+    if (imported) return
     const controller = new AbortController()
 
     async function fetchAddresses() {
@@ -41,9 +44,9 @@ function DiscoveryWorkspace({ domain }) {
     fetchAddresses()
 
     return () => controller.abort()
-  }, [domain])
+  }, [domain, imported])
 
-  const current =
+  const current = imported ? { domain, data: imported } :
     result?.domain === domain
       ? result
       : null
