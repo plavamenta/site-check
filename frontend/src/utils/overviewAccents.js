@@ -13,7 +13,7 @@ const PANEL_ACCENTS = {
   'discovery-storage': '#F2D479',
   'network-details': '#84B8ED', 'network-bgp': '#66D9C7',
   'network-mapping': '#F2D479', 'network-privacy': '#C597D5',
-  'client-results': '#E8AD82',
+  'client-results': '#E8AD82', 'script-inventory': '#66D9C7', 'local-network-references': '#F2D479', 'javascript-ast-analysis': '#84B8ED', 'obfuscation-analysis': '#C597D5', 'yara-detection': '#F38C9B', 'threat-findings': '#F4D2B9', 'ioc-extraction': '#91C995', 'ioc-reputation': '#90C6DA',
   headers: '#66D9C7', cookies: '#F2D479', redirects: '#84B8ED',
   policies: '#90C6DA', information: '#F38C9B', cors: '#C597D5',
   protocols: '#91C98D', documents: '#E8AD82', tls: '#81CFEB'

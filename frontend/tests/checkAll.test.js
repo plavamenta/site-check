@@ -5,9 +5,10 @@ import { paginateFindings } from '../src/utils/findingPagination.js'
 import { TAB_ACCENTS, coverageAccent, metricAccent } from '../src/utils/overviewAccents.js'
 
 test('Check all covers all implemented workspace tabs, without duplicating bundled checks or automated unbounded scans', () => {
-  assert.deepEqual(Object.keys(CHECK_ALL_PLANS).sort(), ['client-side', 'discovery', 'general', 'network', 'server-side'])
+  assert.deepEqual(Object.keys(CHECK_ALL_PLANS).sort(), ['client-side', 'discovery', 'general', 'network', 'server-side', 'threat-hunting'])
   assert.deepEqual(CHECK_ALL_PLANS['server-side'].map(([id]) => id), ['headers', 'cors', 'preflight', 'preload', 'documents', 'tls'])
   assert.deepEqual(CHECK_ALL_PLANS.discovery.map(([id]) => id), ['addresses', 'subfinder', 'verification', 'wildcard', 'cname', 'reverse', 'storage-dns', 'storage-content'])
+  assert.deepEqual(CHECK_ALL_PLANS['threat-hunting'].map(([id]) => id), ['inventory'])
   for (const plan of Object.values(CHECK_ALL_PLANS)) assert.equal(new Set(plan.map(([id]) => id)).size, plan.length)
 })
 

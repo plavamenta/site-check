@@ -36,7 +36,12 @@ export const CHECKS = {
     ['documents', 'Public web documents'], ['tls', 'TLS capabilities']
   ],
   'client-side': [['html', 'Static HTML analysis', 'client-results']],
-  'threat-hunting': [['hunting', 'Script threat hunting']]
+  'threat-hunting': [['inventory', 'Script collection', 'script-inventory'],
+    ['local-network', 'Local network references', 'local-network-references'],
+    ['static-analysis', 'JavaScript AST analysis', 'javascript-ast-analysis'],
+    ['obfuscation', 'Obfuscation analysis', 'obfuscation-analysis'], ['yara', 'YARA detection', 'yara-detection'],
+    ['threat-findings', 'Threat findings', 'threat-findings'],
+    ['ioc-extraction', 'IOC extraction', 'ioc-extraction'], ['ioc-reputation', 'IOC reputation', 'ioc-reputation'], ['ml', 'ML classification']]
 }
 
 export const STATUS_LABELS = {
@@ -93,7 +98,7 @@ export function summarizeChecks(rows) {
 
 export function tabCoverage(tab, registered = {}) {
   return (CHECKS[tab] || []).map(([id, label, panel]) => ({
-    id, label, panel, status: tab === 'threat-hunting' ? 'not_available' : 'not_checked',
+    id, label, panel, status: tab === 'threat-hunting' && !['inventory', 'local-network', 'static-analysis', 'obfuscation', 'yara', 'threat-findings', 'ioc-extraction', 'ioc-reputation'].includes(id) ? 'not_available' : 'not_checked',
     ...registered[id]
   }))
 }

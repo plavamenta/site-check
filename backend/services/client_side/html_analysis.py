@@ -6,12 +6,16 @@ links, executes JavaScript, or submits forms.
 
 import re
 
+from services.client_side.dependency_inventory import library_hint, tracking_services, iframe_attributes
+from services.threat_hunting.ioc_extraction import parse_url
+
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 
 MAX_ITEMS = 100
 MAX_URL_LENGTH = 4096
 MAX_DISPLAY_PATH = 256
+WEBSOCKET_LITERAL = re.compile(r"""wss?://[^\s'\"<>]+""", re.IGNORECASE)
 
 RESOURCE_ATTRIBUTES = {
     "script": ("src",),
@@ -216,6 +220,11 @@ def analyze_elements(elements, page_url):
     event_handlers = []
     meta_refresh = []
     external_hosts = {}
+    dependencies = {}
+    libraries = {}
+    tracking = {}
+    iframes = []
+    websockets = {}
     summary = {
         "script_tags": 0,
         "inline_scripts": 0,
@@ -230,6 +239,10 @@ def analyze_elements(elements, page_url):
         "http_forms": 0,
         "mixed_content_references": 0,
         "external_hosts": 0,
+        "cross_origin_forms": 0,
+        "cross_origin_resource_references": 0,
+        "iframe_tags": 0,
+        "cross_origin_iframes": 0,
     }
     truncated = False
 
@@ -261,8 +274,44 @@ def analyze_elements(elements, page_url):
         item["references"] += 1
         item["types"].add(kind)
 
-    def observe_resource(parsed, tag_name, attribute):
+    def add_reference(mapping, key, entry):
+        nonlocal truncated
+        if key in mapping:
+            mapping[key]["references"] += 1
+        elif len(mapping) < MAX_ITEMS:
+            mapping[key] = {**entry, "references": 1}
+        else:
+            truncated = True
+
+    def observe_resource(parsed, tag, attribute):
+        tag_name = tag.name
         observe_host(parsed, tag_name)
+        url = display_reference(parsed)
+        host = origin_key(parsed)[1]
+        scope = "cross_origin" if origin_key(parsed) != page_origin else "same_origin"
+        rel = tag.get("rel") or []
+        stylesheet = tag_name == "link" and "stylesheet" in rel
+        integrity = ("declared" if str(tag.get("integrity") or "").strip() else "not_declared") if (
+            tag_name == "script" or stylesheet
+        ) else "not_applicable"
+        if scope == "cross_origin":
+            summary["cross_origin_resource_references"] += 1
+            add_reference(dependencies, (url, tag_name, attribute, integrity), {
+                "url": url, "hostname": host, "tag": tag_name,
+                "attribute": attribute, "integrity": integrity,
+            })
+        if tag_name == "script":
+            hint = library_hint(parsed)
+            if hint:
+                name, version = hint
+                add_reference(libraries, (name, version, url), {
+                    "name": name, "version_hint": version, "url": url,
+                    "scope": scope, "confidence": "url_hint",
+                })
+        for service in tracking_services(parsed):
+            add_reference(tracking, (service, url, tag_name), {
+                "service": service, "hostname": host, "url": url, "tag": tag_name,
+            })
         if page.scheme == "https" and parsed.scheme == "http":
             summary["mixed_content_references"] += 1
             append_bounded(mixed_content, {
@@ -309,6 +358,12 @@ def analyze_elements(elements, page_url):
                 summary["inline_scripts"] += 1
                 if kind in ("classic", "module"):
                     summary["inline_js_tags"] += 1
+                    # Only literal references in inline classic/module script text.
+                    # Reuse the threat-hunting URL redaction and classification.
+                    for match in WEBSOCKET_LITERAL.finditer(str(getattr(tag, "string", None) or "")):
+                        for item, _ in parse_url(match.group()):
+                            if item["type"] == "websocket":
+                                add_reference(websockets, item["value"], item)
                 append_bounded(scripts, {
                     "kind": "inline",
                     "script_type": kind,
@@ -370,6 +425,8 @@ def analyze_elements(elements, page_url):
 
             if action is not None:
                 observe_host(action, "form")
+                if origin_key(action) != page_origin:
+                    summary["cross_origin_forms"] += 1
 
             append_bounded(forms, {
                 "method": method.upper(),
@@ -379,6 +436,23 @@ def analyze_elements(elements, page_url):
                 "cross_origin": (
                     origin_key(action) != page_origin if action else None
                 ),
+            })
+
+        if name == "iframe":
+            summary["iframe_tags"] += 1
+            source = parse_http_url(tag.get("src"), effective_base)
+            # srcdoc takes precedence over src; neither is loaded by this analysis.
+            has_srcdoc = tag.has_attr("srcdoc")
+            cross_origin = not has_srcdoc and source is not None and origin_key(source) != page_origin
+            if cross_origin:
+                summary["cross_origin_iframes"] += 1
+            append_bounded(iframes, {
+                "kind": "srcdoc" if has_srcdoc else "url" if source else (
+                    "unsupported_reference" if tag.has_attr("src") else "missing"
+                ),
+                "url": display_reference(source) if source and not has_srcdoc else None,
+                "scope": "cross_origin" if cross_origin else "same_origin" if source and not has_srcdoc else None,
+                **iframe_attributes(tag),
             })
 
         # Analyze resource references (anchors are not subresources).
@@ -398,7 +472,7 @@ def analyze_elements(elements, page_url):
             for candidate in candidates:
                 parsed = parse_http_url(candidate, effective_base)
                 if parsed is not None:
-                    observe_resource(parsed, name, attribute)
+                    observe_resource(parsed, tag, attribute)
 
     hosts = [
         {**item, "types": sorted(item["types"])}
@@ -408,6 +482,10 @@ def analyze_elements(elements, page_url):
         )
     ]
     summary["external_hosts"] = len(hosts)
+    summary["dependencies"] = len(dependencies)
+    summary["library_hints"] = len(libraries)
+    summary["tracking_services"] = len({item["service"] for item in tracking.values()})
+    summary["websocket_references"] = len(websockets)
 
     return {
         "page_url": display_reference(page),
@@ -418,6 +496,11 @@ def analyze_elements(elements, page_url):
         "forms": forms,
         "event_handlers": event_handlers,
         "meta_refresh": meta_refresh,
+        "dependencies": list(dependencies.values()),
+        "libraries": list(libraries.values()),
+        "iframes": iframes,
+        "tracking": list(tracking.values()),
+        "websockets": list(websockets.values()),
         "truncated": truncated,
     }
 

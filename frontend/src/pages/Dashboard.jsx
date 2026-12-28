@@ -5,6 +5,8 @@ import { useAllAnalysisStatuses } from '../hooks/useAnalysisStatus'
 import { tabCoverage, summarizeChecks, STATUS_LABELS } from '../utils/analysisStatus'
 import DomainInfoProvider from '../context/DomainInfoProvider'
 import NetworkInventoryProvider from '../context/NetworkInventoryProvider'
+import InvestigationProvider from '../context/InvestigationProvider'
+import InvestigationBar from '../components/shared/InvestigationBar'
 
 const tabs = [
   { to: 'general', label: 'Domain Intelligence' },
@@ -147,6 +149,7 @@ function DashboardWorkspace({ domain }) {
         </header>
         <DomainInfoProvider key={domain} domain={domain}>
           <NetworkInventoryProvider domain={domain}>
+            <InvestigationBar domain={domain} tab={activeTab?.to} />
             <PersistentOutlet activeTab={activeTab?.to} />
           </NetworkInventoryProvider>
         </DomainInfoProvider>
@@ -157,7 +160,7 @@ function DashboardWorkspace({ domain }) {
 
 export default function Dashboard() {
   const { domain } = useParams()
-  return <AnalysisStatusProvider key={domain}>
+  return <InvestigationProvider><AnalysisStatusProvider key={domain}>
     <DashboardWorkspace domain={domain} />
-  </AnalysisStatusProvider>
+  </AnalysisStatusProvider></InvestigationProvider>
 }

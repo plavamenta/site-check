@@ -1,6 +1,7 @@
 import AnalysisState from '../shared/AnalysisState'
 import WorkspaceOverview from '../shared/WorkspaceOverview'
 import { useId, useState } from 'react'
+import { Link } from 'react-router'
 import { ExportButtons } from '../shared/ExportButtons'
 import { buildExternalHostsExport } from '../../utils/resultExport'
 
@@ -178,10 +179,19 @@ function SecurityOverview({ summary, finalProtocol, domain }) {
     { label: 'Script tags', value: summary?.script_tags, tone: 'sitecheck-info' },
     { label: 'External hosts', value: summary?.external_hosts, tone: 'sitecheck-info' },
     { label: 'HTTP resources', value: finalProtocol === 'HTTP' ? null : summary?.mixed_content_references, tone: 'sitecheck-warning' },
-    { label: 'HTTP forms', value: summary?.http_forms, tone: 'sitecheck-warning' }
+    { label: 'HTTP forms', value: summary?.http_forms, tone: 'sitecheck-warning' },
+    { label: 'Cross-origin resources', value: summary?.cross_origin_resource_references },
+    { label: 'Library hints', value: summary?.library_hints },
+    { label: 'Cross-origin iframes', value: summary?.cross_origin_iframes },
+    { label: 'Tracking service hints', value: summary?.tracking_services }
   ]
 
   const findings = [
+    ...(summary?.cross_origin_forms > 0 ? [{
+      title: 'Cross-origin form actions', panel: 'client-forms',
+      value: summary.cross_origin_forms, detail: 'Forms declare a destination on a different origin.',
+      severity: 'Review'
+    }] : []),
     ...(summary?.http_forms > 0 ? [{
       title: 'Insecure form destinations', panel: 'client-forms',
       value: summary?.http_forms,
@@ -345,6 +355,7 @@ function FormsPanel({ report }) {
       <p className="panel-description">
         Declared form actions and submission methods. No form is submitted.
       </p>
+      <p className="data-source">Cross-origin actions: {report.summary.cross_origin_forms ?? '—'}</p>
       <ResultTable
         rows={report.forms}
         columns={columns}
@@ -425,6 +436,49 @@ function ClientRedirectsPanel({ report }) {
   )
 }
 
+function ReferenceInventories({ report }) {
+  const panels = [
+    { key: 'dependencies', title: 'Third-Party Dependency Inventory', accent: '#66D9C7',
+      note: 'Cross-origin resources declared in HTML; not proof of third-party ownership or successful loading.',
+      columns: [
+        ['Resource', 'url'], ['Element', 'tag'], ['Attribute', 'attribute'], ['References', 'references'],
+        ['SRI', row => <Integrity value={row.integrity} />]
+      ] },
+    { key: 'libraries', title: 'JavaScript Libraries & Versions', accent: '#84B8ED',
+      note: 'Filename and known CDN path hints only. Versions and library contents are not verified.',
+      columns: [['Library', 'name'], ['Version hint', 'version_hint'], ['URL evidence', 'url'], ['Scope', row => <Scope value={row.scope} />]] },
+    { key: 'iframes', title: 'Iframe Analysis', accent: '#C597D5',
+      note: 'Static frame declarations; nested pages and srcdoc content are not loaded or analyzed.',
+      columns: [['Source', row => row.url || row.kind], ['Scope', row => <Scope value={row.scope} />],
+        ['Sandbox', row => row.sandbox_declared ? row.sandbox_tokens.join(', ') || 'Restricted (empty sandbox)' : 'Not declared'],
+        ['Permissions policy', row => row.permissions_declared ? 'Declared' : 'Not declared'],
+        ['Referrer policy', 'referrer_policy'], ['Loading', 'loading']] },
+    { key: 'tracking', title: 'Tracking & Analytics', accent: '#E8AD82',
+      note: 'Known service host references only; actual tracking, consent and runtime activity are not verified.',
+      columns: [['Possible service', 'service'], ['Reference', 'url'], ['Element', 'tag'], ['Count', 'references']] },
+    { key: 'websockets', title: 'WebSocket References', accent: '#F9D66D',
+      note: 'Literal inline JavaScript endpoints, defanged and redacted. No connection is made.',
+      columns: [['Endpoint', 'value'], ['Address category', 'address_scope'], ['References', 'references']] },
+  ]
+  return <>
+    {panels.map(panel => {
+      const rows = report[panel.key]
+      return <Panel key={panel.key} anchor={'client-' + panel.key} title={panel.title} accent={panel.accent}>
+        <p className="data-source">{panel.note}</p>
+        {Array.isArray(rows) ? <>
+          <ResultTable rows={rows} label={panel.title} emptyMessage="No matching declarations in the analyzed HTML."
+            columns={panel.columns.map(([label, field]) => ({ label, className: typeof field === 'string' && ['url', 'value'].includes(field) ? 'client-url' : undefined,
+              render: typeof field === 'function' ? field : row => row[field] ?? '—' }))} />
+          <ExportButtons name={report.hostname + '-' + panel.key}
+            data={{ target: report.page_url, checked_at: report.api?.checked_at, partial: report.truncated, entries: rows }}
+            rows={rows.length ? [Object.keys(rows[0]), ...rows.map(row => Object.keys(rows[0]).map(key => row[key]))] : []} disabled={!rows.length} />
+        </> : <AnalysisState>Run a fresh HTML analysis to collect these observations.</AnalysisState>}
+        {panel.key === 'websockets' && <Link to="../threat-hunting" relative="path" state={{ initialTargetURL: report.target_url }}>Inspect collected JavaScript in Script Threat Hunting</Link>}
+      </Panel>
+    })}
+  </>
+}
+
 export default function ClientSideResults({ report, domain }) {
 
   return (
@@ -433,6 +487,7 @@ export default function ClientSideResults({ report, domain }) {
       <div id="client-results">{report?.summary && <>
       <ScriptsPanel report={report} />
       <HostsPanel report={report} />
+      <ReferenceInventories report={report} />
       <MixedContentPanel report={report} />
       <FormsPanel report={report} />
       <InlineHandlersPanel report={report} />
