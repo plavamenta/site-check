@@ -1,0 +1,75 @@
+import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
+import { apiRequest } from '../api/client'
+import { getInitialTargetURL } from '../utils/analysisTarget'
+import { validateClientTarget } from './useClientSideAnalysis'
+
+export function useScriptInventory(domain) {
+  const { state } = useLocation()
+  const [targetURL, setTargetURL] = useState(() => getInitialTargetURL(domain, state?.initialTargetURL))
+  const [includeThirdParty, setThirdParty] = useState(false)
+  const [report, setReport] = useState(null)
+  const [error, setError] = useState(null)
+  const [loading, setLoading] = useState(false)
+  const active = useRef(null)
+  const scheme = useRef(targetURL.startsWith('http://') ? 'http' : 'https')
+
+  useEffect(() => () => active.current?.abort(), [])
+
+  function clear() {
+    setReport(null)
+    setError(null)
+  }
+
+  function changeTarget(value) {
+    if (/^https?:\/\//i.test(value.trim())) {
+      scheme.current = value.trim().toLowerCase().startsWith('http://') ? 'http' : 'https'
+    }
+    setTargetURL(value)
+    clear()
+  }
+
+  function changeThirdParty(value) {
+    setThirdParty(value)
+    clear()
+  }
+
+  async function collect(refresh = false) {
+    if (active.current) return
+    let target
+    try {
+      target = validateClientTarget(targetURL, domain, scheme.current)
+    } catch (err) {
+      setError(err.message)
+      return
+    }
+    scheme.current = target.scheme
+    setTargetURL(target.url)
+    const controller = new AbortController()
+    active.current = controller
+    clear()
+    setLoading(true)
+    try {
+      const params = new URLSearchParams({
+        path: target.path, scheme: target.scheme,
+        include_third_party: String(includeThirdParty), refresh: String(refresh === true)
+      })
+      const data = await apiRequest('/api/threat-hunting/scripts/' + encodeURIComponent(domain) + '?' + params, {
+        signal: controller.signal, cache: 'no-store', keepReport: true,
+        errorMessage: 'Script collection failed'
+      })
+      if (data.hostname !== domain || data.target_url !== target.url ||
+          data.include_third_party !== includeThirdParty || !Array.isArray(data.scripts)) {
+        throw new Error('Backend returned an unexpected script inventory.')
+      }
+      if (!controller.signal.aborted) setReport(data)
+    } catch (err) {
+      if (!controller.signal.aborted) setError(err.message || 'Script collection failed.')
+    } finally {
+      if (active.current === controller) active.current = null
+      if (!controller.signal.aborted) setLoading(false)
+    }
+  }
+
+  return { targetURL, changeTarget, includeThirdParty, changeThirdParty, report, error, loading, collect }
+}

@@ -88,3 +88,98 @@
   border: 1px solid #F38C9B;
   border-top: 4px solid #F38C9B;
 }
+
+/* Script inventory: inert URLs/hashes wrap without widening the dashboard. */
+.editorial-dashboard .script-third-party-option {
+  display: flex; align-items: center; gap: 8px; margin: 10px 0;
+  font-size: 13px; color: var(--ed-text);
+}
+.editorial-dashboard .script-inventory-table { table-layout: fixed; min-width: 740px; }
+.editorial-dashboard .script-inventory-table th:nth-child(1) { width: 30%; }
+.editorial-dashboard .script-inventory-table th:nth-child(2) { width: 13%; }
+.editorial-dashboard .script-inventory-table th:nth-child(3) { width: 9%; }
+.editorial-dashboard .script-inventory-table th:nth-child(4) { width: 27%; }
+.editorial-dashboard .script-inventory-table td { overflow-wrap: anywhere; vertical-align: top; }
+.editorial-dashboard .script-inventory-table .script-hash { font-family: var(--ed-mono); font-size: 12px; }
+
+.editorial-dashboard .local-network-reference-table { min-width: 650px; }
+.editorial-dashboard .local-network-reference-table td { overflow-wrap: anywhere; vertical-align: top; }
+
+.editorial-dashboard .ast-analysis-table { min-width: 840px; }
+.editorial-dashboard .ast-pattern-table { min-width: 650px; }
+.editorial-dashboard :is(.ast-analysis-table, .ast-pattern-table) td { overflow-wrap: anywhere; vertical-align: top; }
+
+.editorial-dashboard .obfuscation-script-table { min-width: 940px; }
+.editorial-dashboard .obfuscation-indicator-table { min-width: 690px; }
+.editorial-dashboard :is(.obfuscation-script-table, .obfuscation-indicator-table) td { overflow-wrap: anywhere; vertical-align: top; }
+.editorial-dashboard .obfuscation-feature-detail { margin: 14px 0; }
+
+.editorial-dashboard .yara-match-table { min-width: 880px; }
+.editorial-dashboard .yara-rule-table { min-width: 650px; }
+.editorial-dashboard .yara-coverage-table { min-width: 550px; }
+.editorial-dashboard :is(.yara-match-table, .yara-rule-table, .yara-coverage-table) td { overflow-wrap: anywhere; vertical-align: top; }
+.editorial-dashboard .yara-catalog { margin: 12px 0; }
+.editorial-dashboard .yara-pattern-evidence + .yara-pattern-evidence { margin-top: 7px; }
+
+.editorial-dashboard .threat-finding-group-table { min-width: 720px; }
+.editorial-dashboard .threat-finding-evidence-table { min-width: 760px; }
+.editorial-dashboard :is(.threat-finding-group-table, .threat-finding-evidence-table) td { overflow-wrap: anywhere; vertical-align: top; }
+.editorial-dashboard .threat-finding-coverage { display: grid; gap: 4px; }
+.editorial-dashboard .threat-finding-detail { margin: 16px 0; }
+.editorial-dashboard .threat-finding-hash, .editorial-dashboard .threat-finding-aliases { overflow-wrap: anywhere; }
+.editorial-dashboard .threat-source-link { margin-top: 6px; }
+
+.editorial-dashboard .ioc-extraction-table { min-width: 740px; }
+.editorial-dashboard .ioc-evidence-table { min-width: 620px; }
+.editorial-dashboard :is(.ioc-extraction-table, .ioc-evidence-table) td { overflow-wrap: anywhere; vertical-align: top; }
+.editorial-dashboard .ioc-value { font-family: var(--ed-mono); overflow-wrap: anywhere; }
+.editorial-dashboard .ioc-evidence-detail { margin: 14px 0; }
+.editorial-dashboard .ioc-reference-list { overflow-wrap: anywhere; }
+
+.ioc-reputation-controls {
+  display: grid;
+  gap: 0.65rem;
+  margin: 1rem 0;
+}
+.ioc-reputation-controls > label:not(.script-third-party-option) {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.ioc-reputation-controls select {
+  width: 100%;
+  min-width: 0;
+}
+.ioc-reputation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.ioc-reputation-table {
+  width: 100%;
+}
+.ioc-reputation-table td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.investigation-bar {
+  --overview-accent: #F4D2B9;
+  margin-bottom: 1rem;
+}
+.investigation-bar select {
+  display: block;
+  max-width: 100%;
+  margin: .4rem 0;
+}
+.investigation-bar .ioc-reputation-actions {
+  flex-wrap: wrap;
+  margin: .6rem 0;
+}
+.investigation-bar details {
+  margin: .6rem 0;
+}
+.investigation-pivot {
+  border-top: 1px solid var(--border, #454650);
+  padding-top: .5rem;
+}

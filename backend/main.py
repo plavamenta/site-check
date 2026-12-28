@@ -7,7 +7,7 @@ load_dotenv(
     override=False
 )
 
-from routers import domain, dns, discovery, reputation, server_side, client_side, network
+from routers import domain, dns, discovery, reputation, server_side, client_side, network, threat_hunting
 
 from error_handlers import register_exception_handlers
 from schemas.api import APIResponse, HealthData, API_ERROR_RESPONSES
@@ -30,3 +30,5 @@ app.include_router(reputation.router)
 app.include_router(server_side.router)
 app.include_router(client_side.router)
 app.include_router(network.router)
+
+app.include_router(threat_hunting.router)

@@ -100,7 +100,18 @@ test('home and direct URLs for every lazy tab render with the existing dashboard
         assert.match(html, /<button[^>]*aria-expanded="false"[^>]*aria-controls="related-indicators"[^>]*><span>Related Indicators<\/span>/)
         assert.doesNotMatch(html, /id="related-indicators"/)
       }
-      if (slug === 'threat-hunting') assert.match(html, /class="overview-check-all" disabled=""/)
+      if (slug === 'threat-hunting') {
+        assert.match(html, /Include referenced cross-origin scripts/)
+        assert.match(html, /Script Inventory/)
+        assert.match(html, /Local Network References/)
+        assert.match(html, /JavaScript AST Analysis/)
+        assert.match(html, /Obfuscation Analysis/)
+        assert.match(html, /YARA Detection/)
+        assert.match(html, /Threat Findings/)
+        assert.match(html, /IOC Extraction/)
+        assert.match(html, /Not implemented/)
+        assert.doesNotMatch(html, /class="overview-check-all" disabled=""/)
+      }
     }
   } finally {
     await server.close()

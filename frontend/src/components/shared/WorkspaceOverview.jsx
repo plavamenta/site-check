@@ -5,22 +5,14 @@ import { STATUS_LABELS } from '../../utils/analysisStatus'
 import { formatDateTime } from '../../utils/formatters'
 import { ExportButtons } from './ExportButtons'
 import AnalysisState from './AnalysisState'
+import { openPanel } from '../../utils/openPanel'
 
 export function LastAnalysis({ value }) {
   return <p className="analysis-last-checked data-source">Last analysis: {formatDateTime(value, { utc: true, compact: true, fallback: '—' })}</p>
 }
-function openPanel(id) {
-  const panel = document.getElementById(id)
-  if (!panel) return
-  const toggle = panel.querySelector(':scope > .domain-panel-toggle, :scope > .client-panel-toggle')
-  if (toggle?.getAttribute('aria-expanded') === 'false') toggle.click()
-  requestAnimationFrame(() => {
-    toggle?.focus({ preventScroll: true })
-    panel.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' })
-  })
-}
 
-export default function WorkspaceOverview({ tab, title, metrics = [], findings: localFindings = [], target, notice }) {
+
+export default function WorkspaceOverview({ tab, title, metrics = [], findings: localFindings = [], target, notice, noFindingsMessage, checkDisabled = false }) {
   const state = useTabAnalysis(tab)
   const findings = [...localFindings, ...state.coverage.flatMap(row => JSON.parse(row.findingsJSON || "[]"))]
   const cards = metrics.length ? metrics : [
@@ -58,7 +50,7 @@ export default function WorkspaceOverview({ tab, title, metrics = [], findings: 
     </table></div> : state.status === 'checking' ? <AnalysisState kind="loading">Analysis in progress…</AnalysisState>
       : <AnalysisState>{state.status === 'not_available' ? 'This analysis is not implemented yet.'
         : !state.attempted ? 'Run a check to collect observations.'
-        : state.status === 'partial' ? 'Analysis is incomplete. Review coverage below.' : state.observed ? 'No additional findings in the collected checks. This does not establish safety.'
+        : state.status === 'partial' ? 'Analysis is incomplete. Review coverage below.' : state.observed ? (noFindingsMessage || 'No additional findings in the collected checks. This does not establish safety.')
         : 'No usable results yet. Review incomplete checks.'}</AnalysisState>}
     <h4>Analysis coverage <small className="data-source">{state.observed} / {state.coverage.length} checks observed</small></h4>
     <div className="sitecheck-coverage workspace-coverage">
@@ -70,8 +62,8 @@ export default function WorkspaceOverview({ tab, title, metrics = [], findings: 
           : <div className="workspace-coverage-tile" style={style} key={row.id}>{content}</div>
       })}
     </div>
-    {tab !== 'threat-hunting' ? <ExportButtons name={(target || 'sitecheck') + '-' + tab + '-overview'} data={report} rows={rows} disabled={!exportable}
-      action={<CheckAllButton />} /> : <div className="sitecheck-export sitecheck-export-controls"><CheckAllButton disabled /></div>}
+    <ExportButtons name={(target || 'sitecheck') + '-' + tab + '-overview'} data={report} rows={rows} disabled={!exportable}
+      action={<CheckAllButton disabled={checkDisabled} />} />
     <CheckAllStatus />
     <p className="data-source">Only collected observations are shown; unchecked or incomplete tests are not proof of security.</p>
   </section>

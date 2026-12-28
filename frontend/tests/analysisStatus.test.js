@@ -2,14 +2,15 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { lastAnalysisTime, reportTime, reportStatus, summarizeChecks, summarizeStoredReports, tabCoverage } from '../src/utils/analysisStatus.js'
 
-test('all unvisited tab checks are initially unchecked; hunting remains explicitly not implemented', () => {
+test('all unvisited implemented checks are initially unchecked; future hunting steps remain not implemented', () => {
   for (const tab of ['general', 'discovery', 'network', 'reputation', 'server-side', 'client-side']) {
     const summary = summarizeChecks(tabCoverage(tab))
     assert.equal(summary.status, 'not_checked')
     assert.equal(summary.attempted, false)
     assert.equal(summary.lastChecked, null)
   }
-  assert.equal(summarizeChecks(tabCoverage('threat-hunting')).status, 'not_available')
+  assert.equal(summarizeChecks(tabCoverage('threat-hunting')).status, 'not_checked')
+  assert.deepEqual(tabCoverage('threat-hunting').map(row => row.status), ['not_checked', 'not_checked', 'not_checked', 'not_checked', 'not_checked', 'not_checked', 'not_checked', 'not_checked', 'not_available'])
 })
 
 test('API status is not confused with provider-specific findings', () => {

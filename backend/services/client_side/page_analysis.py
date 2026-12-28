@@ -97,6 +97,11 @@ def new_report(hostname, target_url=None):
         "forms": [],
         "event_handlers": [],
         "meta_refresh": [],
+        "dependencies": [],
+        "libraries": [],
+        "iframes": [],
+        "tracking": [],
+        "websockets": [],
         "truncated": False,
         "error": None,
         "note": None,
@@ -257,7 +262,8 @@ def run_worker(hostname, path="/", scheme="https"):
                     and data.get("status") in {"ok", "partial"}
                     and all(isinstance(data.get(key), list) for key in (
                         "scripts", "external_hosts", "mixed_content", "forms",
-                        "event_handlers", "meta_refresh",
+                        "event_handlers", "meta_refresh", "dependencies", "libraries",
+                        "iframes", "tracking", "websockets",
                     ))
                     and (
                         isinstance(data.get("summary"), dict)

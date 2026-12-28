@@ -27,8 +27,11 @@ def _fetch_virustotal_reputation(target: str, kind: str = "domain"):
             target.encode("utf-8")
         ).decode("ascii").rstrip("=")
         path = f"urls/{identifier}"
+    elif kind in {"domain", "ip", "hash"}:
+        collection = {"domain": "domains", "ip": "ip_addresses", "hash": "files"}[kind]
+        path = f"{collection}/{quote(target, safe='')}"
     else:
-        path = f"domains/{quote(target, safe='')}"
+        raise ValueError("Unsupported VirusTotal lookup kind")
 
     try:
         response = provider_http.get(
