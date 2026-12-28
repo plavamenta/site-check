@@ -1,3 +1,4 @@
+import DocLink from '../shared/DocLink'
 import AnalysisState from '../shared/AnalysisState'
 import { useState } from 'react'
 import { collectRelatedIndicators, formatEvidenceDate } from '../../utils/reputationEvidence'
@@ -22,7 +23,7 @@ export default function RelatedIndicators({ reports }) {
   const current = Math.min(page, totalPages)
   const visible = matching.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)
   return (
-    <section className="panel rep-provider rep-related">
+    <section className="panel rep-provider rep-related"><DocLink anchor="related-indicators" />
       <button className="rep-panel-toggle" type="button" aria-expanded={expanded}
         aria-controls="related-indicators" onClick={() => setExpanded(!expanded)}>
         <span>Related Indicators</span><span>{expanded ? '−' : '+'}</span>

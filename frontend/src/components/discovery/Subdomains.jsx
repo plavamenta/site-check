@@ -1,3 +1,4 @@
+import { useReportRun } from '../../hooks/useReportRun'
 import { useCheckAll, useCheckAllStep } from '../../hooks/useCheckAll'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import AnalysisState from '../shared/AnalysisState'
@@ -89,6 +90,14 @@ function Subdomains({ domain }) {
   const [error, setError] = useState(null)
   const [manual, setManual] = useState('')
   const requestRef = useRef(null)
+  const transfer = useReportRun()?.transfer
+  const [seenTransfer, setSeenTransfer] = useState(null)
+  if (seenTransfer !== transfer && !busy) {
+    setSeenTransfer(transfer)
+    if (transfer?.scope === scope && transfer.discovery) {
+      setHideDynamic(true); setSearch(''); setProvider(''); setFilter('all'); setPage(1); setRefreshVersion(0)
+    }
+  }
   const wildcard = useWildcardDNS(scope)
 
   const localMode = !['all', 'interesting'].includes(filter)

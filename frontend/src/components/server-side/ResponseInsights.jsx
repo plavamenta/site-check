@@ -2,6 +2,7 @@ import { useCheckAllStep } from '../../hooks/useCheckAll'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import { useEffect, useRef, useState } from 'react'
+import { useReportHydration } from '../../hooks/useReportTransfer'
 import { apiRequest } from '../../api/client'
 import ErrorNotice from '../shared/ErrorNotice'
 
@@ -155,6 +156,7 @@ export function ProtocolAndHSTS({ domain, result, loading, onReport }) {
   const [preload, setPreload] = useState(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(null)
+  useReportHydration(['/api/server-side/hsts-preload/' + encodeURIComponent(domain)], ([data]) => { if (data) { setPreload(data); setError(null) } }, pending)
   useCheckAllStep('preload', () => checkPreload(), { busy: pending })
   useAnalysisCheck('server-side', 'preload', preload, { loading: pending, error })
   const requestRef = useRef(null)

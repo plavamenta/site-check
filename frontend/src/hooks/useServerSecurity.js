@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useLocation } from 'react-router'
+import { useReportHydration, useReportTarget } from './useReportTransfer'
+import { targetRequest } from '../utils/reportTransfer'
 import { apiRequest } from '../api/client'
 import { getInitialTargetURL } from '../utils/analysisTarget'
 
@@ -41,6 +43,9 @@ export function useServerSecurity(domain) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [targetURL, setTargetURL] = useState(() => getInitialTargetURL(domain, state?.initialTargetURL))
+
+  useReportTarget(domain, '/api/server-side/headers/', setTargetURL, loading)
+  useReportHydration([targetRequest('/api/server-side/headers/', domain, targetURL)], ([data]) => { if (data?.requested_path && data?.requested_scheme) { setResult(data); setError(null) } }, loading)
 
   async function checkSecurity(refresh = false) {
     if (loading) return

@@ -1,4 +1,7 @@
 import { createContext, useContext, useEffect } from 'react'
+import { NetworkInventoryContext } from './useNetworkInventory'
+import { useReportRun } from './useReportRun'
+import { summaryChecks } from '../utils/investigationSummary'
 import { reportStatus, reportTime, tabCoverage, summarizeChecks } from '../utils/analysisStatus'
 
 export const AnalysisStatusActions = createContext(null)
@@ -11,19 +14,33 @@ export function useAnalysisCheck(tab, id, report, options = {}) {
   const status = options.status ?? reportStatus(report, options)
   const checkedAt = options.checkedAt ?? reportTime(report)
   const detail = options.detail ?? null
+  const cached = options.cached ?? report?.api?.cached ?? report?.cached ?? null
+  const target = options.target ?? report?.api?.target ?? null
   const findingsJSON = JSON.stringify(options.findings || [])
   useEffect(() => {
-    register?.(tab, id, { status, checkedAt, detail, findingsJSON })
-  }, [register, tab, id, status, checkedAt, detail, findingsJSON])
+    register?.(tab, id, { status, checkedAt, detail, findingsJSON, cached, target })
+  }, [register, tab, id, status, checkedAt, detail, findingsJSON, cached, target])
   useEffect(() => () => register?.(tab, id, null), [register, tab, id])
 }
 
 export function useTabAnalysis(tab) {
-  const checks = useContext(AnalysisStatusData)
+  const checks = useAllAnalysisStatuses()
   const coverage = tabCoverage(tab, checks[tab])
   return { coverage, ...summarizeChecks(coverage) }
 }
 
 export function useAllAnalysisStatuses() {
-  return useContext(AnalysisStatusData)
+  const live = useContext(AnalysisStatusData)
+  const inventory = useContext(NetworkInventoryContext)
+  const transfer = useReportRun()?.transfer
+  return inventory ? summaryChecks(live, transfer?.report, inventory.targetHostname, inventory.scope) : live
+}
+
+// Stable JSON snapshots of overview metrics and findings, updated only when the
+// observations change. The special entry is not a check or coverage denominator.
+export function useOverviewEvidence(tab, evidence) {
+  const register = useContext(AnalysisStatusActions)
+  const json = JSON.stringify(evidence)
+  useEffect(() => { register?.(tab, '_overview', { json }) }, [register, tab, json])
+  useEffect(() => () => register?.(tab, '_overview', null), [register, tab])
 }

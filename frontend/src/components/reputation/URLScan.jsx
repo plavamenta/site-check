@@ -1,3 +1,5 @@
+import { PanelCheckStatus } from '../shared/AnalysisStatus'
+import DocLink from '../shared/DocLink'
 import AnalysisState from '../shared/AnalysisState'
 import ErrorNotice from '../shared/ErrorNotice'
 import { formatDateTime } from '../../utils/formatters'
@@ -31,10 +33,11 @@ export default function URLScan({ expanded, onToggle, report, pending, consent, 
   ]
 
   return (
-    <section className="panel rep-provider rep-urlscan">
+    <section id="rep-urlscan" className="panel rep-provider rep-urlscan">
+      <DocLink anchor="rep-urlscan" />
       <button type="button" className="rep-panel-toggle" aria-expanded={expanded}
         aria-controls="urlscan-details" onClick={onToggle}>
-        <span>urlscan.io</span><span>{expanded ? '−' : '+'}</span>
+        <span>urlscan.io<PanelCheckStatus anchor="rep-urlscan"/></span><span>{expanded ? '−' : '+'}</span>
       </button>
       {expanded && (
         <div id="urlscan-details">

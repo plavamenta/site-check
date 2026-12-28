@@ -1,3 +1,5 @@
+import { PanelCheckStatus } from '../shared/AnalysisStatus'
+import DocLink from '../shared/DocLink'
 import AnalysisState from '../shared/AnalysisState'
 import WorkspaceOverview from '../shared/WorkspaceOverview'
 import { useId, useState } from 'react'
@@ -47,9 +49,10 @@ function Panel({ title, accent, anchor, defaultExpanded = false, children }) {
         aria-controls={id}
         onClick={() => setExpanded(previous => !previous)}
       >
-        <span>{title}</span>
+        <span>{title}<PanelCheckStatus anchor={anchor}/></span>
         <span aria-hidden="true">{expanded ? '−' : '+'}</span>
       </button>
+      <DocLink anchor={anchor} label={title} />
       <div id={id} className="client-panel-content" hidden={!expanded}>
         {children}
       </div>
@@ -174,7 +177,7 @@ function Integrity({ value }) {
   return '—'
 }
 
-function SecurityOverview({ summary, finalProtocol, domain }) {
+function SecurityOverview({ summary, finalProtocol, domain, target }) {
   const stats = [
     { label: 'Script tags', value: summary?.script_tags, tone: 'sitecheck-info' },
     { label: 'External hosts', value: summary?.external_hosts, tone: 'sitecheck-info' },
@@ -229,7 +232,7 @@ function SecurityOverview({ summary, finalProtocol, domain }) {
     }] : [])
   ]
 
-  return <WorkspaceOverview tab="client-side" title="Client-Side Security Overview" target={domain}
+  return <WorkspaceOverview tab="client-side" title="Client-Side Security Overview" target={target || domain}
     metrics={stats} findings={findings.map(item => ({ ...item, detail: item.value + ' · ' + item.detail }))}
     notice={finalProtocol === 'HTTP' ? 'Page served over HTTP. Mixed content assessment requires HTTPS.' : 'Static HTML observations only; JavaScript behavior is not evaluated.'} />
 }
@@ -483,7 +486,7 @@ export default function ClientSideResults({ report, domain }) {
 
   return (
     <>
-      <SecurityOverview summary={report?.summary} finalProtocol={report?.final_protocol} domain={domain} />
+      <SecurityOverview summary={report?.summary} finalProtocol={report?.final_protocol} domain={domain} target={report?.api?.target || report?.target_url} />
       <div id="client-results">{report?.summary && <>
       <ScriptsPanel report={report} />
       <HostsPanel report={report} />

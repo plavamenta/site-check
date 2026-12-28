@@ -1,6 +1,7 @@
+import StatusMark from './StatusMark'
 import { CheckAllButton, CheckAllStatus } from './CheckAllControls'
 import { TAB_ACCENTS, coverageAccent, metricAccent } from '../../utils/overviewAccents'
-import { useTabAnalysis } from '../../hooks/useAnalysisStatus'
+import { useTabAnalysis, useOverviewEvidence } from '../../hooks/useAnalysisStatus'
 import { STATUS_LABELS } from '../../utils/analysisStatus'
 import { formatDateTime } from '../../utils/formatters'
 import { ExportButtons } from './ExportButtons'
@@ -21,6 +22,7 @@ export default function WorkspaceOverview({ tab, title, metrics = [], findings: 
     { label: 'Checks not run', value: state.attempted ? state.unchecked : null },
     { label: 'Running checks', value: state.attempted ? state.pending : null }
   ]
+  useOverviewEvidence(tab, { target, metrics: cards, findings, checkedAt: state.lastChecked })
   const exportable = state.observed > 0 || findings.length > 0 || (state.coverage.some(row => row.status === 'partial') && metrics.some(card => card.value != null))
   const report = { scope: tab, target, checked_at: state.lastChecked, metrics: cards,
     coverage: state.coverage.map(row => ({ id: row.id, label: row.label, status: row.status, checkedAt: row.checkedAt, detail: row.detail })), findings }
@@ -31,7 +33,7 @@ export default function WorkspaceOverview({ tab, title, metrics = [], findings: 
   return <section className="panel workspace-overview" data-tab={tab} style={{ '--overview-accent': TAB_ACCENTS[tab] }}>
     <div className="workspace-overview-heading">
       <h3>{title}</h3>
-      <span className={'analysis-state-label analysis-label-' + state.status}>{STATUS_LABELS[state.status]}</span>
+      <StatusMark status={state.status} />
     </div>
     <LastAnalysis value={state.lastChecked} />
     <div className="sitecheck-severity-grid workspace-metrics">
@@ -52,10 +54,10 @@ export default function WorkspaceOverview({ tab, title, metrics = [], findings: 
         : !state.attempted ? 'Run a check to collect observations.'
         : state.status === 'partial' ? 'Analysis is incomplete. Review coverage below.' : state.observed ? (noFindingsMessage || 'No additional findings in the collected checks. This does not establish safety.')
         : 'No usable results yet. Review incomplete checks.'}</AnalysisState>}
-    <h4>Analysis coverage <small className="data-source">{state.observed} / {state.coverage.length} checks observed</small></h4>
+    <h4>Analysis coverage <small className="data-source">{state.observed} / {state.coverage.length} checks completed</small></h4>
     <div className="sitecheck-coverage workspace-coverage">
       {state.coverage.map(row => {
-        const content = <><strong>{row.label}</strong><span className={'analysis-state-label analysis-label-' + row.status}>{STATUS_LABELS[row.status]}</span>
+        const content = <><strong>{row.label}</strong><StatusMark status={row.status} cached={row.cached} />
           {row.detail && <small>{row.detail}</small>}</>
         const style = { '--coverage-accent': coverageAccent(tab, row.panel) }
         return row.panel ? <button type="button" style={style} key={row.id} onClick={() => openPanel(row.panel)}>{content}</button>

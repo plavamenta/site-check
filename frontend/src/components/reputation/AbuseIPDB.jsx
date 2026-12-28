@@ -1,3 +1,5 @@
+import { PanelCheckStatus } from '../shared/AnalysisStatus'
+import DocLink from '../shared/DocLink'
 import AnalysisState from '../shared/AnalysisState'
 import ErrorNotice from '../shared/ErrorNotice'
 import { formatDateTime } from '../../utils/formatters'
@@ -23,9 +25,10 @@ export default function AbuseIPDB({ expanded, onToggle, addresses, selectedIP, o
     ['Last Reported', date(report?.last_reported_at)]
   ]
   return (
-    <section className="panel rep-provider rep-abuseipdb">
+    <section id="rep-abuseipdb" className="panel rep-provider rep-abuseipdb">
+      <DocLink anchor="rep-abuseipdb" />
       <button type="button" className="rep-panel-toggle" aria-expanded={expanded} aria-controls="abuse-details" onClick={onToggle}>
-        <span>AbuseIPDB</span><span>{expanded ? '−' : '+'}</span>
+        <span>AbuseIPDB<PanelCheckStatus anchor="rep-abuseipdb"/></span><span>{expanded ? '−' : '+'}</span>
       </button>
       {expanded && <div id="abuse-details">
         <p className="panel-description">IP reputation and reported abuse during the last 90 days.</p>

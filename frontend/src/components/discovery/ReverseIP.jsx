@@ -5,6 +5,7 @@ import { lastAnalysisTime, reportStatus, reportTime } from '../../utils/analysis
 import { useEffect, useRef, useState } from 'react'
 import ErrorNotice from '../shared/ErrorNotice'
 import OpenAnalysisLink from '../shared/OpenAnalysisLink'
+import { useReportHydration } from '../../hooks/useReportTransfer'
 import { apiRequest } from '../../api/client'
 import { formatDateOnly } from '../../utils/formatters'
 import {
@@ -26,6 +27,11 @@ function ReverseIPResults({ ip, addresses, onSelect }) {
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
   const requestRef = useRef(null)
+  useReportHydration(['/api/reverse-ip/' + encodeURIComponent(ip)], ([raw]) => {
+    if (!raw) return
+    try { setResult(mergeReversePage(null, raw, null, ip)); setPage(1); setVerified({}); setError(null) }
+    catch { /* unexpected provider shape is not imported */ }
+  }, Boolean(busy))
   useCheckAllStep('reverse', () => lookup(), { busy: Boolean(busy) })
   useAnalysisCheck('discovery', 'reverse', result, {
     loading: Boolean(busy), error, checkedAt: lastAnalysisTime(reportTime(result), Object.values(verified).map(item => item.verified_at)),
@@ -229,6 +235,10 @@ export default function ReverseIP({ addresses = [] }) {
   const [selectedIP, setSelectedIP] = useState('')
   const uniqueAddresses = [...new Set(addresses)]
   const currentIP = uniqueAddresses.includes(selectedIP) ? selectedIP : uniqueAddresses[0] || ''
+  useReportHydration(uniqueAddresses.map(ip => '/api/reverse-ip/' + encodeURIComponent(ip)), values => {
+    const match = values.find(raw => raw?.ip && uniqueAddresses.includes(raw.ip))
+    if (match) setSelectedIP(match.ip)
+  })
   useCheckAllStep('reverse', null, { enabled: !currentIP, skipReason: 'No public IP available' })
   return (
     <div className="reverse-ip-content">

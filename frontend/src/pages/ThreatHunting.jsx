@@ -115,7 +115,7 @@ function HuntingWorkspace({ domain }) {
   }] : []) : sourceFindings
 
   return <div className="client-side-page">
-    <TargetURLPanel targetURL={targetURL}
+    <TargetURLPanel domain={domain} tab="threat-hunting" targetURL={targetURL}
       onTargetChange={value => { batch?.resetSummary(); changeTarget(value) }}
       loading={busy} error={error} onCheck={collect} inputType="text">
       <label className="script-third-party-option">
@@ -127,7 +127,7 @@ function HuntingWorkspace({ domain }) {
       {loading && <AnalysisState kind="loading" progress>Collecting scripts, extracting indicators, analyzing syntax and obfuscation, and scanning YARA rules…</AnalysisState>}
       <APIOutcomeNotice report={report} />
     </TargetURLPanel>
-    <WorkspaceOverview tab="threat-hunting" title="Script Threat Hunting Security Overview" target={domain}
+    <WorkspaceOverview tab="threat-hunting" title="Script Threat Hunting Security Overview" target={report?.api?.target || domain}
       checkDisabled={loading}
       noFindingsMessage="No additional static observations in the collected evidence. Absence of matches does not establish safety."
       findings={findings}

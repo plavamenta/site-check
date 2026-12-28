@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
+import { useReportHydration, useReportTarget } from './useReportTransfer'
+import { targetRequest } from '../utils/reportTransfer'
 import { apiRequest } from '../api/client'
 import { getInitialTargetURL } from '../utils/analysisTarget'
 import { validateClientTarget } from './useClientSideAnalysis'
@@ -13,6 +15,9 @@ export function useScriptInventory(domain) {
   const [loading, setLoading] = useState(false)
   const active = useRef(null)
   const scheme = useRef(targetURL.startsWith('http://') ? 'http' : 'https')
+
+  useReportTarget(domain, '/api/threat-hunting/scripts/', value => { setTargetURL(value); setThirdParty(false) }, loading, { include_third_party: 'false' })
+  useReportHydration([targetRequest('/api/threat-hunting/scripts/', domain, targetURL, { include_third_party: String(includeThirdParty) })], ([data]) => { if (data?.hostname === domain && data.target_url === targetURL && data.include_third_party === includeThirdParty && Array.isArray(data.scripts)) { setReport(data); setError(null) } }, loading)
 
   useEffect(() => () => active.current?.abort(), [])
 

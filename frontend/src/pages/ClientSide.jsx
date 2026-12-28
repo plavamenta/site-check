@@ -1,3 +1,5 @@
+import StatusMark from '../components/shared/StatusMark'
+import { reportStatus } from '../utils/analysisStatus'
 import CheckAllProvider from '../context/CheckAllProvider'
 import { useCheckAll, useCheckAllStep } from '../hooks/useCheckAll'
 import { useAnalysisCheck } from '../hooks/useAnalysisStatus'
@@ -12,17 +14,13 @@ import TargetURLPanel from '../components/shared/TargetURLPanel'
 function ReportStatus({ report }) {
   if (!report) return null
 
-  const label = report.status === 'ok'
-    ? 'Completed'
-    : report.summary ? 'Partial analysis' : 'Analysis unavailable'
-  const tone = report.status === 'ok' ? 'info' : 'review'
   const failureStages = { target: 'Target validation', robots: 'Robots policy check', page: 'HTML retrieval',
     redirect: 'Redirect handling', html: 'HTML parsing', worker: 'Analysis worker' }
 
   return (
     <div className="client-report-status">
       <div className="client-status-line">
-        <span className={'client-status client-' + tone}>{label}</span>
+        <StatusMark status={reportStatus(report)} cached={report.api?.cached}/>
         {report.http_status != null && (
           <span className="data-source">HTTP {report.http_status}</span>
         )}
@@ -67,7 +65,7 @@ function ClientSideDashboard({ domain }) {
   return (
     <div className="client-side-page">
 
-      <TargetURLPanel
+      <TargetURLPanel domain={domain} tab="client-side"
         targetURL={targetURL}
         onTargetChange={value => { batch?.resetSummary(); changeTarget(value) }}
         loading={loading || batch?.running}
@@ -75,9 +73,6 @@ function ClientSideDashboard({ domain }) {
         onCheck={analyzePage}
         inputType="text"
       >
-        <p className="data-source">
-          Complete reports may be reused for up to 10 minutes.
-        </p>
 
         {loading && (
           <AnalysisState kind="loading" progress>Retrieving and analyzing the page…</AnalysisState>

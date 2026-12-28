@@ -9,6 +9,11 @@ import { renderToPipeableStream } from 'react-dom/server'
 import { PassThrough } from 'node:stream'
 import { MemoryRouter } from 'react-router'
 
+const workspaceRoutes = [
+  ['summary', 'InvestigationSummary', 'Investigation Summary'],
+  ['documentation', 'Documentation', 'Documentation'],
+  ['report', 'ReportBuilder', 'Report Builder']
+]
 const routes = [
   ['general', 'GeneralInfo', 'Domain Intelligence Security Overview'],
   ['network', 'NetworkIntelligence', 'Network Intelligence Security Overview'],
@@ -19,14 +24,14 @@ const routes = [
   ['threat-hunting', 'ThreatHunting', 'Script Threat Hunting Security Overview']
 ]
 
-test('production entry defers all seven analysis tabs to distinct dynamic chunks', async () => {
+test('production entry defers analysis and workspace tabs to distinct dynamic chunks', async () => {
   const outDir = await mkdtemp(join(tmpdir(), 'sitecheck-split-'))
   try {
     await build({ logLevel: 'silent', build: { outDir, manifest: true, emptyOutDir: true, reportCompressedSize: false } })
     const manifest = JSON.parse(await readFile(join(outDir, '.vite/manifest.json'), 'utf8'))
     const entry = manifest['index.html']
     assert.ok(entry.isEntry)
-    const expected = routes.map(([, name]) => 'src/pages/' + name + '.jsx')
+    const expected = [...routes, ...workspaceRoutes].map(([, name]) => 'src/pages/' + name + '.jsx')
     assert.deepEqual(new Set(entry.dynamicImports), new Set(expected))
 
     // Follow only static imports: lazy pages must not occur in the initial graph.
@@ -81,6 +86,12 @@ test('home and direct URLs for every lazy tab render with the existing dashboard
     assert.ok(home.includes('What are we investigating today?'))
     assert.ok(!home.includes('ANALYSIS SECTIONS'))
 
+    for (const [slug, , title] of workspaceRoutes) {
+      const html = await renderRoute(AppRoutes, '/scan/example.com/' + slug)
+      assert.ok(html.includes(title))
+      assert.ok(html.includes('ANALYSIS SECTIONS'))
+      assert.ok(!html.includes('The section could not be loaded.'))
+    }
     for (const [slug, , title] of routes) {
       const html = await renderRoute(AppRoutes, '/scan/example.com/' + slug)
       assert.ok(html.includes(title), 'Missing expected section: ' + slug)
@@ -99,6 +110,12 @@ test('home and direct URLs for every lazy tab render with the existing dashboard
       if (slug === 'reputation') {
         assert.match(html, /<button[^>]*aria-expanded="false"[^>]*aria-controls="related-indicators"[^>]*><span>Related Indicators<\/span>/)
         assert.doesNotMatch(html, /id="related-indicators"/)
+      }
+      if (['server-side', 'client-side', 'threat-hunting'].includes(slug)) {
+        assert.equal((html.match(/class="web-target-panel"/g) || []).length, 1)
+        assert.doesNotMatch(html, /class="editorial-domain-body"/)
+        assert.match(html, /class="unified-target-heading"/)
+        assert.equal((html.match(/Include referenced cross-origin scripts/g) || []).length, slug === 'threat-hunting' ? 1 : 0)
       }
       if (slug === 'threat-hunting') {
         assert.match(html, /Include referenced cross-origin scripts/)

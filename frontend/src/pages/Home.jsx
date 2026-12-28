@@ -1,3 +1,5 @@
+import { setCollectedInvestigation } from '../utils/collectedEvidence'
+import { clearReportRequests } from '../utils/reportRequestCache'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { parseAnalysisTarget } from '../utils/analysisTarget'
@@ -22,7 +24,9 @@ function Home() {
     try {
       const { hostname, targetURL } = parseAnalysisTarget(value)
       clearInventorySession()
-      navigate('/scan/' + encodeURIComponent(hostname) + '/general', {
+      clearReportRequests()
+      setCollectedInvestigation(null)
+      navigate('/scan/' + encodeURIComponent(hostname) + '/summary', {
         state: { initialTargetURL: targetURL }
       })
     } catch (err) {

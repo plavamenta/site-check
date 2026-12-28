@@ -1,3 +1,5 @@
+import { PanelCheckStatus } from '../shared/AnalysisStatus'
+import DocLink from '../shared/DocLink'
 import { useCheckAll } from '../../hooks/useCheckAll'
 import { useId, useState } from 'react'
 
@@ -34,10 +36,11 @@ function DomainPanel({
         aria-controls={panelId}
         onClick={handleToggle}
       >
-        <span className="domain-panel-heading"><span>{title}</span>{indicator}</span>
+        <span className="domain-panel-heading"><span>{title}</span>{indicator}<PanelCheckStatus anchor={anchor}/></span>
         <span>{expanded ? '−' : '+'}</span>
       </button>
 
+      <DocLink anchor={anchor} label={title} />
       <div
         id={panelId}
         className="domain-panel-content"

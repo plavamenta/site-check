@@ -1,3 +1,5 @@
+import StatusMark from '../shared/StatusMark'
+import { reportStatus } from '../../utils/analysisStatus'
 import { formatEvidenceDate, isUsableReport, providerEvents } from '../../utils/reputationEvidence'
 
 const STATES = {
@@ -86,7 +88,7 @@ export default function IntelligenceSummary({
     <div className="dns-table-wrapper">
       <table className="rep-intelligence-table">
         <thead><tr>
-          <th>Provider</th><th>Target</th><th>Result</th><th>Status</th><th>Provider evidence time</th><th>Checked at</th>
+          <th>Provider</th><th>Target</th><th>Result</th><th>Provider interpretation</th><th>Analysis status</th><th>Provider evidence time</th><th>Checked at</th>
         </tr></thead>
         <tbody>
           {rows.map(row => {
@@ -99,7 +101,8 @@ export default function IntelligenceSummary({
                 <td><span className={!row.pending && isUsableReport(row.report) ? 'summary-result' : ''}>
                   {row.pending ? 'Retrieving…' : result}
                 </span></td>
-                <td>{row.pending ? 'Checking' : row.provider === 'threatfox' && !row.report ? 'Manual lookup' : status}</td>
+                <td>{row.pending ? '—' : row.provider === 'threatfox' && !row.report ? 'Manual lookup' : status}</td>
+                <td><StatusMark status={reportStatus(row.report, { loading: row.pending })} cached={row.report?.api?.cached}/></td>
                 <td>{events.length ? events.map(event => (
                   <div className="rep-event-time" key={event.label}>
                     <small>{event.label}</small><div>{formatEvidenceDate(event.at)}</div>

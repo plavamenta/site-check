@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useReportRun } from '../hooks/useReportRun'
 import { apiRequest } from '../api/client'
 import { NetworkInventoryContext } from '../hooks/useNetworkInventory'
 import { normalizeHostname } from '../utils/hostInventory'
@@ -14,6 +15,20 @@ export default function NetworkInventoryProvider({ domain, children }) {
   const [metadata, setMetadata] = useState(null)
   const [inventories, setInventories] = useState(initial.inventories)
   const [storageWarning, setStorageWarning] = useState(false)
+  const transfer = useReportRun()?.transfer
+  const [seenTransfer, setSeenTransfer] = useState(null)
+  if (seenTransfer !== transfer) {
+    setSeenTransfer(transfer)
+    if (transfer?.domain === targetHostname && initial.inventories && transfer.scope) {
+      setInventories(previous => {
+        let next = previous
+        for (const [field, entries] of Object.entries(transfer.inventory)) {
+          if (Object.keys(entries).length) next = updateScopeInventory(next, transfer.scope, field, old => ({ ...old, ...entries }))
+        }
+        return next
+      })
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController()

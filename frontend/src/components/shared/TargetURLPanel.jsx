@@ -1,6 +1,11 @@
+import DocLink from './DocLink'
+import { CompactAnalysisStatus } from './AnalysisStatus'
+import { ANALYSIS_TABS } from '../../utils/workspaceSections'
 import ErrorNotice from './ErrorNotice'
 import { switchTargetScheme } from '../../utils/analysisTarget'
 function TargetURLPanel({
+  domain,
+  tab,
   targetURL,
   onTargetChange,
   loading,
@@ -13,17 +18,27 @@ function TargetURLPanel({
   return (
     <section className="web-target-panel">
       <div className="web-target-bar">
-        <span>TARGET_URL</span>
+        <span>{ANALYSIS_TABS.find(item => item.to === tab)?.label.toUpperCase() || 'TARGET_URL'}</span>
 
-        <div className="web-target-indicators">
+        <div className="workspace-window-tools"><DocLink anchor={tab === 'server-side' ? 'web-panel-overview' : tab === 'client-side' ? 'client-results' : 'script-inventory'} /><CompactAnalysisStatus tab={tab} domain={domain}/><div className="web-target-indicators">
           <span />
           <span />
           <span />
-        </div>
+        </div></div>
       </div>
 
       <div className="web-target-content">
-        <h3>Which URL are we investigating?</h3>
+        <div className="unified-target-heading"><h1>{domain}</h1>
+        <div className="web-target-protocol">
+          {['http', 'https'].map(protocol => (
+            <button key={protocol} type="button" disabled={loading || !scheme}
+              aria-pressed={scheme === protocol}
+              onClick={() => onTargetChange(switchTargetScheme(targetURL, protocol))}>
+              {protocol.toUpperCase()}
+            </button>
+          ))}
+        </div>
+        </div>
 
         <form
           className="web-target-actions"
@@ -63,19 +78,8 @@ function TargetURLPanel({
           </button>
         </form>
 
-        <div className="web-target-protocol">
-          <span className="data-source">Protocol</span>
-          {['http', 'https'].map(protocol => (
-            <button key={protocol} type="button" disabled={loading || !scheme}
-              aria-pressed={scheme === protocol}
-              onClick={() => onTargetChange(switchTargetScheme(targetURL, protocol))}>
-              {protocol.toUpperCase()}
-            </button>
-          ))}
-          {scheme === 'http' && <span className="web-review data-source">Unencrypted HTTP</span>}
-        </div>
         <p className="data-source">
-          Enter a URL belonging to the selected hostname.
+          Enter a URL belonging to this hostname.{tab === 'client-side' || tab === 'threat-hunting' ? ' · Complete reports may be reused for up to 10 minutes.' : ''}{scheme === 'http' ? ' · Unencrypted HTTP' : ''}
         </p>
 
 

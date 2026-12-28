@@ -3,6 +3,7 @@ import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import AnalysisState from '../shared/AnalysisState'
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import { useEffect, useId, useRef, useState } from 'react'
+import { useReportHydration } from '../../hooks/useReportTransfer'
 import { apiRequest } from '../../api/client'
 import ErrorNotice from '../shared/ErrorNotice'
 import { useNetworkInventory } from '../../hooks/useNetworkInventory'
@@ -48,6 +49,13 @@ export default function CloudStorage({ domain }) {
   const requestRef = useRef(null)
   const methodId = useId()
 
+  const baseImport = '/api/cloud-storage/' + encodeURIComponent(domain)
+  useReportHydration([baseImport, baseImport + '/content'], ([dns, content]) => {
+    setHostname(domain)
+    setReports(previous => ({ ...previous, ...(Array.isArray(dns?.references) ? {dns} : {}),
+      ...(Array.isArray(content?.references) ? {content} : {}) }))
+    setErrors({})
+  }, loading)
   const report = reports[method]
   const error = errors[method]
   const selected = METHODS[method]

@@ -1,3 +1,5 @@
+import { PanelCheckStatus } from '../shared/AnalysisStatus'
+import DocLink from '../shared/DocLink'
 import AnalysisState from '../shared/AnalysisState'
 import ErrorNotice from '../shared/ErrorNotice'
 import { providerEvents, formatEvidenceDate } from '../../utils/reputationEvidence'
@@ -13,10 +15,11 @@ export default function URLhaus({ expanded, onToggle, report, pending, consent, 
     ['Spamhaus DBL', report?.blacklists?.spamhaus_dbl]
   ]
   return (
-    <section className="panel rep-provider rep-urlhaus">
+    <section id="rep-urlhaus" className="panel rep-provider rep-urlhaus">
+      <DocLink anchor="rep-urlhaus" />
       <button className="rep-panel-toggle" type="button" aria-expanded={expanded}
         aria-controls="urlhaus-details" onClick={onToggle}>
-        <span>URLhaus</span><span>{expanded ? '−' : '+'}</span>
+        <span>URLhaus<PanelCheckStatus anchor="rep-urlhaus"/></span><span>{expanded ? '−' : '+'}</span>
       </button>
       {expanded && (
         <div id="urlhaus-details">
