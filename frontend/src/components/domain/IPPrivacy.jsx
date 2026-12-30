@@ -1,3 +1,4 @@
+import { useAnalysisError } from '../../hooks/useAnalysisError'
 import { useCheckAll, useCheckAllStep } from '../../hooks/useCheckAll'
 import AnalysisState from '../shared/AnalysisState'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
@@ -13,7 +14,7 @@ function IPPrivacy({ addresses = [] }) {
   const batch = useCheckAll()
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState(null)
+  const [error, setError, failure] = useAnalysisError()
   const uniqueAddresses = [...new Set(addresses)]
   const currentIP = uniqueAddresses.includes(selectedIP) ? selectedIP : uniqueAddresses[0] || ''
   useReportHydration(uniqueAddresses.map(ip => '/api/ip-privacy/' + encodeURIComponent(ip)), values => {
@@ -23,7 +24,7 @@ function IPPrivacy({ addresses = [] }) {
   useReportHydration([currentIP ? '/api/ip-privacy/' + encodeURIComponent(currentIP) : null], ([data]) => {
     if (data?.ip === currentIP) { setResult(data); setError(null) }
   }, loading)
-  useAnalysisCheck('network', 'privacy', result, { loading, error,
+  useAnalysisCheck('network', 'privacy', result, { loading, error, failure,
     findings: ['vpn', 'proxy', 'tor', 'residential_proxy'].filter(key => result?.[key] === true).map(key => ({
       severity: 'Informational', title: key.replace('_', ' ').toUpperCase() + ' indicator',
       detail: 'Provider-reported IP privacy indicator' + (result.ip ? ' for ' + result.ip : '') + '; not evidence of compromise.', panel: 'network-privacy'
@@ -51,7 +52,7 @@ function IPPrivacy({ addresses = [] }) {
 
     setResult(data)
   } catch (err) {
-    setError(err.message)
+    setError(err)
   } finally {
     setLoading(false)
   }

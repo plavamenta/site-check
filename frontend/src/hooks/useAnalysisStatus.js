@@ -19,7 +19,7 @@ export function useAnalysisCheck(tab, id, report, options = {}) {
   const detail = options.detail ?? null
   const cached = options.cached ?? report?.api?.cached ?? report?.cached ?? null
   const target = options.target ?? report?.api?.target ?? null
-  const reason = needsRetry(status) ? options.reason ?? statusReason(status, { report, error: options.error }) : null
+  const reason = needsRetry(status) ? options.reason ?? statusReason(status, { report, error: options.failure || options.error }) : null
   const findingsJSON = JSON.stringify(options.findings || [])
   useEffect(() => {
     register?.(tab, id, { status, checkedAt, detail, findingsJSON, cached, target, reason })
@@ -30,7 +30,7 @@ export function useAnalysisCheck(tab, id, report, options = {}) {
 export function useWebSectionCheck(tab, id, report, options = {}) {
   const section = report ? { status: webSectionStatus(tab, id, report) } : null
   const status = reportStatus(section, options)
-  useAnalysisCheck(tab, id, report, { ...options, status, reason: statusReason(status, { report, error: options.error }) })
+  useAnalysisCheck(tab, id, report, { ...options, status, reason: statusReason(status, { report, error: options.failure || options.error }) })
 }
 
 export function useTabAnalysis(tab) {

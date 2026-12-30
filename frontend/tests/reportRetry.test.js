@@ -34,7 +34,7 @@ test('a report retry repeats only failed checks and keeps the successful ones', 
   assert.equal(merged.results[0], first.results[0])
   assert.equal(merged.results[1].status, 'ok')
   assert.deepEqual(retryableRows(merged), [])
-  assert.equal(Object.keys(mergeTransfer({ domain: 'example.com', scope: 'example.com', responses: { '/api/kept': {} }, inventory: evidence.inventory }, evidence, merged).responses).length, 2)
+  assert.equal(Object.keys(mergeTransfer({ domain: 'example.com', scope: 'example.com', targetURL: context.targetURL, responses: { '/api/kept': {} }, inventory: evidence.inventory }, evidence, merged).responses).length, 2)
 })
 
 test('a worse retry result never replaces a partial one', () => {

@@ -1,5 +1,5 @@
-// Executable reproductions of known defects in the unmodified application.
-// TODO markers keep the baseline green; remove each marker with its fix.
+// Regression guards for the original Phase 0 frontend defects.
+// All eight now run as ordinary assertions after Phase 1 fixes.
 // All input is synthetic. No real provider, API or network call is made.
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -33,7 +33,7 @@ const verification = (status = 'ok') => ({
     ipv4: status === 'no_data' ? [] : ['192.0.2.1'], ipv6: [] }]
 })
 
-test('R01: DNS verification inherits incomplete discovery and its warning', { todo: 'Phase 1' }, async () => {
+test('R01: DNS verification inherits incomplete discovery and its warning', async () => {
   const report = await runReport(select('discovery:verification'), context, {
     recent, request: async url => url.endsWith('/verify') ? verification() : discovery('partial')
   })
@@ -43,7 +43,7 @@ test('R01: DNS verification inherits incomplete discovery and its warning', { to
   assert.ok(row.warnings.includes('Discovery provider incomplete.'))
 })
 
-test('R02: a completed DNS verification with only no_data batches remains no_data', { todo: 'Phase 1' }, async () => {
+test('R02: a completed DNS verification with only no_data batches remains no_data', async () => {
   const report = await runReport(select('discovery:verification'), context, {
     recent, request: async url => url.endsWith('/verify') ? verification('no_data') : discovery()
   })
@@ -51,7 +51,7 @@ test('R02: a completed DNS verification with only no_data batches remains no_dat
   assert.equal(report.results[0].status, 'no_data')
 })
 
-test('R03: CNAME inspection inherits incomplete discovery and its warning', { todo: 'Phase 1' }, async () => {
+test('R03: CNAME inspection inherits incomplete discovery and its warning', async () => {
   const report = await runReport(select('discovery:cname'), context, {
     recent, request: async url => url.startsWith('/api/dangling-dns/') ?
       { api: api('no_data', host), hostname: host, status: 'no_cname', cname_chain: [], resolvers: [] } :
@@ -63,7 +63,7 @@ test('R03: CNAME inspection inherits incomplete discovery and its warning', { to
   assert.ok(row.warnings.includes('Discovery provider incomplete.'))
 })
 
-test('R04: retrying mapping also updates successfully rechecked verification, but not unrelated rows', { todo: 'Phase 1' }, () => {
+test('R04: retrying mapping also updates successfully rechecked verification, but not unrelated rows', () => {
   const previous = { target: domain, investigation_scope: domain, results: [
     { key: 'network:mapping', status: 'partial' },
     { key: 'discovery:verification', status: 'partial' },
@@ -78,12 +78,12 @@ test('R04: retrying mapping also updates successfully rechecked verification, bu
   assert.equal(merged.results[2].status, 'partial')
 })
 
-test('R05: a typed API error preserves rate_limited as the analysis status', { todo: 'Phase 1' }, () => {
+test('R05: a typed API error preserves rate_limited as the analysis status', () => {
   const error = new ApiError('Rate limited', { status: 429, apiStatus: 'rate_limited' })
   assert.equal(reportStatus(null, { error }), 'rate_limited')
 })
 
-test('R06: a newer successful report supersedes stale failed live evidence for the same domain check', { todo: 'Phase 1 / 6' }, () => {
+test('R06: a newer successful report supersedes stale failed live evidence for the same domain check', () => {
   const live = { general: { registration: { status: 'unavailable', target: domain, checkedAt: earlier } } }
   const report = { target: domain, investigation_scope: domain, results: [
     { key: 'general:registration', tab: 'general', label: 'Domain registration',
@@ -94,7 +94,7 @@ test('R06: a newer successful report supersedes stale failed live evidence for t
   assert.equal(summary.general.registration.checkedAt, at)
 })
 
-test('R07: a late older cached response does not override a successful newer page observation', { todo: 'Phase 1 / 6' }, () => {
+test('R07: a late older cached response does not override a successful newer page observation', () => {
   const hostname = 'cache-order.example.com'
   noteAvailability('/api/server-side/headers/' + hostname + '?path=%2F', {
     http_status: 200, api: { ...api('ok', hostname), checked_at: at }
@@ -106,7 +106,7 @@ test('R07: a late older cached response does not override a successful newer pag
   assert.equal(siteWarning(hostname), null)
 })
 
-test('R08: a request resolving after cancellation is not marked complete or transferred', { todo: 'Phase 1 / 4' }, async () => {
+test('R08: a request resolving after cancellation is not marked complete or transferred', async () => {
   const controller = new AbortController()
   let started
   let finish

@@ -11,9 +11,14 @@ export function summaryChecks(checks, report, domain, scope) {
     const id = result.key.split(':').at(-1)
     if (!CHECKS[result.tab].some(([key]) => key === id)) continue
     const original = merged[result.tab]?.[id]
-    // Never replace live UI evidence (which may concern another URL or IP).
-    if (original && original.status !== 'not_checked' && !original.reportKey) continue
-    if (original?.reportKey && original.status === 'observed' && reportStatus(result) !== 'observed') continue
+    // The report can supersede a live observation only for a known identical
+    // target, with a newer timestamp and a completed outcome. Preserve running
+    // checks, historical usable observations on failed retries, and other URLs/IPs.
+    if (original && original.status !== 'not_checked') {
+      const identical = !!original.target && !!result.target && address(original.target) === address(result.target)
+      const completed = COMPLETE.has(reportStatus(result))
+      if (original.status === 'checking' || !identical || !completed || time(result.checked_at) <= time(original.checkedAt)) continue
+    }
     merged[result.tab] = { ...merged[result.tab], [id]: {
       status: reportStatus(result), checkedAt: result.checked_at, cached: result.cached, target: result.target,
       reason: statusReason(reportStatus(result), { report: result }),
@@ -66,7 +71,7 @@ const COMPLETE = new Set(['observed', 'no_data'])
 const time = value => Date.parse(value) || 0
 const address = value => {
   if (!value) return ''
-  try { return new URL(value).href.replace(/\/$/, '') } catch { return String(value).toLowerCase().replace(/\.$/, '') }
+  try { return new URL(value).href } catch { return String(value).toLowerCase().replace(/\.$/, '') }
 }
 
 // Live findings and report findings are merged observation by observation:

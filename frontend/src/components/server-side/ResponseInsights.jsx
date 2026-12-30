@@ -1,3 +1,4 @@
+import { useAnalysisError } from '../../hooks/useAnalysisError'
 import { useCheckAllStep } from '../../hooks/useCheckAll'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
@@ -155,10 +156,10 @@ export function InformationDisclosure({ result, loading }) {
 export function ProtocolAndHSTS({ domain, result, loading, onReport }) {
   const [preload, setPreload] = useState(null)
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState(null)
+  const [error, setError, failure] = useAnalysisError()
   useReportHydration(['/api/server-side/hsts-preload/' + encodeURIComponent(domain)], ([data]) => { if (data) { setPreload(data); setError(null) } }, pending)
   useCheckAllStep('preload', () => checkPreload(), { retry: () => checkPreload(true), busy: pending })
-  useAnalysisCheck('server-side', 'preload', preload, { loading: pending, error })
+  useAnalysisCheck('server-side', 'preload', preload, { loading: pending, error, failure })
   const requestRef = useRef(null)
   useEffect(() => () => requestRef.current?.abort(), [])
 
@@ -182,7 +183,7 @@ export function ProtocolAndHSTS({ domain, result, loading, onReport }) {
         onReport?.(data)
       }
     } catch (err) {
-      if (!controller.signal.aborted) setError(err.message)
+      if (!controller.signal.aborted) setError(err)
     } finally {
       if (requestRef.current === controller) requestRef.current = null
       if (!controller.signal.aborted) setPending(false)

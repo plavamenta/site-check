@@ -145,21 +145,47 @@ export function reportContext(domain, scope, targetURL, extra = {}) {
 
 const sensitive = /^(raw.*|.*_raw|body|html|source_code|script_content|snippet|sample|matched_data|matched_string|match_data|content|cookie_value|set-cookie|authorization|password|token|api[_-]?key|snapshot_id|next_cursor|request_headers|response_headers|headers|nonce|secret)$/i
 // Export bounded evidence, not raw provider responses or executable content.
-export function safeEvidence(value, depth = 0, largeDiscovery = false) {
+export const EXPORT_LIMIT_WARNING = 'Some evidence was omitted from this section because the report export size limits were reached.'
+export function safeEvidence(value, depth = 0, largeDiscovery = false, bounds = null) {
   if (value === undefined) return undefined
-  if (typeof value === 'string') return value.slice(0, 1000).replace(/(?:https?|hxxps?|wss?):\/\/[^\s"'<>]+/gi, text => {
-    try {
-      const defanged = /^hxxp/i.test(text) || text.includes('[.]')
-      const url = new URL(text.replace(/^hxxp/i, 'http').replaceAll('[.]', '.'))
-      url.username = ''; url.password = ''; url.search = ''; url.hash = ''
-      return defanged ? url.href.replace(/^http/i, 'hxxp').replaceAll('.', '[.]') : url.href
-    } catch { return '[URL omitted]' }
-  })
+  if (typeof value === 'string') {
+    if (bounds && value.length > 1000) bounds.truncated = true
+    return value.slice(0, 1000).replace(/(?:https?|hxxps?|wss?):\/\/[^\s"'<>]+/gi, text => {
+      try {
+        const defanged = /^hxxp/i.test(text) || text.includes('[.]')
+        const url = new URL(text.replace(/^hxxp/i, 'http').replaceAll('[.]', '.'))
+        url.username = ''; url.password = ''; url.search = ''; url.hash = ''
+        return defanged ? url.href.replace(/^http/i, 'hxxp').replaceAll('.', '[.]') : url.href
+      } catch { return '[URL omitted]' }
+    })
+  }
   if (value === null || typeof value !== 'object') return value
-  if (depth > 9) return undefined
-  if (Array.isArray(value)) return value.slice(0, largeDiscovery ? 1000 : 100).map(item => safeEvidence(item, depth + 1, largeDiscovery))
-  return Object.fromEntries(Object.entries(value).filter(([key]) => !sensitive.test(key)).slice(0, largeDiscovery ? 1000 : 150)
-    .map(([key, val]) => [key, safeEvidence(val, depth + 1, largeDiscovery)]))
+  if (depth > 9) { if (bounds) bounds.truncated = true; return undefined }
+  if (Array.isArray(value)) {
+    const limit = largeDiscovery ? 1000 : 100
+    if (bounds && value.length > limit) bounds.truncated = true
+    return value.slice(0, limit).map(item => safeEvidence(item, depth + 1, largeDiscovery, bounds))
+  }
+  const entries = Object.entries(value).filter(([key]) => !sensitive.test(key))
+  const limit = largeDiscovery ? 1000 : 150
+  if (bounds && entries.length > limit) bounds.truncated = true
+  return Object.fromEntries(entries.slice(0, limit)
+    .map(([key, val]) => [key, safeEvidence(val, depth + 1, largeDiscovery, bounds)]))
+}
+
+// Analysis identity is metadata, not a sampled evidence string. Supported page
+// targets can contain paths of up to 2,048 characters. Strip privacy-sensitive
+// URL components but preserve that exact path for identity comparisons.
+export function safeReportTarget(value) {
+  if (typeof value !== 'string') return value
+  try {
+    const parsed = new URL(value)
+    if (['http:', 'https:'].includes(parsed.protocol)) {
+      parsed.username = ''; parsed.password = ''; parsed.search = ''; parsed.hash = ''
+      return parsed.href
+    }
+  } catch { /* hostname, IP, or other non-URL indicator */ }
+  return safeEvidence(value)
 }
 
 export const usable = r => ['ok', 'partial', 'no_data'].includes(r?.api?.status)
@@ -181,10 +207,11 @@ export function tlsStatus(endpoints) {
 }
 export function projectResult(item, raw, reused = false) {
   const api = raw.api
-  let data = safeEvidence(item.project(raw), 0, item.operation === 'subdomains')
+  const bounds = { truncated: false }
+  let data = safeEvidence(item.project(raw), 0, item.operation === 'subdomains', bounds)
   if (item.operation === 'subdomains' && Array.isArray(data?.subdomains)) {
     // Hostnames are data keys, not secret-field names; keep their provenance.
-    data.details = Object.fromEntries(data.subdomains.map(name => [name, safeEvidence(array(raw.details?.[name]))]))
+    data.details = Object.fromEntries(data.subdomains.map(name => [name, safeEvidence(array(raw.details?.[name]), 0, false, bounds)]))
   }
   let status = api.status
   let warnings = [...api.warnings]
@@ -207,10 +234,11 @@ export function projectResult(item, raw, reused = false) {
     data = {}
   }
   if (item.operation === 'subdomains' && !usable(raw)) data = {}
+  if (bounds.truncated) warnings = [EXPORT_LIMIT_WARNING, ...warnings]
   // Preserve the provider envelope even if a section projection lacks data.
   const error = ['unavailable','blocked','rate_limited','error','cancelled'].includes(status)
     ? api.error || { code: 'SECTION_UNAVAILABLE', message: sectionReason(item, raw) || 'Selected evidence unavailable.' } : null
-  return { key: item.key, tab: item.tab, label: item.label, status, target: safeEvidence(api.target), source: api.source,
+  return { key: item.key, tab: item.tab, label: item.label, status, target: safeReportTarget(api.target), source: api.source,
     checked_at: api.checked_at, cached: api.cached, reused, provider_status: api.status, warnings: safeEvidence(warnings),
     error: safeEvidence(error), data }
 }

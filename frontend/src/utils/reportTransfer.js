@@ -82,3 +82,16 @@ export function transferredDiscoveryPage(raw, page, pageSize = 15) {
   return { ...raw, page: current, page_size: pageSize, total_pages: totalPages,
     subdomains: names, details: Object.fromEntries(names.map(name => [name, raw.details?.[name] || []])) }
 }
+
+// Only responses for the report's exact scheme/path and option set are able
+// to change a panel's selected page. A section-only report is sufficient.
+export function targetTransferResponses(transfer, domain, prefixes, extra = {}) {
+  const routes = Array.isArray(prefixes) ? prefixes : [prefixes]
+  return routes.map(prefix => transfer?.domain === domain
+    ? transferredResponse(transfer, targetRequest(prefix, domain, transfer.targetURL, extra))
+    : null)
+}
+
+export function transferredTarget(transfer, domain, prefixes, extra = {}) {
+  return targetTransferResponses(transfer, domain, prefixes, extra).some(Boolean) ? transfer.targetURL : null
+}

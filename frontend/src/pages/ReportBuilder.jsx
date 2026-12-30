@@ -19,7 +19,7 @@ export default function ReportBuilder() {
   const { state, pathname } = useLocation()
   const inventory = useNetworkInventory()
   const { saved } = useInvestigation()
-  const { report, setReport, transfer, setTransfer } = useReportRun()
+  const { report, transfer, activeKind, beginRun, finishRun, publishRun } = useReportRun()
   const [target, setTarget] = useState(() => getInitialTargetURL(domain, state?.initialTargetURL))
   const [mode, setMode] = useState('selected')
   const [subdomainLimit, setSubdomainLimit] = useState(15)
@@ -29,14 +29,19 @@ export default function ReportBuilder() {
   const [selected, setSelected] = useState([])
   const [consent, setConsent] = useState(false)
   const [progress, setProgress] = useState({})
-  const [running, setRunning] = useState(false)
+  const running = activeKind === 'builder'
+  const busy = !!activeKind
   const [retryCount, setRetryCount] = useState(0)
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [openGroups, setOpenGroups] = useState({})
   const [chosenIP, setChosenIP] = useState({})
   const controller = useRef(null)
-  useEffect(() => () => controller.current?.abort(), [])
+  useEffect(() => () => {
+    const run = controller.current
+    controller.current = null
+    if (run) { run.controller.abort(); finishRun(run) }
+  }, [finishRun])
   const items = ALL_REPORT_ITEMS.filter(item => selected.includes(item.key))
   const requiresConsent = items.some(item => item.external)
   let ctx = null
@@ -64,61 +69,67 @@ export default function ReportBuilder() {
     setSelected(previous => enable ? [...new Set([...previous, ...keys])] : previous.filter(key => !keys.includes(key)))
   }
   function generateCollected() {
-    if (!existing.calls || running) return
-    setReport(buildCollectedReport(domain, existing))
+    if (!existing.calls || busy) return
+    const run = beginRun('builder')
+    if (!run) return
+    try { publishRun(run, buildCollectedReport(domain, existing)) }
+    finally { finishRun(run) }
     requestAnimationFrame(() => document.getElementById('report-preview')?.scrollIntoView({ block: 'start' }))
   }
   async function generate() {
-    if (!ctx || !items.length || running || (requiresConsent && !consent)) return
-    const current = new AbortController()
+    if (!ctx || !items.length || busy || (requiresConsent && !consent)) return
+    const current = beginRun('builder')
+    if (!current) return
     controller.current = current
-    setRunning(true); setError(''); setProgress({}); setReport(null); setRetryCount(0)
+    setError(''); setProgress({}); setRetryCount(0)
     // Whole-run deadline, in addition to existing backend provider timeouts.
-    const timer = setTimeout(() => current.abort(), 240000)
+    const timer = setTimeout(() => current.controller.abort(), 240000)
     try {
-      const output = await runReport(items, ctx, { signal: current.signal, onTransfer: evidence => { if (controller.current === current) setTransfer(evidence) }, onUpdate: (id, status) => {
+      let evidence = null
+      const output = await runReport(items, ctx, { signal: current.controller.signal, onTransfer: value => { evidence = value }, onUpdate: (id, status) => {
         if (controller.current === current) setProgress(prev => ({ ...prev, [id]: status }))
       } })
       if (controller.current === current) {
-        setReport(output)
+        publishRun(current, output, evidence)
         requestAnimationFrame(() => document.getElementById('report-preview')?.scrollIntoView({ block: 'start' }))
       }
     } catch (err) { if (controller.current === current) setError(err.message) }
     finally {
       clearTimeout(timer)
-      if (controller.current === current) { controller.current = null; setRunning(false) }
+      if (controller.current === current) { controller.current = null; finishRun(current) }
     }
   }
   // Repeats only the named report rows, with the original target and limits.
   async function retry(keys) {
-    if (!report || running) return
+    if (!report || busy) return
     const plan = retryPlan(report, keys)
     if (plan.some(item => item.external) && !consent) {
       setError('Confirm sharing public indicators with reputation providers (in Report Summary) before retrying those checks.')
       return
     }
-    const current = new AbortController()
+    const current = beginRun('builder')
+    if (!current) return
     controller.current = current
-    setRunning(true); setError(''); setProgress({}); setRetryCount(plan.length)
-    const timer = setTimeout(() => current.abort(), 240000)
+    setError(''); setProgress({}); setRetryCount(plan.length)
+    const timer = setTimeout(() => current.controller.abort(), 240000)
     try {
       const original = reportContext(report.target, report.investigation_scope, report.target_url, {
         consent, scopeIP: report.ip_choice?.scope, targetIP: report.ip_choice?.target, subdomainLimit: report.subdomain_limit, dnsCheckLimit: report.dns_check_limit,
-        verification: { ...transfer?.inventory?.verification, ...inventory.verification },
+        verification: { ...(transfer?.domain === report.target && transfer?.scope === report.investigation_scope ? transfer.inventory.verification : {}),
+          ...(inventory.scope === report.investigation_scope ? inventory.verification : {}) },
         manualEvidence: saved.find(item => item.root === domain && item.target_url === report.target_url)?.hunting?.reputation })
       let evidence = null
-      const output = await runReport(plan, original, { retry: true, signal: current.signal, onTransfer: value => { evidence = value }, onUpdate: (id, status) => {
+      const output = await runReport(plan, original, { retry: true, signal: current.controller.signal, onTransfer: value => { evidence = value }, onUpdate: (id, status) => {
         if (controller.current === current) setProgress(prev => ({ ...prev, [id]: status }))
       } })
       if (controller.current === current) {
         const merged = mergeRetry(report, output, keys)
-        setReport(merged)
-        setTransfer(mergeTransfer(transfer, evidence, merged))
+        publishRun(current, merged, mergeTransfer(transfer, evidence, merged))
       }
     } catch (err) { if (controller.current === current) setError(err.message) }
     finally {
       clearTimeout(timer)
-      if (controller.current === current) { controller.current = null; setRunning(false) }
+      if (controller.current === current) { controller.current = null; finishRun(current) }
     }
   }
   const total = retryCount || items.length
@@ -126,32 +137,32 @@ export default function ReportBuilder() {
     <WorkspaceWindow label="REPORT_BUILDER">
       <h1>Report Builder</h1>
       <div className="report-mode" aria-label="Report mode">
-        <button type="button" disabled={running} aria-pressed={mode === 'selected'} onClick={() => setMode('selected')}>Select analyses</button>
-        <button type="button" disabled={running} aria-pressed={mode === 'collected'} onClick={() => setMode('collected')}>Use collected evidence ({existing.calls})</button>
+        <button type="button" disabled={busy} aria-pressed={mode === 'selected'} onClick={() => setMode('selected')}>Select analyses</button>
+        <button type="button" disabled={busy} aria-pressed={mode === 'collected'} onClick={() => setMode('collected')}>Use collected evidence ({existing.calls})</button>
       </div>
       {mode === 'selected' && <div className="report-target-config">
         <label htmlFor="report-url">Target URL</label>
-        <input id="report-url" value={target} disabled={running} onChange={event => setTarget(event.target.value)} spellCheck={false}/>
+        <input id="report-url" value={target} disabled={busy} onChange={event => setTarget(event.target.value)} spellCheck={false}/>
         {!ctx && <p className="error-notice">Enter an HTTP or HTTPS URL belonging to {domain}.</p>}
         {ctx && normalizedNotice && <p className="target-normalization-notice" role="status">{normalizedNotice} <strong>Effective URL: {ctx.targetURL}</strong></p>}
         <label htmlFor="report-scope">Investigation scope</label>
-        <select id="report-scope" disabled={running || inventory.allowedScopes.length < 2} value={inventory.scope} onChange={event => inventory.changeScope(event.target.value)}>{inventory.allowedScopes.map(scope => <option key={scope}>{scope}</option>)}</select>
+        <select id="report-scope" disabled={busy || inventory.allowedScopes.length < 2} value={inventory.scope} onChange={event => inventory.changeScope(event.target.value)}>{inventory.allowedScopes.map(scope => <option key={scope}>{scope}</option>)}</select>
         <span className="data-source">Page checks use the effective URL. For IP checks you can pick the address in Report Summary; by default the first public address is used.</span>
       </div>}
       {mode === 'collected' && <><p>Include analysis API responses collected before opening Generate Report. Original targets, provider statuses and timestamps are preserved. No new lookups are performed.</p>
         <p className="data-source">{existing.calls} API calls · {existing.results.length} report sections{existing.dropped ? ' · ' + existing.dropped + ' observations not retained' : ''}. Evidence is held for the current browser investigation; reload clears this history.</p>
         {!existing.calls && <p className="report-data-empty">No data — run analyses first, then return to Generate Report.</p>}
-        <button type="button" disabled={!existing.calls || running} onClick={generateCollected}>Generate report from collected evidence</button></>}
+        <button type="button" disabled={!existing.calls || busy} onClick={generateCollected}>Generate report from collected evidence</button></>}
     </WorkspaceWindow>
     {mode === 'selected' && <div className="report-builder-grid">
       <section className="panel report-options">
         <div className="workspace-heading-row"><h3>Analyses to include</h3><span className="data-source">{selected.length} selected</span></div>
-        <label className="report-template">Template <select value={template} disabled={running} onChange={event => { setTemplate(event.target.value); setSelected(TEMPLATES[event.target.value]) }}>
+        <label className="report-template">Template <select value={template} disabled={busy} onChange={event => { setTemplate(event.target.value); setSelected(TEMPLATES[event.target.value]) }}>
           {Object.keys(TEMPLATES).map(name => <option key={name}>{name}</option>)}
         </select></label>
         <div className="report-selection-actions">
-          <button type="button" disabled={running} onClick={() => alter(ALL_REPORT_ITEMS.filter(i => !i.optional).map(i => i.key), true)}>Select all standard</button>
-          <button type="button" disabled={running || !selected.length} onClick={() => { setTemplate('Custom Report'); setSelected([]) }}>Clear</button>
+          <button type="button" disabled={busy} onClick={() => alter(ALL_REPORT_ITEMS.filter(i => !i.optional).map(i => i.key), true)}>Select all standard</button>
+          <button type="button" disabled={busy || !selected.length} onClick={() => { setTemplate('Custom Report'); setSelected([]) }}>Clear</button>
         </div>
         <label className="report-search">Search analyses
           <input type="search" value={query} placeholder="e.g. cookie, ssl, subdomains" onChange={event => setQuery(event.target.value)}/>
@@ -167,11 +178,11 @@ export default function ReportBuilder() {
             open={searching || Boolean(openGroups[group.tab])}
             onToggle={event => { const open = event.currentTarget.open; if (!searching) setOpenGroups(previous => ({ ...previous, [group.tab]: open })) }}>
             <summary><strong>{group.label}</strong><span className={count ? 'report-group-count selected' : 'report-group-count'}>{running && count ? done + ' finished · ' : ''}{count} of {group.available.length} selected</span></summary>
-            <div className="report-group-actions"><button type="button" disabled={running} onClick={() => alter(standard, true)}>Select standard</button>
-              <button type="button" disabled={running || !count} onClick={() => alter(groupKeys, false)}>Clear</button></div>
+            <div className="report-group-actions"><button type="button" disabled={busy} onClick={() => alter(standard, true)}>Select standard</button>
+              <button type="button" disabled={busy || !count} onClick={() => alter(groupKeys, false)}>Clear</button></div>
             {group.visible.map(item => { const notes = dependencyNotes(item, selected, ctx)
               return <label key={item.key} className="report-check">
-                <input type="checkbox" disabled={running} checked={selected.includes(item.key)} onChange={event => alter([item.key], event.target.checked)} />
+                <input type="checkbox" disabled={busy} checked={selected.includes(item.key)} onChange={event => alter([item.key], event.target.checked)} />
                 <span>{item.label}{item.optional && <small className="data-source"> · Manual selection</small>}
                   {notes.map(note => <small key={note} className="report-dependency">{note}</small>)}</span>
                 {running && progress[item.key] && <ReportStatus row={{ status: progress[item.key] }} />}
@@ -179,10 +190,10 @@ export default function ReportBuilder() {
             {together.map(list => <p key={list[0].key} className="data-source report-shared">One request fills: {list.map(item => item.label).join(', ')}.</p>)}
             {group.tab === 'discovery' && (selected.includes('discovery:subfinder') || selected.includes('discovery:verification') || selected.includes('discovery:cname')) && <div className="report-config-limits">
               {selected.includes('discovery:subfinder') && <label>Subdomains to include
-                <select value={subdomainLimit} disabled={running} onChange={e => setSubdomainLimit(Number(e.target.value))}>{SUBDOMAIN_LIMITS.map(limit => <option key={limit} value={limit}>{limit.toLocaleString()}</option>)}</select>
+                <select value={subdomainLimit} disabled={busy} onChange={e => setSubdomainLimit(Number(e.target.value))}>{SUBDOMAIN_LIMITS.map(limit => <option key={limit} value={limit}>{limit.toLocaleString()}</option>)}</select>
               </label>}
               {(selected.includes('discovery:verification') || selected.includes('discovery:cname')) && <label>DNS / CNAME checks (maximum)
-                <select value={dnsCheckLimit} disabled={running} onChange={e => setDnsCheckLimit(Number(e.target.value))}>{DNS_CHECK_LIMITS.map(limit => <option key={limit} value={limit}>{limit}</option>)}</select>
+                <select value={dnsCheckLimit} disabled={busy} onChange={e => setDnsCheckLimit(Number(e.target.value))}>{DNS_CHECK_LIMITS.map(limit => <option key={limit} value={limit}>{limit}</option>)}</select>
               </label>}
               <p className="data-source">Non-dynamic hostnames only. Listing more names does not automatically verify them. Checks may finish partially at the report deadline.</p>
             </div>}
@@ -199,23 +210,23 @@ export default function ReportBuilder() {
               : entry.error ? <p className="data-source">Addresses of {host} could not be loaded; the report will use the first one it gets. <button type="button" className="workspace-text-button" onClick={() => hostAddresses.reload(host)}>Try again</button></p>
               : !entry.list.length ? <p className="data-source">{host} has no public address; its IP checks cannot run.</p>
               : <label>IP address for {host}
-                <select value={picked(host)} disabled={running || entry.list.length < 2} onChange={event => setChosenIP(previous => ({ ...previous, [host]: event.target.value }))}>
+                <select value={picked(host)} disabled={busy || entry.list.length < 2} onChange={event => setChosenIP(previous => ({ ...previous, [host]: event.target.value }))}>
                   {entry.list.map(ip => <option key={ip}>{ip}</option>)}
                 </select>
                 <small className="data-source">{entry.list.length === 1 ? 'Only public address.' : entry.list.length + ' public addresses; IP checks run on the selected one.'}</small>
               </label>}
           </div> })}
-        {requiresConsent && <label className="report-consent"><input type="checkbox" checked={consent} disabled={running} onChange={e => setConsent(e.target.checked)} />
+        {requiresConsent && <label className="report-consent"><input type="checkbox" checked={consent} disabled={busy} onChange={e => setConsent(e.target.checked)} />
           <span>I confirm that selected public indicators contain no confidential or personally identifiable information and may be shared with the listed providers.</span></label>}
         <p className="data-source">Selected analyses may contact the target and external providers. Script collection is static and same-origin only. Saved IOC evidence is never automatically rechecked.</p>
         {running ? <><div role="status" className="report-running"><StatusMark status="checking" /> {finished}/{total} finished</div>
-          <progress value={finished} max={total} /><button type="button" onClick={() => controller.current?.abort()}>Cancel</button>
+          <progress value={finished} max={total} /><button type="button" onClick={() => controller.current?.controller.abort()}>Cancel</button>
           <p className="data-source">Cancellation stops pending requests; already running server/provider work may finish.</p></>
-          : <button type="button" className="report-generate" disabled={!ctx || !selected.length || (requiresConsent && !consent)} onClick={generate}>Generate Report</button>}
+          : <button type="button" className="report-generate" disabled={busy || !ctx || !selected.length || (requiresConsent && !consent)} onClick={generate}>Generate Report</button>}
         {error && <p role="alert" className="error-notice">{error}</p>}
       </aside>
     </div>}
-    {report && <ReportPreview key={report.generated_at} report={report} onRetry={mode === 'selected' ? retry : null} busy={running}/>}
+    {report && (!running || retryCount > 0) && <ReportPreview key={report.generated_at} report={report} onRetry={mode === 'selected' ? retry : null} busy={busy}/>}
     {running && retryCount > 0 && <p role="status" className="data-source">Retrying {retryCount} check(s)…</p>}
   </div>
 }

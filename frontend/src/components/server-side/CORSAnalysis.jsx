@@ -1,3 +1,4 @@
+import { useAnalysisError } from '../../hooks/useAnalysisError'
 import { useCheckAllStep } from '../../hooks/useCheckAll'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
@@ -26,10 +27,10 @@ function HeaderValues({ values }) {
 export default function CORSAnalysis({ domain, targetURL, onReport }) {
   const [report, setReport] = useState(null)
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState(null)
+  const [error, setError, failure] = useAnalysisError()
   useReportHydration([targetRequest('/api/server-side/cors/', domain, targetURL)], ([data]) => { if (data) { setReport(data); setError(null) } }, pending)
   useCheckAllStep('cors', () => check(), { retry: () => check(true), busy: pending })
-  useAnalysisCheck('server-side', 'cors', report, { loading: pending, error })
+  useAnalysisCheck('server-side', 'cors', report, { loading: pending, error, failure })
   const activeRequest = useRef(null)
 
   useEffect(() => () => activeRequest.current?.abort(), [])
@@ -42,7 +43,7 @@ export default function CORSAnalysis({ domain, targetURL, onReport }) {
     try {
       target = validateTargetURL(targetURL, domain)
     } catch (err) {
-      setError(err.message)
+      setError(err)
       return
     }
 
@@ -68,7 +69,7 @@ export default function CORSAnalysis({ domain, targetURL, onReport }) {
       }
     } catch (err) {
       if (!controller.signal.aborted && err.name !== 'AbortError') {
-        setError(err.message)
+        setError(err)
       }
     } finally {
       if (activeRequest.current === controller) activeRequest.current = null

@@ -1,3 +1,4 @@
+import { useAnalysisError } from '../../hooks/useAnalysisError'
 import { useCheckAll, useCheckAllStep } from '../../hooks/useCheckAll'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import AnalysisState from '../shared/AnalysisState'
@@ -25,7 +26,7 @@ function ReverseIPResults({ ip, addresses, onSelect }) {
   const [verified, setVerified] = useState({})
   const [page, setPage] = useState(1)
   const [busy, setBusy] = useState(null)
-  const [error, setError] = useState(null)
+  const [error, setError, failure] = useAnalysisError()
   const requestRef = useRef(null)
   useReportHydration(['/api/reverse-ip/' + encodeURIComponent(ip)], ([raw]) => {
     if (!raw) return
@@ -34,7 +35,7 @@ function ReverseIPResults({ ip, addresses, onSelect }) {
   }, Boolean(busy))
   useCheckAllStep('reverse', () => lookup(), { busy: Boolean(busy) })
   useAnalysisCheck('discovery', 'reverse', result, {
-    loading: Boolean(busy), error, checkedAt: lastAnalysisTime(reportTime(result), Object.values(verified).map(item => item.verified_at)),
+    loading: Boolean(busy), error, failure, checkedAt: lastAnalysisTime(reportTime(result), Object.values(verified).map(item => item.verified_at)),
     status: !busy && !error && result?.paginationIncomplete && ['observed', 'no_data'].includes(reportStatus(result)) ? 'partial' : undefined,
     detail: result ? result.rows.length + ' records loaded' : null
   })
@@ -68,7 +69,7 @@ function ReverseIPResults({ ip, addresses, onSelect }) {
         setVerified({})
       }
     } catch (err) {
-      if (!controller.signal.aborted) setError(err.message)
+      if (!controller.signal.aborted) setError(err)
     } finally {
       if (requestRef.current === controller) {
         requestRef.current = null

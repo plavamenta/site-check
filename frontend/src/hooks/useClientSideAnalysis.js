@@ -1,8 +1,9 @@
+import { useAnalysisError } from './useAnalysisError'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { useReportHydration, useReportTarget } from './useReportTransfer'
 import { targetRequest } from '../utils/reportTransfer'
-import { apiRequest } from '../api/client'
+import { apiRequest, ApiError } from '../api/client'
 import { getInitialTargetURL } from '../utils/analysisTarget'
 
 export function normalizeClientHostname(value) {
@@ -90,11 +91,16 @@ export function useClientSideAnalysis(domain) {
   const [targetURL, setTargetURL] = useState(() => getInitialTargetURL(domain, state?.initialTargetURL))
   const [report, setReport] = useState(null)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState(null)
+  const [error, setError, failure] = useAnalysisError()
   const requestRef = useRef(null)
-  const selectedScheme = useRef(targetURL.startsWith('http://') ? 'http' : 'https')
+  const [selectedScheme, setSelectedScheme] = useState(() => targetURL.startsWith('http://') ? 'http' : 'https')
 
-  useReportTarget(domain, '/api/client-side/', setTargetURL, loading)
+  useReportTarget(domain, ['/api/client-side/', '/api/client-side/resources/'], value => {
+    if (value !== targetURL) {
+      setSelectedScheme(value.startsWith('http://') ? 'http' : 'https')
+      setTargetURL(value); setReport(null); setError(null)
+    }
+  }, loading)
   useReportHydration([targetRequest('/api/client-side/', domain, targetURL)], ([data]) => { if (isValidReport(data, domain, targetURL)) { setReport(data); setError(null) } }, loading)
 
   useEffect(() => {
@@ -103,7 +109,7 @@ export function useClientSideAnalysis(domain) {
 
   function changeTarget(value) {
     if (/^https?:\/\//i.test(value.trim())) {
-      selectedScheme.current = value.trim().toLowerCase().startsWith('http://') ? 'http' : 'https'
+      setSelectedScheme(value.trim().toLowerCase().startsWith('http://') ? 'http' : 'https')
     }
     setTargetURL(value)
     setReport(null)
@@ -120,13 +126,13 @@ export function useClientSideAnalysis(domain) {
     }
     let target
     try {
-      target = validateClientTarget(targetURL, hostname, selectedScheme.current)
+      target = validateClientTarget(targetURL, hostname, selectedScheme)
     } catch (err) {
-      setError(err.message)
+      setError(err)
       return
     }
 
-    selectedScheme.current = target.scheme
+    setSelectedScheme(target.scheme)
     setTargetURL(target.url)
     const controller = new AbortController()
     requestRef.current = controller
@@ -152,6 +158,7 @@ export function useClientSideAnalysis(domain) {
       )
 
       if (!isValidReport(data, hostname, target.url)) {
+        if (data.api?.error) throw new ApiError(data.api.error.message, { code: data.api.error.code, apiStatus: data.api.status })
         throw new Error('Backend returned an unexpected analysis result.')
       }
 
@@ -160,7 +167,7 @@ export function useClientSideAnalysis(domain) {
       }
     } catch (err) {
       if (!controller.signal.aborted) {
-        setError(err.message || 'Client-side analysis failed.')
+        setError(err)
       }
     } finally {
       if (requestRef.current === controller) {
@@ -173,5 +180,5 @@ export function useClientSideAnalysis(domain) {
     }
   }
 
-  return { report, loading, error, targetURL, changeTarget, analyzePage }
+  return { report, loading, error, failure, targetURL, changeTarget, analyzePage }
 }

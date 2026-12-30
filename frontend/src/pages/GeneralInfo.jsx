@@ -1,3 +1,4 @@
+import { reportStatus } from '../utils/analysisStatus'
 import CheckAllProvider from '../context/CheckAllProvider'
 import { useCheckAllStep } from '../hooks/useCheckAll'
 import { useAnalysisCheck } from '../hooks/useAnalysisStatus'
@@ -23,13 +24,13 @@ import { useDomainHistory } from '../hooks/useDomainHistory'
 
 function GeneralWorkspace() {
   const { domain } = useParams()
-  const { data, loading, error, retry } = useDomainInfo()
+  const { data, loading, error, failure, retry } = useDomainInfo()
   const dnsHistory = useDomainHistory(domain, 'dns-history', 'resolutions')
   const certificateHistory = useDomainHistory(domain, 'certificate-history', 'certificates')
   useCheckAllStep('history', () => dnsHistory.lookup(), { retry: () => dnsHistory.lookup(true), busy: dnsHistory.pending })
   useCheckAllStep('ct', () => certificateHistory.lookup(), { retry: () => certificateHistory.lookup(true), busy: certificateHistory.pending })
-  useAnalysisCheck('general', 'history', dnsHistory.report, { loading: dnsHistory.pending, error: dnsHistory.error })
-  useAnalysisCheck('general', 'ct', certificateHistory.report, { loading: certificateHistory.pending, error: certificateHistory.error })
+  useAnalysisCheck('general', 'history', dnsHistory.report, { loading: dnsHistory.pending, error: dnsHistory.error, failure: dnsHistory.failure })
+  useAnalysisCheck('general', 'ct', certificateHistory.report, { loading: certificateHistory.pending, error: certificateHistory.error, failure: certificateHistory.failure })
   useCheckAllStep('base', null, { retry, busy: loading, skipReason: error || (!loading && !data ? 'No domain data available' : null) })
 
   const registration = data?.registration
@@ -51,10 +52,10 @@ function GeneralWorkspace() {
       severity: 'Review', title: 'Certificate validation failed', detail: item.ip, panel: 'domain-tls'
     }))
   ]
-  useAnalysisCheck('general', 'registration', registration, { loading, error, reason: error || (registration?.error ? 'Registration lookup: ' + registration.error : 'No registration details were returned.'), status: loading ? 'checking' : error ? 'error' : registration?.error ? 'unavailable' : registration?.registration_date || registration?.expiration_date || registration?.registrar ? 'observed' : registration ? 'unavailable' : 'not_checked', cached: data?.api?.cached, target: domain, checkedAt: data?.api?.checked_at })
+  useAnalysisCheck('general', 'registration', registration, { loading, error, reason: error || (registration?.error ? 'Registration lookup: ' + registration.error : 'No registration details were returned.'), status: loading ? 'checking' : error ? reportStatus(registration ? { status: registration.error ? 'unavailable' : 'ok' } : null, { error, failure }) : registration?.error ? 'unavailable' : registration?.registration_date || registration?.expiration_date || registration?.registrar ? 'observed' : registration ? 'unavailable' : 'not_checked', cached: data?.api?.cached, target: domain, checkedAt: data?.api?.checked_at })
   useAnalysisCheck('general', 'tls', null, {
     reason: error || (certificates.length ? 'Some endpoints did not return a certificate that could be assessed.' : 'No certificate could be read from the sampled addresses.'),
-    status: loading ? 'checking' : error ? 'error' : certificates.length ? (certificates.length < endpoints.length || assessed.length < certificates.length ? 'partial' : 'observed') : data ? 'unavailable' : 'not_checked',
+    status: loading ? 'checking' : error ? reportStatus(certificates.length ? { status: 'ok' } : null, { error, failure }) : certificates.length ? (certificates.length < endpoints.length || assessed.length < certificates.length ? 'partial' : 'observed') : data ? 'unavailable' : 'not_checked',
     cached: data?.api?.cached, target: domain, checkedAt: data?.api?.checked_at, detail: certificates.length ? certificates.length + ' certificate endpoints' : null
   })
   return (
