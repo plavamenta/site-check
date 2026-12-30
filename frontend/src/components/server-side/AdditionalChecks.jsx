@@ -85,7 +85,7 @@ export function PublicDocuments({ domain, report, onReport }) {
         </td>
       </tr>)}</tbody>
     </table></div>}
-    <p className="data-source">Same-host HTTPS only, up to five redirects per request and 256 KiB per file. References are displayed as bounded samples and never followed. robots.txt is not access control; document absence is not a vulnerability.</p>
+    <p className="data-source">Same-host HTTPS only, up to ten redirects per request and 256 KiB per file. References are displayed as bounded samples and never followed. robots.txt is not access control; document absence is not a vulnerability.</p>
   </>
 }
 

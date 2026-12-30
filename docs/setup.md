@@ -165,6 +165,9 @@ These protect SiteCheck itself and need no setup for local use.
 - **Other sites:** API requests that a browser marks as `cross-site` are refused, so another web page cannot spend your provider quota.
 - **Access log:** full request URLs, including query strings, are logged by default. Set `SITECHECK_LOG_REDACT=1` to log them as `?REDACTED`. This affects only the log, not results or reports.
 - **Analysis workers:** subprocesses do not receive API keys in their environment. They still run as the same user and could read `backend/.env`, so this is not process isolation.
+- **Destinations:** every socket to an analyzed site is opened by one function that accepts only public IP addresses that were already validated.
+- **Redirects:** checks of an analyzed site follow up to 10 redirects. Only the HTTPS redirect trace follows them to another host, validating each one; other checks stay on the selected host. Provider API calls never follow redirects, because API keys would travel with them.
+- **Limits:** a provider response is capped at 10 MB, at most 8 analyses run at once (others wait up to 60 seconds), and each Python analysis worker is limited to 1 GB of memory on Linux. These are not a substitute for egress firewall rules or container limits on a public host.
 - **Headers:** the API, the production build (CSP meta tag) and `npm run preview` set security headers. A real host must also send `frame-ancestors 'none'` or `X-Frame-Options: DENY` for the frontend.
 
 None of this is authentication. Do not expose the API publicly without it.

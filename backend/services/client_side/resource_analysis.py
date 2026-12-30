@@ -17,6 +17,7 @@ from urllib.parse import urlsplit
 from bs4 import BeautifulSoup
 
 from services.common.worker_env import worker_env
+from services.common.worker_limits import limit_memory
 from services.client_side import advisory_lookup
 from services.client_side.document_client import normalize_target
 from services.client_side.html_analysis import display_reference, origin_key, parse_http_url
@@ -263,6 +264,7 @@ def get_resource_analysis(hostname, path="/", scheme="https", include_third_part
 
 
 if __name__ == "__main__":
+    limit_memory()
     if len(sys.argv) != 4:
         sys.exit(2)
     host, target, include = sys.argv[1:]

@@ -1,4 +1,5 @@
 """Protections for the SiteCheck API itself."""
+import asyncio
 import logging
 import os
 
@@ -10,6 +11,9 @@ from schemas.api import APIStatus
 from services.common.api_result import response as api_response
 
 LOCAL_HOSTS = "localhost,127.0.0.1,[::1],::1"
+# Each analysis may start threads or a subprocess. Extra requests wait their turn.
+MAX_CONCURRENT = 8
+QUEUE_SECONDS = 60
 # Swagger UI loads its assets from a CDN, so it cannot use the strict policy.
 DOCS_PATHS = ("/docs", "/redoc")
 HEADERS = {
@@ -39,8 +43,27 @@ class RedactQuery(logging.Filter):
         return True
 
 
+def refused(status_code, status, code, message):
+    body = api_response(None, "SiteCheck", {}, status, cached=False, code=code, message=message)
+    return JSONResponse(body, status_code=status_code)
+
+
 def protect(app: FastAPI):
     logging.getLogger("uvicorn.access").addFilter(RedactQuery())
+    slots = asyncio.Semaphore(MAX_CONCURRENT)
+
+    async def limited(request, call_next):
+        if not request.url.path.startswith("/api/") or request.url.path == "/api/status":
+            return await call_next(request)
+        try:
+            await asyncio.wait_for(slots.acquire(), QUEUE_SECONDS)
+        except TimeoutError:
+            return refused(503, APIStatus.UNAVAILABLE, "BUSY",
+                           "SiteCheck is busy. Try again in a moment.")
+        try:
+            return await call_next(request)
+        finally:
+            slots.release()
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -48,12 +71,10 @@ def protect(app: FastAPI):
         # cannot read the answers, and each one may spend provider quota.
         if (request.url.path.startswith("/api/")
                 and request.headers.get("sec-fetch-site") == "cross-site"):
-            body = api_response(None, "SiteCheck", {}, APIStatus.BLOCKED, cached=False,
-                                code="CROSS_SITE_REQUEST",
-                                message="Requests from other sites are not accepted")
-            result = JSONResponse(body, status_code=403)
+            result = refused(403, APIStatus.BLOCKED, "CROSS_SITE_REQUEST",
+                             "Requests from other sites are not accepted")
         else:
-            result = await call_next(request)
+            result = await limited(request, call_next)
         result.headers.update(HEADERS)
         if not request.url.path.startswith(DOCS_PATHS):
             result.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"

@@ -6,7 +6,7 @@ import re
 
 from urllib.parse import urlsplit, parse_qsl
 
-from services.common.network import classify_ip
+from services.common.network import DestinationBlocked, classify_ip, connect_public
 
 
 # ==================== CONFIGURATION ====================
@@ -33,18 +33,6 @@ ALLOWED_QUERY_PARAMETERS = {
     "order",
     "view"
 }
-
-
-# ==================== DESTINATION ERROR ====================
-
-class DestinationBlocked(ValueError):
-
-    def __init__(self, reason, address=None):
-
-        super().__init__(reason)
-
-        self.reason = reason
-        self.address = address
 
 
 # ==================== PUBLIC IP RESOLUTION ====================
@@ -220,10 +208,7 @@ class PublicHTTPConnection(http.client.HTTPConnection):
 
     def connect(self):
 
-        self.sock = socket.create_connection(
-            (self.address, self.port),
-            timeout=self.timeout
-        )
+        self.sock = connect_public(self.address, self.port, self.timeout)
 
 
 # ==================== PINNED HTTPS CONNECTION ====================
@@ -243,10 +228,7 @@ class PublicHTTPSConnection(http.client.HTTPSConnection):
 
     def connect(self):
 
-        connection = socket.create_connection(
-            (self.address, self.port),
-            timeout=self.timeout
-        )
+        connection = connect_public(self.address, self.port, self.timeout)
 
         try:
 

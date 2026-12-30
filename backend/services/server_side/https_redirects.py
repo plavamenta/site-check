@@ -4,6 +4,7 @@ from urllib.parse import (
     urlunsplit
 )
 
+from services.common.network import MAX_REDIRECTS
 from services.server_side.http_client import (
     fetch_http_response,
     validate_destination,
@@ -14,7 +15,6 @@ from services.server_side.http_client import (
 
 # ==================== REDIRECT CONFIGURATION ====================
 
-MAX_REDIRECTS = 5
 
 REDIRECT_CODES = {
     301, 302, 303, 307, 308

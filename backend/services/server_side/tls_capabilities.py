@@ -1,10 +1,10 @@
 """Version-constrained handshakes on one DNS-validated public endpoint."""
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
-import socket
 import ssl
 import warnings
 
+from services.common.network import connect_public
 from services.server_side.http_client import resolve_public_addresses
 from services.server_side.cache import CACHE
 
@@ -42,7 +42,7 @@ def probe_version(domain, address, label, version, offered_cipher=None):
             context.set_ciphers("DEFAULT:@SECLEVEL=0")
         if offered_cipher:
             context.set_ciphers(offered_cipher)
-        with socket.create_connection((address, 443), timeout=4) as raw:
+        with connect_public(address, 443, 4) as raw:
             with context.wrap_socket(raw, server_hostname=domain) as tls:
                 cipher = tls.cipher()
                 row.update(status="supported", cipher=cipher[0], bits=cipher[2],

@@ -84,7 +84,7 @@ export default function CORSAnalysis({ domain, targetURL, onReport }) {
     <>
       <p className="panel-description">
         Compare CORS response headers for two synthetic origins using
-        unauthenticated GET requests, following up to five same-host redirects.
+        unauthenticated GET requests, following up to ten same-host redirects.
       </p>
 
       <div className="web-actions">
@@ -154,7 +154,7 @@ export default function CORSAnalysis({ domain, targetURL, onReport }) {
               <p>
                 <strong className="web-cors-value">{probe.origin}</strong>
                 {' · '}
-                {probe.redirect_count ?? 0} / {report.max_redirects ?? 5} redirects followed
+                {probe.redirect_count ?? 0} / {report.max_redirects ?? 10} redirects followed
               </p>
               <p className="data-source">
                 Final URL: <span className="web-cors-value">{probe.final_url || 'Not reached'}</span>

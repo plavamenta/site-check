@@ -4,7 +4,9 @@ import time
 
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
+from services.common.network import connect_public
 from services.common.ttl_cache import TTLCache
+from services.server_side.http_client import resolve_public_addresses
 
 from services.domain.registration_utils import (
     empty_registration,
@@ -69,10 +71,9 @@ def query_whois(domain):
 
     deadline = time.monotonic() + 12
 
-    with socket.create_connection(
-        (WHOIS_SERVER, WHOIS_PORT),
-        timeout=5
-    ) as sock:
+    address = resolve_public_addresses(WHOIS_SERVER, WHOIS_PORT)[0]
+
+    with connect_public(address, WHOIS_PORT, 5) as sock:
 
         sock.sendall(
             f"{domain}\r\n".encode("ascii")

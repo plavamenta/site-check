@@ -13,6 +13,11 @@ from requests.adapters import HTTPAdapter
 
 POOL_ORIGINS = 32
 POOL_CONNECTIONS_PER_ORIGIN = 8
+MAX_RESPONSE_BYTES = 10 * 1024 * 1024
+
+
+class ResponseTooLarge(requests.RequestException):
+    """A provider sent more than SiteCheck is willing to hold in memory."""
 
 
 class _ProviderAdapter(HTTPAdapter):
@@ -25,6 +30,24 @@ class _ProviderAdapter(HTTPAdapter):
         # initialization also needs to be serialized. No network I/O here.
         with self._proxy_lock:
             return super().proxy_manager_for(proxy, **proxy_kwargs)
+
+    def send(self, request, **kwargs):
+        response = super().send(request, **kwargs)
+        # Streaming callers apply their own, smaller limits.
+        if not kwargs.get("stream"):
+            _read_bounded(response)
+        return response
+
+
+def _read_bounded(response):
+    body = bytearray()
+    # Counted after decompression, so a small compressed body cannot expand past it.
+    for chunk in response.iter_content(64 * 1024):
+        body += chunk
+        if len(body) > MAX_RESPONSE_BYTES:
+            response.close()
+            raise ResponseTooLarge("Provider response exceeds the size limit", response=response)
+    response._content = bytes(body)
 
 
 _ADAPTER = _ProviderAdapter(

@@ -9,7 +9,7 @@ class TLSCapabilityTests(unittest.TestCase):
         context = MagicMock()
         context.wrap_socket.return_value.__enter__.return_value.cipher.return_value = ("TEST-CIPHER", "TLSv1.2", 128)
         context.wrap_socket.return_value.__enter__.return_value.version.return_value = "TLSv1.2"
-        with patch.object(tls.ssl, "create_default_context", return_value=context), patch.object(tls.socket, "create_connection"):
+        with patch.object(tls.ssl, "create_default_context", return_value=context), patch("socket.create_connection"):
             row = tls.probe_version("example.com", "8.8.8.8", "TLS 1.2", ssl.TLSVersion.TLSv1_2)
         self.assertEqual(row["status"], "supported")
         self.assertEqual(row["cipher"], "TEST-CIPHER")
@@ -20,21 +20,21 @@ class TLSCapabilityTests(unittest.TestCase):
     def test_cipher_sample_constrains_offered_cipher(self):
         context = MagicMock()
         context.wrap_socket.return_value.__enter__.return_value.cipher.return_value = ("ECDHE-RSA-AES128-GCM-SHA256", "TLSv1.2", 128)
-        with patch.object(tls.ssl, "create_default_context", return_value=context), patch.object(tls.socket, "create_connection"):
+        with patch.object(tls.ssl, "create_default_context", return_value=context), patch("socket.create_connection"):
             row = tls.probe_version("example.com", "8.8.8.8", "TLS 1.2", ssl.TLSVersion.TLSv1_2, tls.TLS12_SAMPLE[0])
         context.set_ciphers.assert_called_once_with(tls.TLS12_SAMPLE[0])
         self.assertEqual(row["status"], "supported")
         self.assertEqual(row["offered_cipher"], tls.TLS12_SAMPLE[0])
 
     def test_timeout_not_rejected(self):
-        with patch.object(tls.socket, "create_connection", side_effect=TimeoutError):
+        with patch("socket.create_connection", side_effect=TimeoutError):
             result = tls.probe_version("example.com", "8.8.8.8", "TLS 1.2", ssl.TLSVersion.TLSv1_2)
         self.assertEqual(result["status"], "inconclusive")
 
     def test_cert_failure_inconclusive(self):
         context = MagicMock()
         context.wrap_socket.side_effect = ssl.SSLCertVerificationError("invalid certificate")
-        with patch.object(tls.ssl, "create_default_context", return_value=context), patch.object(tls.socket, "create_connection"):
+        with patch.object(tls.ssl, "create_default_context", return_value=context), patch("socket.create_connection"):
             result = tls.probe_version("example.com", "8.8.8.8", "TLS 1.2", ssl.TLSVersion.TLSv1_2)
         self.assertEqual(result["status"], "inconclusive")
 
@@ -42,7 +42,7 @@ class TLSCapabilityTests(unittest.TestCase):
         for reason, expected in [("TLSV1_ALERT_PROTOCOL_VERSION", "rejected"), ("SSLV3_ALERT_HANDSHAKE_FAILURE", "inconclusive")]:
             error = ssl.SSLError("handshake failed")
             error.reason = reason
-            with patch.object(tls.socket, "create_connection", side_effect=error):
+            with patch("socket.create_connection", side_effect=error):
                 row = tls.probe_version("example.com", "8.8.8.8", "TLS 1.2", ssl.TLSVersion.TLSv1_2)
             self.assertEqual(row["status"], expected)
 
