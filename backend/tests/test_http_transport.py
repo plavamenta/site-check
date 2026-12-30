@@ -1,4 +1,4 @@
-"""Phase 3 offline regressions for common URL policy and absolute network budgets."""
+"""Offline regression checks for common URL policy and absolute network budgets."""
 
 import socket
 from threading import Event, Thread

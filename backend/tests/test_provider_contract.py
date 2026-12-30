@@ -1,4 +1,4 @@
-"""Offline phase 2 regressions: typed errors, malformed providers and diagnostics."""
+"""Offline regression checks: typed errors, malformed providers and diagnostics."""
 
 import json
 from unittest.mock import Mock, patch

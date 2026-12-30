@@ -2,13 +2,12 @@
 
 [← README](../README.md)
 
-## Architecture
-
-The React dashboard communicates with the FastAPI backend through a JSON API. During local development, Vite proxies requests under `/api` to the backend.
+The React dashboard communicates with FastAPI over a JSON API. During local
+development, Vite proxies requests under `/api` to Uvicorn.
 
 ```mermaid
 flowchart TB
-    UI["Browser: React + Vite dashboard"] -->|"/api"| G["FastAPI + Uvicorn<br/>host check, cross-site block, security headers"]
+    UI["Browser: React + Vite dashboard"] -->|"/api"| G["FastAPI + Uvicorn<br/>request validation, access policy, cancellation"]
     G --> D["Domain and DNS"]
     G --> I["Infrastructure discovery"]
     G --> N["Network intelligence"]
@@ -19,47 +18,56 @@ flowchart TB
     I --> SF["Subfinder process"]
     I --> W
     C --> W["Analysis worker processes<br/>static parsing, AST, YARA, IOC"]
-
-    D --> P["External providers<br/>shared connection pool"]
+    D --> P["External provider APIs<br/>shared connection pool"]
     I --> P
     N --> P
     R --> P
     C --> P
     SF --> Q["Passive subdomain sources"]
-
     D --> T["Analyzed website"]
     S --> T
     W --> T
 ```
 
-Connections to the analyzed website are made only to DNS-validated public addresses. Subfinder and the analysis workers run as subprocesses that do not receive provider API keys in their environment.
+Target-facing HTTP/TLS connections use validated public IP addresses. The
+backend and its workers make the analysis requests; the browser does not need
+provider credentials. Analysis workers receive a restricted environment, not
+a security sandbox. Subfinder reads its separate provider configuration.
 
-### Analysis lifecycle
+## Backend structure and lifecycle
 
-- `services/common/process_runner.py` starts and reaps Subfinder, HTML content
-  discovery, client-side page analysis, resource analysis and script inventory.
-  Existing per-analysis concurrency slots and hard timeouts stay in place.
-  The HTML and script workers inspect the selected page directly using the
-  existing pinned HTTP client; no crawler scheduler or browser is involved.
-- `request_cancellation.py` observes the ASGI disconnect event while forwarding
-  the original request body. An abandoned queued request stops waiting for an
-  analysis slot. Running subprocesses are terminated and reaped; on POSIX
-  their process group is terminated as well.
-- `services/common/cancellation.py` propagates cancellation into bounded
-  parallel lookups and network checkpoints. Already running synchronous DNS
-  and HTTP calls may have to finish or reach their existing timeout; arbitrary
-  OS calls cannot be interrupted safely. Cancellation requires the reverse
-  proxy to propagate the client disconnect to Uvicorn.
-- Cancelled work is not stored as an empty or partial result. When a response
-  can still be delivered, cancellation uses HTTP 503 with the existing
-  `unavailable` status and a `CANCELLED` error code. No endpoint or new
-  user-facing analysis has been added.
+- `main.py` configures the API, middleware and routers. `security.py` checks
+  allowed hosts, blocks cross-site browser requests and limits concurrent
+  analyses to eight per process, with a 60-second admission timeout.
+- `routers/` validates user input and maps service reports into API responses;
+  `schemas/` defines request and response models. `services/` implements
+  analysis, provider access, caching and network transport.
+- `services/common/process_runner.py` runs and reaps Subfinder, HTML content
+  discovery, page and resource analysis, and script inventory subprocesses.
+  HTML and JavaScript are inspected statically; no browser is launched.
+- `request_cancellation.py` forwards the request body and observes ASGI
+  disconnects. Queued requests stop waiting for admission when the client
+  disconnects. Running subprocesses are terminated and reaped, including their
+  process groups on POSIX.
+- `services/common/cancellation.py` propagates cancellation into parallel
+  lookups and network checkpoints. Synchronous DNS, provider HTTP and other
+  OS calls may need to finish or reach their own timeouts. The reverse proxy
+  must propagate client disconnects to Uvicorn for this mechanism to work.
+- Abandoned work does not produce a cached empty result. If a cancellation
+  response can still be delivered, it uses HTTP 503, `unavailable` and the
+  `CANCELLED` error code.
 
-### API response contract
+See [HTTP transport and deadlines](http-transport.md) for URL policy, connection
+retry behavior and time budgets.
 
-Every JSON endpoint under `/api` returns the same outer envelope (including HTTP
-errors). The Pydantic models and status enum are in `backend/schemas/api.py`.
-For example, a DNS lookup with incomplete evidence and no confirmed public addresses:
+## API response contract
+
+Application JSON responses under `/api` share an envelope, including handled
+validation and HTTP errors. Infrastructure failures outside the application
+(such as a reverse proxy error or a rejected Host header) may not use it.
+The interactive OpenAPI schema is available at `/docs` on the backend.
+
+Example: incomplete DNS lookup with no confirmed public addresses.
 
 ```json
 {
@@ -80,140 +88,116 @@ For example, a DNS lookup with incomplete evidence and no confirmed public addre
 
 | API status | Meaning |
 | --- | --- |
-| `ok` | Requested analysis completed. A negative security finding can still be a successful analysis. |
-| `partial` | Useful evidence or some completed checks, but coverage is incomplete. |
-| `no_data` | Successful lookup returned no matching data; not proof of safety. |
+| `ok` | The analysis completed; security issues may still be reported. |
+| `partial` | Some evidence or completed checks are available, but coverage is incomplete. |
+| `no_data` | A completed lookup returned no matching data; not proof of safety. |
 | `unavailable` | The required lookup could not be completed; absence is not established. |
 | `blocked` | Access or policy prevented the check. |
-| `rate_limited` | The provider or endpoint reported a quota/rate limit. |
-| `error` | Invalid request, malformed response, or another lookup failure. |
+| `rate_limited` | A provider or endpoint reported a quota or rate limit. |
+| `error` | Invalid input, malformed evidence or another lookup failure. |
 
-- `error` is null for successful, partial and no-data outcomes; terminal
-  failures have an object with `code` and `message`.
-- HTTP 200 means the analysis request was handled, not necessarily that all
-  providers succeeded. Invalid input, validation failures and unexpected server
-  errors retain their HTTP 4xx/5xx codes and use the same envelope.
-- `target` is null when no validated target is available. `checked_at` is UTC:
-  the service's existing observation time when available, otherwise report
-  assembly time. `cached: null` explicitly means cache provenance is not reported.
-  The cache flag describes the backend report, not a browser cache hit. A
-  completed cached result is marked `true`; callers sharing an in-flight lookup
-  receive `false`. The composite domain analysis is not itself cached.
-- Service-specific findings (for example `NXDOMAIN`, `potential_dangling`,
-  `observed` and `preloaded`) remain inside `data`, along with existing evidence.
-  Existing report fields are preserved while the central frontend API client
-  validates the envelope and exposes metadata as `report.api`.
-- DNS timeouts are not negative DNS answers. Incomplete address-family checks
-  are displayed as incomplete rather than "No records found".
-- The generic envelope is modeled for every endpoint; the core domain, scope,
-  DNS, subdomain and domain history payloads also have explicit Pydantic schemas. Other complex
-  provider payloads retain their existing object shape inside the typed envelope.
-- This is a wire-format change: update and restart the backend and frontend
-  together. External API consumers must read result fields from `data`.
-  Provider rate-limit reporting is standardized here, but application rate
-  limiting is not introduced.
+- `error` is null for `ok`, `partial` and `no_data`; terminal failures have a
+  nonempty `code` and `message`.
+- HTTP 200 means the application handled the request, not that every provider
+  succeeded. The application returns HTTP 400 for invalid targets, 422 for
+  invalid typed parameters (including unsupported `scheme` values), and
+  appropriate HTTP errors for other failures.
+- `target` is null if there is no validated target. `checked_at` is
+  timezone-aware UTC and describes the observation when supplied by the
+  service, otherwise report assembly time. `cached: null` means cache
+  provenance is not reported. The flag describes the backend, not the browser.
+- Service-specific findings (such as `NXDOMAIN` or `potential_dangling`) belong
+  in `data`; they are not additional API statuses.
 
-### Backend caching
+### Model and error handling
 
-All application-level report caches use `services/common/ttl_cache.py`.
-Instances retain service-specific TTLs, capacity limits and cacheability rules.
-The cache uses monotonic time, expires entries relative to successful lookup
-completion, evicts least-recently-used entries at capacity, and returns isolated
-copies. Concurrent requests for the same key share one in-flight operation;
-different keys do not hold a shared lock while waiting on providers. Explicit
-refresh, where already supported, removes a completed entry and reuses any
-in-flight operation for that key; a failed refresh does not restore stale data.
-A shared operation continues while at least one interested caller remains.
-It is abandoned once all callers disconnect; a new caller arriving during
-cleanup waits and can start a fresh lookup.
+`schemas/api.py` defines the envelope and status enum. Every successful API
+response has an analysis-specific Pydantic payload model. Models for HTML,
+resource, discovery, DNS-security, server-side and provider-health reports
+validate known fields strictly while preserving supplemental evidence and
+omitting absent optional fields. A generic envelope is reserved for HTTP
+error responses.
 
-| Cache | TTL | Capacity |
+Outcome classification lives in the analysis family's `outcomes.py`.
+`services/common/outcomes.py` supplies a `ServiceReport` with typed failure
+metadata separate from public evidence. Use its `copy()` when extending a
+report, and the worker result protocol when transferring it between processes.
+`services/common/api_result.py` serializes the public report through
+`respond` / `wrap`; do not classify failures by diagnostic message text.
+
+Validate provider payloads before interpreting findings. A malformed response
+must not become fabricated zeroes or a successful negative result. DNS
+timeouts are not negative DNS answers. Unexpected programming errors return
+a generic HTTP 500 rather than being presented as invalid user input.
+
+### Request diagnostics
+
+`request_logging.py` assigns a server-generated `X-Request-ID`.
+Structured request-completion logs contain the ID, method, route template,
+status and duration. Unexpected errors use the same ID and record exception
+type and stack locations without exception arguments or raw target/query
+content. Uvicorn's access log is separate; see
+[security settings](setup.md#security-settings) for query redaction.
+
+## Backend caching
+
+Application report caches use `services/common/ttl_cache.py` with
+service-specific TTLs, capacities and cacheability rules. The cache uses
+monotonic time, expires entries relative to lookup completion, evicts the
+least recently used entries at capacity and returns isolated copies.
+
+Concurrent requests for a key share an in-flight lookup; different keys do
+not hold a shared lock while waiting for providers. Where supported, explicit
+refresh invalidates the completed entry and joins any in-flight operation.
+A failed refresh does not restore stale data. An in-flight operation continues
+while an interested caller remains; after all callers disconnect, it is
+abandoned and a later request can start a new lookup after cleanup.
+A completed cached observation is marked `cached: true`; callers joining an
+in-flight report receive `false`.
+
+| Selected cache | TTL | Capacity |
 | --- | --- | --- |
 | DNS resolver comparison (complete results with addresses) | 30 seconds | 128 |
 | Reputation (per provider) | 20 minutes | 256 |
-| Security headers, CORS, public documents, TLS capabilities (shared; namespaced keys) | 20 minutes | 256 |
+| Security headers, CORS, OPTIONS, public documents, TLS capabilities (shared) | 20 minutes | 256 |
 | Subfinder discovery | 1 hour | 8 snapshots (up to 50,000 names each) |
-| Reverse IP (VirusTotal) and RNIDS WHOIS (separate instances) | 1 hour | 256 each |
+| Reverse IP and RNIDS WHOIS (separate instances) | 1 hour | 256 each |
 | IANA RDAP service registry (internal bootstrap list) | 24 hours | 1 |
 | IPinfo Lite (shared by Domain and Network Intelligence) | 15 minutes | 512 |
 
-Other services already using TTLCache keep their existing expiration and
-cacheability policies. Transient provider failures are not stored as fresh
-successful reports. Overall domain analysis is assembled from its individual
-checks, some of which may reuse cached results. Caches are in-memory and
-process-local: restarting the backend clears them and multiple workers do not
-share entries. Request coalescing is not an application or provider rate limiter;
-different keys may trigger concurrent provider requests.
+Cache policies differ by service; a failure is not a fresh successful
+observation. Composite domain analysis assembles its individual checks
+rather than caching the whole report. Caches are in-memory and process-local.
+Restarting the backend clears them; multiple backend workers do not share
+entries. Request coalescing is not rate limiting.
 
-### External provider HTTP connections
+## Frontend result ownership
 
-`services/common/provider_http.py` shares a process-local requests HTTPAdapter
-(and urllib3 connection pools) across trusted provider API calls. Each call
-uses a fresh Session to keep cookies, credentials and other per-request state
-isolated. This covers VirusTotal (reputation, reverse IP and DNS history),
-crt.sh, IANA/RDAP, IPinfo, RIPEstat, ProxyCheck, AbuseIPDB, URLhaus, urlscan.io,
-ThreatFox and Google DNS-over-HTTPS. Existing timeout, redirect, proxy, TLS verification
-and API error-handling settings are retained.
+The frontend separates analysis results, report generation, collected evidence
+and display status:
 
-The transport normally retains pools for up to 32 origins and up to eight
-connections per origin (per pool manager, with separate managers for configured
-proxies). Extra concurrent connections can be opened when necessary rather
-than waiting for pool capacity; this is not a concurrency or rate limiter.
-No automatic retries are added. Non-streaming responses are read by requests;
-bounded streaming history clients consume or close responses with a context
-manager. The shared transport is closed at process exit.
+| Location under `frontend/src/` | Responsibility |
+| --- | --- |
+| `api/client.js` | Validates the wire envelope, enforces request deadlines and exposes fields from `data` with metadata under `report.api`. HTTP errors throw `ApiError`; terminal outcomes also throw unless the caller explicitly requests their report with `keepReport`. |
+| `context/` and `hooks/` | Shared domain and scope data, module-specific analysis state, network inventory, Check All and analysis coverage. |
+| `context/ReportRunProvider.jsx` | Gives Quick Scan, report generation and retry a shared run gate; publishes reports and compatible raw response transfers together. |
+| `utils/reportRequestCache.js` | Short-lived reuse of exact applicable GET results for report generation (up to 48 entries, 60 seconds). Normal tab requests use the backend's cache policy. |
+| `utils/collectedEvidence.js` | Bounded in-memory journal of completed API calls (200 entries / approximately 6 MB), separate from the current result for a module. |
+| `utils/reportPlan.js`, `utils/reportRetry.js`, `hooks/useReportTransfer.js` | Select checks, schedule shared requests, retry incomplete sections and hydrate compatible native analysis panels. |
 
-Target-facing HTTP/TLS analysis, including redirect checks, CORS, public
-documents and client-side analysis, keeps its existing destination validation
-and IP-pinned connections. Those connections, HSTS preload's existing
-IP-pinned client, DNS resolver sockets and WHOIS are not routed through the
-provider pool.
+The normalized hostname, scheme, supported path, investigation scope, selected
+IP and semantic request options identify applicable observations. Credentials,
+raw query values and fragments are not transferred between analyses.
 
-### Project structure
+Keep observation time, provider/cache provenance, warnings and partial results
+distinct from display status. Do not replace stronger observations with a
+stale or failed retry. A shared raw response cannot be split into fabricated
+provider evidence: the report may hold a newer section result separately
+when replacing the whole response would degrade another section. Report export
+rows (schema version 1) are bounded separately from raw response transfer.
+Cancellation does not turn a late response into completed report evidence.
 
-```text
-site-check/
-├── .github/
-│   ├── workflows/
-│   │   ├── ci.yml
-│   │   └── security.yml
-│   └── dependabot.yml
-├── backend/
-│   ├── main.py
-│   ├── security.py
-│   ├── request_cancellation.py
-│   ├── validators.py
-│   ├── error_handlers.py
-│   ├── routers/
-│   ├── schemas/
-│   ├── services/
-│   │   ├── client_side/
-│   │   ├── common/
-│   │   ├── discovery/
-│   │   ├── dns/
-│   │   ├── domain/
-│   │   ├── network/
-│   │   ├── reputation/
-│   │   ├── server_side/
-│   │   └── threat_hunting/
-│   ├── tests/
-│   ├── .env.example
-│   ├── requirements.txt
-│   └── requirements-dev.txt
-├── frontend/
-│   ├── src/
-│   │   ├── api/
-│   │   ├── components/
-│   │   ├── context/
-│   │   ├── hooks/
-│   │   ├── pages/
-│   │   ├── styles/
-│   │   └── utils/
-│   ├── tests/
-│   ├── package.json
-│   └── vite.config.js
-├── docs/
-├── LICENSE
-├── README.md
-└── SECURITY.md
-```
+The frontend does not have one universal result store: component/hook state,
+shared contexts, short-lived report cache, native response transfer and evidence
+journal have separate responsibilities. Frontend `not_checked`, running and
+report cancellation states are not backend API outcomes.

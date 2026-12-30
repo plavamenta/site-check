@@ -1,7 +1,6 @@
-"""Offline reproductions of defects awaiting the corresponding refactor phase.
+"""Offline regression checks for malformed provider data and unsafe targets.
 
-Strict xfail keeps a known defect visible and makes an unexpected fix fail CI
-until its marker is removed. Fixtures never use a real provider or API key.
+Fixtures never use a real provider or API key.
 """
 
 from types import SimpleNamespace

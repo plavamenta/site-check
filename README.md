@@ -43,7 +43,7 @@ flowchart LR
     UI["React dashboard"] -->|"/api"| API["FastAPI backend"]
     API --> P["External intelligence providers"]
     API -->|"validated public IPs"| T["Analyzed website"]
-    API --> W["Analysis workers<br/>(no API keys)"]
+    API --> W["Analysis workers<br/>(restricted environment)"]
     W -->|"validated public IPs"| T
 ```
 
