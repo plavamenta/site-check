@@ -1,4 +1,7 @@
 import logging
+import json
+import traceback
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -7,6 +10,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from schemas.api import APIStatus as S
 from services.common.api_result import response as api_response
+from services.common.cancellation import AnalysisCancelled
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -15,16 +19,16 @@ async def handle_unexpected_error(request: Request, exc: Exception):
     route = request.scope.get("route")
     route_pattern = getattr(route, "path", "unknown route")
 
-    # Log the route template rather than the raw request URL.
-    # Exception tracebacks are for internal logs only; exception messages
-    # may contain sensitive details, so avoid exposing or sharing raw logs.
-    logger.error(
-        "Unhandled backend error: %s %s (%s)",
-        request.method,
-        route_pattern,
-        type(exc).__name__,
-        exc_info=exc,
-    )
+    # Keep stack locations, but never log exception arguments, raw URLs or input.
+    logger.error(json.dumps({
+        "event": "request_failed",
+        "request_id": getattr(request.state, "request_id", None),
+        "method": request.method,
+        "route": route_pattern,
+        "exception_type": type(exc).__name__,
+        "frames": [{"file": Path(frame.filename).name, "line": frame.lineno,
+                    "function": frame.name} for frame in traceback.extract_tb(exc.__traceback__)],
+    }))
 
     return JSONResponse(
         status_code=500,
@@ -58,7 +62,14 @@ async def handle_validation_error(request: Request, exc: RequestValidationError)
     )
 
 
+async def handle_cancellation(request: Request, exc: AnalysisCancelled):
+    return JSONResponse(status_code=503, content=api_response(
+        None, "SiteCheck", {}, S.UNAVAILABLE, cached=False,
+        code="CANCELLED", message="Analysis cancelled."))
+
+
 def register_exception_handlers(app: FastAPI):
+    app.add_exception_handler(AnalysisCancelled, handle_cancellation)
     app.add_exception_handler(StarletteHTTPException, handle_http_error)
     app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.add_exception_handler(Exception, handle_unexpected_error)

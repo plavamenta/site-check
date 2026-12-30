@@ -11,52 +11,56 @@ import { AnalysisLink } from './AnalysisStatus'
 export default function QuickScan({ domain, scope }) {
   const { state } = useLocation()
   const inventory = useNetworkInventory()
-  const { report, setReport, setTransfer } = useReportRun()
+  const { report, activeKind, beginRun, finishRun, publishRun } = useReportRun()
   const [progress, setProgress] = useState(null)
   const [confirming, setConfirming] = useState(false)
   const [message, setMessage] = useState('')
   const controller = useRef(null)
-  useEffect(() => () => controller.current?.abort(), [])
+  useEffect(() => () => {
+    const run = controller.current
+    controller.current = null
+    if (run) { run.controller.abort(); finishRun(run) }
+  }, [finishRun])
   const items = ALL_REPORT_ITEMS.filter(item => QUICK_SCAN.includes(item.key))
   const running = progress !== null
 
   async function scan() {
+    const current = beginRun('quick')
+    if (!current) return
     setConfirming(false); setMessage(''); setProgress(0)
-    const current = new AbortController()
     controller.current = current
-    const timer = setTimeout(() => current.abort(), 120000)
+    const timer = setTimeout(() => current.controller.abort(), 120000)
     const finished = new Set()
     try {
       const context = reportContext(domain, scope, getInitialTargetURL(domain, state?.initialTargetURL), { verification: inventory.verification })
       let transfer = null
-      const output = await runReport(items, context, { signal: current.signal, onTransfer: value => { transfer = value }, onUpdate: (id, status) => {
+      const output = await runReport(items, context, { signal: current.controller.signal, onTransfer: value => { transfer = value }, onUpdate: (id, status) => {
         if (status === 'checking' || controller.current !== current) return
         finished.add(id)
         setProgress(finished.size)
       } })
       if (controller.current !== current) return
       const result = { ...output, quick_scan: true }
-      setReport(result)
-      setTransfer(transfer && { ...transfer, report: result })
+      publishRun(current, result, transfer && { ...transfer, report: result })
       setMessage((result.cancelled ? 'Quick scan cancelled' : 'Quick scan finished') + ' · ' + countsLabel(countResults(result.results)) + (retryableRows(result).length ? ' · retry the rest from the report' : ''))
     } catch (error) {
       if (controller.current === current) setMessage(error.message)
     } finally {
       clearTimeout(timer)
-      if (controller.current === current) { controller.current = null; setProgress(null) }
+      if (controller.current === current) { controller.current = null; finishRun(current); setProgress(null) }
     }
   }
 
   return <div className="quick-scan">
     {running ? <>
       <span role="status">Quick scan running · {progress} of {items.length} checks finished</span>
-      <button type="button" onClick={() => controller.current?.abort()}>Cancel</button>
+      <button type="button" onClick={() => controller.current?.controller.abort()}>Cancel</button>
     </> : confirming ? <>
       <span>A generated report is open. Quick scan will replace it.</span>
-      <button type="button" className="quick-scan-start" onClick={scan}>Replace report and scan</button>
+      <button type="button" className="quick-scan-start" disabled={!!activeKind} onClick={scan}>Replace report and scan</button>
       <button type="button" onClick={() => setConfirming(false)}>Keep report</button>
     </> : <>
-      <button type="button" className="quick-scan-start" onClick={() => report && !report.quick_scan ? setConfirming(true) : scan()}>Quick scan</button>
+      <button type="button" className="quick-scan-start" disabled={!!activeKind} onClick={() => report && !report.quick_scan ? setConfirming(true) : scan()}>Quick scan</button>
       <span className="data-source">Registration, TLS, DNS security, server headers and static page checks. Contacts the target and domain data sources; nothing is sent to reputation services.</span>
     </>}
     {!running && message && <p role="status">{message}{report && <> · <AnalysisLink domain={domain} tab="report">Open report</AnalysisLink></>}</p>}

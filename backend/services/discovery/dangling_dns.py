@@ -1,5 +1,5 @@
 """Bounded, read-only DNS audit of one selected hostname."""
-from concurrent.futures import ThreadPoolExecutor
+from services.common.cancellation import AnalysisExecutor
 from datetime import datetime, timezone
 from threading import BoundedSemaphore
 from time import monotonic
@@ -194,7 +194,7 @@ def run_lookup(domain, hostname):
         return report
 
     try:
-        with ThreadPoolExecutor(max_workers=len(RESOLVERS)) as executor:
+        with AnalysisExecutor(max_workers=len(RESOLVERS)) as executor:
             futures = [
                 executor.submit(inspect_resolver, hostname, key, label)
                 for key, label in RESOLVERS

@@ -1,3 +1,5 @@
+from schemas.api import APIStatus as S
+from services.common.outcomes import mark_failure, http_failure, json_object, object_value
 import os
 import requests
 from datetime import datetime, timezone
@@ -18,7 +20,7 @@ def _fetch(domain):
     
     token = os.getenv("URLSCAN_API_KEY")
     if not token:
-        return {**base, "status": "error", "error": "urlscan.io API key not configured"}
+        return mark_failure({**base, "status": "error"}, S.UNAVAILABLE, "NOT_CONFIGURED", "urlscan.io API key not configured")
   
     try:
         
@@ -36,24 +38,25 @@ def _fetch(domain):
 
 
         if response.status_code == 429:
-            return {**base, "status": "rate_limited", "error": "urlscan.io quota reached"}
+            return mark_failure({**base, "status": "rate_limited"}, S.RATE_LIMITED, "PROVIDER_RATE_LIMIT", "urlscan.io quota reached")
         if response.status_code in (401, 403):
-            return {**base, "status": "error", "error": "urlscan.io API access denied"}
+            return mark_failure({**base, "status": "error"}, S.BLOCKED, "PROVIDER_ACCESS_DENIED", "urlscan.io API access denied")
         if response.status_code != 200:
-            return {**base, "status": "error", "error": f"urlscan.io returned HTTP {response.status_code}"}
+            return mark_failure({**base, "status": "error"}, http_failure(response.status_code), "PROVIDER_HTTP_ERROR", f"urlscan.io returned HTTP {response.status_code}")
 
-        data = response.json()
+        data = json_object(response)
         raw = data.get("results")
         if not isinstance(raw, list):
             raise ValueError("Unexpected response")
         scans = []
         for entry in raw[:50]:
-            page = entry.get("page") or {}
-            task = entry.get("task") or {}
+            object_value(entry)
+            page = object_value(entry.get("page", {}) if entry.get("page") is not None else {})
+            task = object_value(entry.get("task", {}) if entry.get("task") is not None else {})
             if task.get("visibility") != "public":
                 continue
-            verdicts = entry.get("verdicts") or {}
-            overall = verdicts.get("overall") or {}
+            verdicts = object_value(entry.get("verdicts", {}) if entry.get("verdicts") is not None else {})
+            overall = object_value(verdicts.get("overall", {}) if verdicts.get("overall") is not None else {})
             malicious = overall.get("malicious", verdicts.get("malicious"))
             if type(malicious) is not bool:
                 malicious = None
@@ -83,7 +86,7 @@ def _fetch(domain):
             total = None
         return {
             **base,
-            "status": "no_data" if not raw else "ok",
+            "status": "no_data" if not scans else "ok",
             "total_scans": total,
             "total_capped": data.get("has_more") is True,
             "search_date_limit_days": data.get("search_date_limit_days"),
@@ -94,8 +97,10 @@ def _fetch(domain):
             "latest_scan": scans[0] if scans else None,
             "scans": scans
         }
-    except (requests.RequestException, ValueError, TypeError, AttributeError, KeyError):
-        return {**base, "status": "error", "error": "urlscan.io lookup failed"}
+    except requests.RequestException:
+        return mark_failure({**base, "status": "error"}, S.UNAVAILABLE, "PROVIDER_CONNECTION", "urlscan.io lookup failed")
+    except (ValueError, TypeError, AttributeError, KeyError):
+        return mark_failure({**base, "status": "error"}, S.ERROR, "INVALID_PROVIDER_RESPONSE", "urlscan.io returned an invalid response")
 
 
 def get_urlscan_reputation(domain: str, refresh: bool = False):

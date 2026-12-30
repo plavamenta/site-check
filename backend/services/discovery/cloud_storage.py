@@ -1,3 +1,5 @@
+from schemas.api import APIStatus as S
+from services.common.outcomes import mark_failure
 import re
 from time import monotonic
 
@@ -11,6 +13,7 @@ MAX_HOPS = 5
 DNS_BUDGET = 5.0
 
 REGION = r"[a-z]{2}(?:-[a-z0-9]+)+-[0-9]+"
+S3_PATH_HOST = re.compile(rf"s3(?:[.-](?P<region>{REGION}))?\.amazonaws\.com")
 BUCKET = r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?"
 
 S3_ENDPOINT = re.compile(
@@ -166,7 +169,7 @@ def get_cloud_storage(domain, hostname):
 
     def incomplete(message):
         report["status"] = "incomplete"
-        report["error"] = message
+        mark_failure(report, S.UNAVAILABLE, "DNS_INCOMPLETE", message)
         return report
 
     current = hostname
@@ -239,3 +242,7 @@ def get_cloud_storage(domain, hostname):
 
     except (dns.exception.DNSException, OSError):
         return incomplete("DNS lookup failed")
+
+
+def is_storage_endpoint(hostname):
+    return bool(identify_storage(hostname) or S3_PATH_HOST.fullmatch(hostname))

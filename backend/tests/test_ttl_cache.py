@@ -186,7 +186,7 @@ def test_subfinder_scope_keys_and_api_cache_provenance(monkeypatch):
 def test_reverse_ip_failure_is_not_cached_and_success_exposes_cache_flag(monkeypatch):
     monkeypatch.setattr(reverse_ip, "CACHE", TTLCache(ttl=3600, max_entries=256, cacheable=lambda _: True))
     fetch = Mock(side_effect=[
-        ValueError("VirusTotal API quota exceeded"),
+        reverse_ip.ServiceFailure("VirusTotal API quota exceeded", reverse_ip.S.RATE_LIMITED, "PROVIDER_RATE_LIMIT"),
         {"domains": ["example.com"], "checked_at": "2026-01-01T00:00:00Z"},
     ])
     monkeypatch.setattr(reverse_ip, "_fetch_domains", fetch)

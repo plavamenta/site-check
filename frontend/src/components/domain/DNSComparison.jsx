@@ -1,3 +1,4 @@
+import { useAnalysisError } from '../../hooks/useAnalysisError'
 import { useCheckAllStep } from '../../hooks/useCheckAll'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import ErrorNotice from '../shared/ErrorNotice'
@@ -16,11 +17,11 @@ function DNSComparison({ domain, resolutionSource, addressStatus }) {
 
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState(null)
+  const [error, setError, failure] = useAnalysisError()
 
   useReportHydration(['/api/dns-comparison/' + encodeURIComponent(domain)], ([data]) => { if (Array.isArray(data?.resolvers)) { setResult(data); setError(null) } }, loading)
 
-  useAnalysisCheck('general', 'dns-comparison', result, {loading, error})
+  useAnalysisCheck('general', 'dns-comparison', result, {loading, error, failure})
   async function handleCompare() {
 
     if (loading) return
@@ -40,7 +41,7 @@ function DNSComparison({ domain, resolutionSource, addressStatus }) {
 
     } catch (err) {
 
-      setError(err.message)
+      setError(err)
 
     } finally {
 

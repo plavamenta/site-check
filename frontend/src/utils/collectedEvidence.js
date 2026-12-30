@@ -1,4 +1,4 @@
-import { ALL_REPORT_ITEMS, projectResult, safeEvidence, pick } from './reportDefinitions.js'
+import { ALL_REPORT_ITEMS, projectResult, safeEvidence, safeReportTarget, pick } from './reportDefinitions.js'
 
 // Investigation-local journal of projected evidence, never request bodies or raw
 // provider payloads. Bounded memory; nothing is persisted or sent to a new API.
@@ -57,13 +57,13 @@ function analyses(path, params, raw) {
   })
 }
 function observedTarget(path, params, raw) {
-  if (params.has('url')) return safeEvidence(params.get('url'))
+  if (params.has('url')) return safeReportTarget(params.get('url'))
   if (params.has('hostname')) return safeEvidence(params.get('hostname'))
   const host = path.split('/').at(-1)
   if (params.has('path') && ['http', 'https'].includes(params.get('scheme'))) {
-    return safeEvidence(params.get('scheme') + '://' + decodeURIComponent(host) + params.get('path'))
+    return safeReportTarget(params.get('scheme') + '://' + decodeURIComponent(host) + params.get('path'))
   }
-  if (raw.api.target) return safeEvidence(raw.api.target)
+  if (raw.api.target) return safeReportTarget(raw.api.target)
   const target = ['verify', 'certificate-history', 'dns-history', 'content'].includes(host)
     ? path.split('/').at(-2) : host
   return safeEvidence(decodeURIComponent(target))
@@ -81,7 +81,7 @@ export function rememberCollectedResponse(requestPath, raw, requestEpoch) {
       if (item.operation === 'subdomains') evidence = { ...raw, included_count: raw.subdomains?.length || 0 }
       let row
       try { row = projectResult(item, evidence, true) } catch {
-        row = { key: item.key, tab: item.tab, label: item.label, target: safeEvidence(raw.api.target),
+        row = { key: item.key, tab: item.tab, label: item.label, target: safeReportTarget(raw.api.target),
           source: raw.api.source, status: 'unavailable', provider_status: raw.api.status,
           checked_at: raw.api.checked_at, cached: raw.api.cached, reused: true,
           warnings: ['The selected evidence could not be interpreted.'], error: safeEvidence(raw.api.error), data: {} }

@@ -41,14 +41,26 @@ export function subscribeAvailability(listener) {
 export function noteAvailability(url, report) {
   const observation = classifyPage(url, report)
   if (!observation) return
-  hosts.set(observation.host, { ...hosts.get(observation.host), [observation.source]: { ...observation, sequence: ++sequence } })
+  const existing = hosts.get(observation.host) || {}
+  const key = observation.source
+  const before = existing[key]
+  const timestamp = Date.parse(observation.checkedAt)
+  if (before && Number.isFinite(timestamp) && Number.isFinite(Date.parse(before.checkedAt)) && timestamp < Date.parse(before.checkedAt)) return
+  hosts.set(observation.host, { ...existing, [key]: { ...observation, sequence: ++sequence } })
   for (const listener of listeners) listener()
 }
 
 // The newest answer wins: a later successful response removes the warning.
 export function siteWarning(host) {
+  const rows = Object.values(hosts.get(host) || {})
+  // The observed time, not arrival time, decides which page was most recently
+  // checked. Only combine observations for that exact scheme and path.
+  rows.sort((a, b) => {
+    const left = Date.parse(a.checkedAt), right = Date.parse(b.checkedAt)
+    return Number.isFinite(left) && Number.isFinite(right) ? right - left || b.sequence - a.sequence : b.sequence - a.sequence
+  })
   const problems = []
-  for (const row of Object.values(hosts.get(host) || {}).sort((a, b) => b.sequence - a.sequence)) {
+  for (const row of rows.filter(row => row.url === rows[0]?.url)) {
     if (row.state === 'up') break
     problems.push(row)
   }

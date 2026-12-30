@@ -1,9 +1,9 @@
 """Public API contract. Analysis-specific findings remain in data."""
 from datetime import datetime
 from enum import Enum
-from typing import Any, Generic, Literal, TypeVar
+from typing import Annotated, Any, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool, StrictStr, model_validator
 
 Payload = TypeVar("Payload")
 
@@ -19,19 +19,21 @@ class APIStatus(str, Enum):
 
 
 class APIError(BaseModel):
-    code: str
-    message: str
+    model_config = ConfigDict(extra="forbid")
+    code: Annotated[StrictStr, Field(min_length=1)]
+    message: Annotated[StrictStr, Field(min_length=1)]
 
 
 class APIResponse(BaseModel, Generic[Payload]):
+    model_config = ConfigDict(extra="forbid")
     status: APIStatus
-    target: str | None
-    source: str
-    checked_at: datetime
+    target: StrictStr | None
+    source: Annotated[StrictStr, Field(min_length=1)]
+    checked_at: AwareDatetime
     # Null means cache provenance is not reported by the service.
-    cached: bool | None
+    cached: StrictBool | None
     data: Payload
-    warnings: list[str]
+    warnings: list[StrictStr]
     error: APIError | None
 
     @model_validator(mode="after")
@@ -209,3 +211,75 @@ class ThreatFoxData(BaseModel):
     truncated: bool
     iocs: list[ThreatFoxIOC]
     error: str | None
+
+
+class ProviderData(BaseModel):
+    """Providers omit evidence fields on terminal failures.
+
+    Preserve existing supplemental fields without inventing defaults on the wire.
+    """
+    model_config = ConfigDict(extra="allow")
+    error: StrictStr | None = None
+    cached: StrictBool | None = None
+
+
+class ReputationData(ProviderData):
+    status: APIStatus
+    checked_at: AwareDatetime | None = None
+    source: StrictStr | None = None
+
+
+class VirusTotalData(ReputationData):
+    target: StrictStr | None = None
+    stats: dict[StrictStr, int] | None = None
+    total_engines: int | None = None
+    engines: list[dict[str, Any]] | None = None
+
+
+class AbuseIPDBData(ReputationData):
+    ip: StrictStr | None = None
+    abuse_confidence_score: int | None = None
+    total_reports: int | None = None
+    distinct_reporters: int | None = None
+    reports: list[dict[str, Any]] | None = None
+
+
+class URLhausData(ReputationData):
+    target: StrictStr | None = None
+    url_count: int | None = None
+    returned_count: int | None = None
+    urls: list[dict[str, Any]] | None = None
+
+
+class URLScanData(ReputationData):
+    target: StrictStr | None = None
+    total_scans: int | None = None
+    returned_count: int | None = None
+    scans: list[dict[str, Any]] | None = None
+    latest_scan: dict[str, Any] | None = None
+
+
+class BGPData(ProviderData):
+    ip: StrictStr | None = None
+    status: Literal["observed", "not_observed", "unavailable"]
+    prefix: StrictStr | None = None
+    prefix_length: int | None = None
+    address_count: StrictStr | None = None
+    origin_asns: list[StrictStr] | None = None
+
+
+class HostingData(ProviderData):
+    ip: StrictStr | None = None
+    provider: StrictStr | None = None
+    asn: StrictStr | None = None
+
+
+class PrivacyData(ProviderData):
+    ip: StrictStr | None = None
+    is_anonymous: StrictBool | None = None
+    vpn: StrictBool | None = None
+    proxy: StrictBool | None = None
+    tor: StrictBool | None = None
+    hosting: StrictBool | None = None
+    residential_proxy: StrictBool | None = None
+    service: StrictStr | None = None

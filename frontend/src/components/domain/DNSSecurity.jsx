@@ -1,3 +1,4 @@
+import { useAnalysisError } from '../../hooks/useAnalysisError'
 import { useCheckAllStep } from '../../hooks/useCheckAll'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
@@ -10,12 +11,12 @@ function DNSSecurity({ domain }) {
 
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState(null)
+  const [error, setError, failure] = useAnalysisError()
   const [selector, setSelector] = useState('')
   useReportHydration(['/api/dns-security/' + encodeURIComponent(domain)], ([data]) => { if (data) setSelector('') }, loading)
   useReportHydration(['/api/dns-security/' + encodeURIComponent(domain) + (selector.trim() ? '?' + new URLSearchParams({ selector: selector.trim() }) : '')], ([data]) => { if (data) { setResult(data); setError(null) } }, loading)
   useCheckAllStep('dns-security', () => handleCheck(selector.trim()), { busy: loading })
-  useAnalysisCheck('general', 'dns-security', result, { loading, error,
+  useAnalysisCheck('general', 'dns-security', result, { loading, error, failure,
     findings: ['spf', 'dmarc'].flatMap(key => {
       const status = result?.[key]?.status
       return ['Invalid policy', 'Multiple SPF records', 'Multiple DMARC records'].includes(status)
@@ -45,7 +46,7 @@ function DNSSecurity({ domain }) {
 
     setResult(data)
   } catch (err) {
-    setError(err.message)
+    setError(err)
   } finally {
     setLoading(false)
   }

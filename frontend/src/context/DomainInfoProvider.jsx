@@ -45,7 +45,7 @@ export default function DomainInfoProvider({ domain, children }) {
       } catch (err) {
         if (!controller.signal.aborted && err.name !== 'AbortError') {
           // A failed retry keeps whatever was already observed.
-          setResult(previous => ({ domain, data: attempt.replaces || (previous?.domain === domain ? previous.data : undefined), error: err.message }))
+          setResult(previous => ({ domain, data: attempt.replaces || (previous?.domain === domain ? previous.data : undefined), error: err.message, failure: err }))
           setFinished(attempt.count)
         }
       }
@@ -65,6 +65,7 @@ export default function DomainInfoProvider({ domain, children }) {
         data: current?.data ?? (retrying ? attempt.replaces ?? undefined : undefined),
         loading: !current || retrying,
         error: retrying ? undefined : current?.error,
+        failure: retrying ? undefined : current?.failure,
         ensureLoaded,
         retry
       }}

@@ -39,7 +39,7 @@ useEffect(() => {
       }
     } catch (err) {
       if (err.name !== 'AbortError' && !controller.signal.aborted) {
-        setResult({ domain, resolver, error: err.message })
+        setResult({ domain, resolver, error: err.message, failure: err })
       }
     }
   }
@@ -62,7 +62,7 @@ useEffect(() => {
 
   const error = current?.error
   useCheckAllStep('dns', null, { retry, busy: loading, skipReason: error })
-  useAnalysisCheck('general', 'dns', data, { loading, error })
+  useAnalysisCheck('general', 'dns', data, { loading, error, failure: current?.failure })
 
 
   function getStatusClass(status) {

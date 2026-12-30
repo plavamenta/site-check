@@ -9,6 +9,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from schemas.api import APIStatus
 from services.common.api_result import response as api_response
+from services.common.cancellation import AnalysisCancelled, check_cancelled
 
 LOCAL_HOSTS = "localhost,127.0.0.1,[::1],::1"
 # Each analysis may start threads or a subprocess. Extra requests wait their turn.
@@ -55,12 +56,28 @@ def protect(app: FastAPI):
     async def limited(request, call_next):
         if not request.url.path.startswith("/api/") or request.url.path == "/api/status":
             return await call_next(request)
+        # Poll only while queued, so a disconnected client does not hold
+        # the queue for an entire 60-second admission timeout.
+        end = asyncio.get_running_loop().time() + QUEUE_SECONDS
+        while True:
+            try:
+                check_cancelled()
+            except AnalysisCancelled:
+                return refused(503, APIStatus.UNAVAILABLE, "CANCELLED", "Analysis cancelled.")
+            left = end - asyncio.get_running_loop().time()
+            if left <= 0:
+                return refused(503, APIStatus.UNAVAILABLE, "BUSY",
+                               "SiteCheck is busy. Try again in a moment.")
+            try:
+                await asyncio.wait_for(slots.acquire(), min(0.1, left))
+                break
+            except TimeoutError:
+                continue
         try:
-            await asyncio.wait_for(slots.acquire(), QUEUE_SECONDS)
-        except TimeoutError:
-            return refused(503, APIStatus.UNAVAILABLE, "BUSY",
-                           "SiteCheck is busy. Try again in a moment.")
-        try:
+            try:
+                check_cancelled()
+            except AnalysisCancelled:
+                return refused(503, APIStatus.UNAVAILABLE, "CANCELLED", "Analysis cancelled.")
             return await call_next(request)
         finally:
             slots.release()

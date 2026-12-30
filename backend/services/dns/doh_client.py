@@ -1,3 +1,4 @@
+from services.common.outcomes import json_object, array_value, object_value, ProviderPayloadError
 import requests
 import dns.rdata
 import dns.rdataclass
@@ -45,7 +46,9 @@ def doh_query(name, record_type):
 
             return result
 
-        data = response.json()
+        data = json_object(response)
+        if type(data.get("Status")) is not int:
+            raise ProviderPayloadError("Invalid DNS response code")
 
         result["response_code"] = data.get("Status")
         result["authenticated"] = data.get("AD") is True
@@ -68,11 +71,18 @@ def doh_query(name, record_type):
             dns.rdatatype.from_text(record_type)
         )
 
-        result["records"] = [
-            item["data"]
-            for item in data.get("Answer", [])
-            if item.get("type") == type_number
-        ]
+        answers = array_value(data.get("Answer", []))
+        records = []
+        for item in answers:
+            object_value(item)
+            if type(item.get("type")) is not int or not isinstance(item.get("data"), str):
+                raise ProviderPayloadError("Invalid DNS answer")
+            if item["type"] == type_number:
+                records.append(item["data"])
+        result["records"] = records
+
+    except ProviderPayloadError:
+        result.update(records=[], authenticated=False, error="Invalid DNS response")
 
     except requests.Timeout:
 

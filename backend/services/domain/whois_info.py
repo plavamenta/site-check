@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 from services.common.network import connect_public
 from services.common.ttl_cache import TTLCache
-from services.server_side.http_client import resolve_public_addresses
+from services.common.http_client import resolve_public_addresses
 
 from services.domain.registration_utils import (
     empty_registration,

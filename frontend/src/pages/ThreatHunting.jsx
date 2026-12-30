@@ -24,7 +24,7 @@ import { useScriptInventory } from '../hooks/useScriptInventory'
 import { normalizeClientHostname } from '../hooks/useClientSideAnalysis'
 
 function HuntingWorkspace({ domain }) {
-  const { targetURL, changeTarget, includeThirdParty, changeThirdParty, report, loading, error, collect } = useScriptInventory(domain)
+  const { targetURL, changeTarget, includeThirdParty, changeThirdParty, report, loading, error, failure, collect } = useScriptInventory(domain)
   const [selection, setSelection] = useState(null)
   const [reputation, setReputation] = useState(null)
   const [iocFilter, setIOCFilter] = useState(null)
@@ -53,36 +53,36 @@ function HuntingWorkspace({ domain }) {
   const ioc = report?.ioc
   useCheckAllStep('inventory', () => collect(), { retry: () => collect(true), busy: loading })
   useAnalysisCheck('threat-hunting', 'inventory', report, {
-    status: summary && !loading && !error ? (report.truncated || summary.not_collected ? 'partial' : summary.discovered ? 'observed' : 'no_data') : reportStatus(report, { loading, error }),
+    status: summary && !loading && !error ? (report.truncated || summary.not_collected ? 'partial' : summary.discovered ? 'observed' : 'no_data') : reportStatus(report, { loading, error, failure }),
     detail: summary ? summary.collected + ' / ' + summary.discovered + ' references collected' : null })
   useAnalysisCheck('threat-hunting', 'local-network', report, {
     status: local && !loading && !error ? reportStatus({ status: local.status })
-      : report?.summary && !loading && !error ? 'unavailable' : reportStatus(report, { loading, error }),
+      : report?.summary && !loading && !error ? 'unavailable' : reportStatus(report, { loading, error, failure }),
     detail: local ? local.distinct_hosts + ' local hosts in ' + local.analyzed_scripts + ' inspected scripts' : null
   })
   useAnalysisCheck('threat-hunting', 'static-analysis', report, {
     status: ast && !loading && !error ? reportStatus({ status: ast.status })
-      : summary && !loading && !error ? 'unavailable' : reportStatus(report, { loading, error }),
+      : summary && !loading && !error ? 'unavailable' : reportStatus(report, { loading, error, failure }),
     detail: ast ? ast.complete_scripts + ' complete / ' + ast.parsed_scripts + ' parsed unique scripts' : null
   })
   useAnalysisCheck('threat-hunting', 'obfuscation', report, {
     status: obfuscation && !loading && !error ? reportStatus({ status: obfuscation.status })
-      : summary && !loading && !error ? 'unavailable' : reportStatus(report, { loading, error }),
+      : summary && !loading && !error ? 'unavailable' : reportStatus(report, { loading, error, failure }),
     detail: obfuscation ? obfuscation.scripts_with_indicators + ' / ' + obfuscation.analyzed_scripts + ' unique scripts with indicators' : null
   })
   useAnalysisCheck('threat-hunting', 'yara', report, {
     status: yara && !loading && !error ? reportStatus({ status: yara.status })
-      : summary && !loading && !error ? 'unavailable' : reportStatus(report, { loading, error }),
+      : summary && !loading && !error ? 'unavailable' : reportStatus(report, { loading, error, failure }),
     detail: yara ? yara.scripts_with_matches + ' / ' + yara.scanned_scripts + ' unique scripts with rule matches' : null
   })
   useAnalysisCheck('threat-hunting', 'threat-findings', report, {
     status: threatFindings && !loading && !error ? reportStatus({ status: threatFindings.status })
-      : summary && !loading && !error ? 'unavailable' : reportStatus(report, { loading, error }),
+      : summary && !loading && !error ? 'unavailable' : reportStatus(report, { loading, error, failure }),
     detail: threatFindings ? threatFindings.scripts_with_findings + ' / ' + threatFindings.unique_scripts + ' unique scripts with evidence' : null
   })
   useAnalysisCheck('threat-hunting', 'ioc-extraction', report, {
     status: ioc && !loading && !error ? reportStatus({ status: ioc.status })
-      : summary && !loading && !error ? 'unavailable' : reportStatus(report, { loading, error }),
+      : summary && !loading && !error ? 'unavailable' : reportStatus(report, { loading, error, failure }),
     detail: ioc ? ioc.distinct_indicators + ' distinct candidates in ' + ioc.scripts_with_indicators + ' unique scripts' : null
   })
   const sourceFindings = local?.distinct_hosts ? [{

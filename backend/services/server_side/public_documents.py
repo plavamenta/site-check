@@ -1,21 +1,20 @@
 """Small, same-host HTTPS observations of standard public web documents."""
-from concurrent.futures import ThreadPoolExecutor
+from services.common.cancellation import AnalysisExecutor
 from datetime import datetime, timezone
 import http.client
 import re
-from urllib.parse import urljoin, urlsplit, urlunsplit
+from urllib.parse import urlsplit, urlunsplit
 import xml.etree.ElementTree as ET
 
-from services.common.network import MAX_REDIRECTS
-from services.server_side.http_client import (
-    validate_destination, resolve_public_addresses, PublicHTTPSConnection
-)
-from services.server_side.document_connection import connect_document
+from services.common.http_client import open_response
+from services.common.web_target import normalize_same_host
+from services.common.redirects import RedirectTrail, MAX_REDIRECTS, REDIRECT_CODES
+from services.common.deadline import within_deadline, PUBLIC_DOCUMENT_SECONDS, DeadlineExceeded
 from services.server_side.cache import CACHE
 
 MAX_BYTES = 256 * 1024
 SAMPLE_SIZE = 10
-REDIRECTS = {301, 302, 303, 307, 308}
+REDIRECTS = REDIRECT_CODES
 
 
 def visible_reference(value):
@@ -35,55 +34,44 @@ def visible_reference(value):
         return None
 
 
+@within_deadline(PUBLIC_DOCUMENT_SECONDS)
 def fetch_document(hostname, path):
     url = f"https://{hostname}{path}"
-    visited = set()
     chain = []
-    for index in range(MAX_REDIRECTS + 1):
-        conn = None
-        try:
-            parsed, port = validate_destination(url)
-            if (parsed.scheme != "https" or parsed.hostname != hostname
-                    or port != 443 or parsed.query or parsed.fragment):
-                raise ValueError("Outside document scope")
-            if url in visited:
-                raise ValueError("Redirect loop")
-            visited.add(url)
-            addresses = resolve_public_addresses(hostname, port)
-            conn = connect_document(PublicHTTPSConnection, hostname, addresses, port)
-            conn.request("GET", parsed.path or "/", headers={
-                "User-Agent": "SiteCheck/1.0",
-                "Accept": "text/plain, application/xml, text/xml",
-                "Accept-Encoding": "identity",
-                "Connection": "close"
-            })
-            response = conn.getresponse()
-            status = response.status
-            chain.append({"url": visible_reference(url), "http_status": status})
-            if response.getheader("cf-mitigated", "").lower() == "challenge":
-                return {"status": "unavailable", "reason": "Challenge response", "chain": chain}
-            if status in REDIRECTS:
-                locations = [v for k, v in response.getheaders() if k.lower() == "location"]
-                if len(locations) != 1 or not locations[0] or index == MAX_REDIRECTS:
-                    raise ValueError("Missing/ambiguous Location or redirect limit")
-                url = urljoin(url, locations[0])
-                continue
-            if status in {404, 410}:
-                return {"status": "missing", "chain": chain}
-            if status != 200:
-                return {"status": "unavailable", "reason": f"HTTP {status}", "chain": chain}
-            if response.getheader("Content-Encoding", "identity").lower() != "identity":
-                return {"status": "unavailable", "reason": "Unsupported content encoding", "chain": chain}
-            body = response.read(MAX_BYTES + 1)
-            if len(body) > MAX_BYTES:
-                return {"status": "unavailable", "reason": "Document exceeds 256 KiB limit", "chain": chain}
-            return {"status": "received", "chain": chain, "body": body,
-                    "content_type": response.getheader("Content-Type", "").split(";")[0].strip().lower()}
-        except (OSError, ValueError, http.client.HTTPException, UnicodeError):
-            return {"status": "unavailable", "reason": "Connection, TLS, or redirect scope check failed", "chain": chain}
-        finally:
-            if conn:
-                conn.close()
+    try:
+        normalize = lambda value: normalize_same_host(hostname, value, https_only=True,
+                                                      allow_query=False, allow_fragment=False)
+        trail = RedirectTrail(normalize(url), MAX_REDIRECTS)
+        for _ in trail:
+            url = trail.current
+            with open_response(url, headers={
+                "Accept": "text/plain, application/xml, text/xml", "Accept-Encoding": "identity",
+            }) as (response, _):
+                status = response.status
+                chain.append({"url": visible_reference(url), "http_status": status})
+                if response.getheader("cf-mitigated", "").lower() == "challenge":
+                    return {"status": "unavailable", "reason": "Challenge response", "chain": chain}
+                if status in REDIRECTS:
+                    locations = [v for k, v in response.getheaders() if k.lower() == "location"]
+                    if len(locations) != 1:
+                        raise ValueError("Missing/ambiguous Location")
+                    trail.follow(locations[0], normalize)
+                    continue
+                if status in {404, 410}:
+                    return {"status": "missing", "chain": chain}
+                if status != 200:
+                    return {"status": "unavailable", "reason": f"HTTP {status}", "chain": chain}
+                if response.getheader("Content-Encoding", "identity").lower() != "identity":
+                    return {"status": "unavailable", "reason": "Unsupported content encoding", "chain": chain}
+                body = response.read(MAX_BYTES + 1)
+                if len(body) > MAX_BYTES:
+                    return {"status": "unavailable", "reason": "Document exceeds 256 KiB limit", "chain": chain}
+                return {"status": "received", "chain": chain, "body": body,
+                        "content_type": response.getheader("Content-Type", "").split(";")[0].strip().lower()}
+    except DeadlineExceeded:
+        return {"status": "unavailable", "reason": "Document lookup time budget reached", "chain": chain}
+    except (OSError, ValueError, http.client.HTTPException, UnicodeError):
+        return {"status": "unavailable", "reason": "Connection, TLS, or redirect scope check failed", "chain": chain}
     return {"status": "unavailable", "reason": "Redirect limit", "chain": chain}
 
 
@@ -167,6 +155,7 @@ def parse_sitemap(body):
             "locations": samples}
 
 
+@within_deadline(PUBLIC_DOCUMENT_SECONDS)
 def inspect_document(hostname, kind):
     paths = {"security.txt": "/.well-known/security.txt", "robots.txt": "/robots.txt",
              "sitemap.xml": "/sitemap.xml"}
@@ -206,7 +195,7 @@ def get_public_documents(domain, refresh=False):
 
 def _fetch_public_documents(domain):
     kinds = ("security.txt", "robots.txt", "sitemap.xml")
-    with ThreadPoolExecutor(max_workers=3) as executor:
+    with AnalysisExecutor(max_workers=3) as executor:
         documents = list(executor.map(lambda kind: inspect_document(domain, kind), kinds))
     report = {"domain": domain, "checked_at": datetime.now(timezone.utc).isoformat(),
               "documents": documents, "cached": False,

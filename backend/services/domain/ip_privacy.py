@@ -1,3 +1,5 @@
+from schemas.api import APIStatus as S
+from services.common.outcomes import mark_failure, http_failure, json_object, object_value, optional_boolean, optional_text
 import os
 import requests
 
@@ -27,58 +29,39 @@ def _fetch_ip_privacy(ip: str):
         )
 
         if response.status_code == 429:
-            return {
-                "ip": ip,
-                "error": "ProxyCheck rate limit reached"
-            }
+            return mark_failure({"ip": ip}, S.RATE_LIMITED, "PROVIDER_RATE_LIMIT", "ProxyCheck rate limit reached")
 
         if response.status_code in (401, 403):
-            return {
-                "ip": ip,
-                "error": "ProxyCheck API access denied"
-            }
+            return mark_failure({"ip": ip}, S.BLOCKED, "PROVIDER_ACCESS_DENIED", "ProxyCheck API access denied")
 
-        response.raise_for_status()
+        if response.status_code != 200:
+            return mark_failure({"ip": ip}, http_failure(response.status_code), "PROVIDER_HTTP_ERROR", f"ProxyCheck returned HTTP {response.status_code}")
 
-        data = response.json()
+        data = json_object(response)
 
         if data.get("status") not in ("ok", "warning"):
-            return {
-                "ip": ip,
-                "error": "ProxyCheck lookup failed"
-            }
+            return mark_failure({"ip": ip}, S.UNAVAILABLE, "PROVIDER_REJECTED", "ProxyCheck lookup failed")
 
         info = data.get(ip)
 
         if not isinstance(info, dict):
-            return {
-                "ip": ip,
-                "error": "No IP information returned"
-            }
+            return mark_failure({"ip": ip}, S.ERROR, "INVALID_PROVIDER_RESPONSE", "No IP information returned")
 
-        detections = info.get("detections") or {}
-        operator = info.get("operator") or {}
-
-        if not isinstance(detections, dict):
-            detections = {}
-
-        if not isinstance(operator, dict):
-            operator = {}
+        detections = object_value(info.get("detections", {}))
+        operator = object_value(info.get("operator", {}))
 
         return {
             "ip": ip,
 
-            "is_anonymous": detections.get("anonymous"),
-            "vpn": detections.get("vpn"),
-            "proxy": detections.get("proxy"),
-            "tor": detections.get("tor"),
-            "hosting": detections.get("hosting"),
+            "is_anonymous": optional_boolean(detections.get("anonymous")),
+            "vpn": optional_boolean(detections.get("vpn")),
+            "proxy": optional_boolean(detections.get("proxy")),
+            "tor": optional_boolean(detections.get("tor")),
+            "hosting": optional_boolean(detections.get("hosting")),
 
-            "residential_proxy": detections.get(
-                "residential_proxy"
-            ),
+            "residential_proxy": optional_boolean(detections.get("residential_proxy")),
 
-            "service": operator.get("name"),
+            "service": optional_text(operator.get("name")),
 
             "confidence": detections.get("confidence"),
             "first_seen": detections.get("first_seen"),
@@ -97,24 +80,15 @@ def _fetch_ip_privacy(ip: str):
 
     except requests.Timeout:
 
-        return {
-            "ip": ip,
-            "error": "ProxyCheck request timed out"
-        }
+        return mark_failure({"ip": ip}, S.UNAVAILABLE, "PROVIDER_TIMEOUT", "ProxyCheck request timed out")
 
     except requests.RequestException:
 
-        return {
-            "ip": ip,
-            "error": "IP privacy lookup failed"
-        }
+        return mark_failure({"ip": ip}, S.UNAVAILABLE, "PROVIDER_CONNECTION", "IP privacy lookup failed")
 
     except ValueError:
 
-        return {
-            "ip": ip,
-            "error": "Invalid response from ProxyCheck"
-        }
+        return mark_failure({"ip": ip}, S.ERROR, "INVALID_PROVIDER_RESPONSE", "Invalid response from ProxyCheck")
 
 _ip_privacy_cache = TTLCache(
     ttl=300,

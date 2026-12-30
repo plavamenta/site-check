@@ -73,11 +73,15 @@ const FAILED = new Set(['blocked', 'rate_limited', 'unavailable', 'error'])
 const API = { ok: 'observed', partial: 'partial', no_data: 'no_data', blocked: 'blocked',
   rate_limited: 'rate_limited', unavailable: 'unavailable', error: 'error' }
 
-export function reportStatus(report, { loading = false, error = null } = {}) {
+export function reportStatus(report, { loading = false, error = null, failure = null } = {}) {
   if (loading) return 'checking'
   const status = report?.api?.status || report?.status
+  const issue = failure || error
+  if (issue) {
+    if (report && ['observed', 'no_data', 'partial'].includes(reportStatus(report))) return 'partial'
+    return FAILED.has(issue.apiStatus) ? issue.apiStatus : FAILED.has(status) ? API[status] : 'error'
+  }
   if (FAILED.has(status)) return API[status]
-  if (error) return report ? 'partial' : 'error'
   if (!report) return 'not_checked'
   if (Object.hasOwn(API, status)) return API[status]
   if (['observed', 'found', 'present', 'preloaded', 'pending', 'potential_dangling', 'target_exists'].includes(status)) return 'observed'

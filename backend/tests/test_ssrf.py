@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pytest
 
 from services.common.network import DestinationBlocked, classify_ip, connect_public
-from services.server_side.http_client import (
+from services.common.http_client import (
     PublicHTTPConnection, PublicHTTPSConnection, resolve_public_addresses, validate_destination,
 )
 

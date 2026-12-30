@@ -1,3 +1,4 @@
+import { useAnalysisError } from '../../hooks/useAnalysisError'
 import { useCheckAllStep } from '../../hooks/useCheckAll'
 import AnalysisState from '../shared/AnalysisState'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
@@ -9,9 +10,9 @@ import ErrorNotice from '../shared/ErrorNotice'
 function CheckActions({ domain, endpoint, report, onReport, label }) {
   const request = useRef(null)
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState(null)
+  const [error, setError, failure] = useAnalysisError()
   useCheckAllStep(endpoint === 'public-documents' ? 'documents' : 'tls', () => check(), { retry: () => check(true), busy: pending })
-  useAnalysisCheck('server-side', endpoint === 'public-documents' ? 'documents' : 'tls', report, { loading: pending, error })
+  useAnalysisCheck('server-side', endpoint === 'public-documents' ? 'documents' : 'tls', report, { loading: pending, error, failure })
   useEffect(() => () => request.current?.abort(), [])
   async function check(refresh = false) {
     if (request.current) return
@@ -24,7 +25,7 @@ function CheckActions({ domain, endpoint, report, onReport, label }) {
         { signal: controller.signal, keepReport: true, errorMessage: label + ' failed' })
       if (!controller.signal.aborted) onReport(data)
     } catch (err) {
-      if (!controller.signal.aborted) setError(err.message)
+      if (!controller.signal.aborted) setError(err)
     } finally {
       if (request.current === controller) request.current = null
       if (!controller.signal.aborted) setPending(false)

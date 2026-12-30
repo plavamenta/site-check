@@ -1,9 +1,9 @@
 """Bounded client-side HTML analysis, using SiteCheck's pinned HTTP/HTTPS connections."""
-
+from schemas.api import APIStatus as S
+from services.common.outcomes import mark_failure, http_failure
 import http.client
 import json
 import logging
-import re
 import ssl
 import subprocess
 import sys
@@ -12,26 +12,22 @@ from pathlib import Path
 from threading import BoundedSemaphore
 from urllib.parse import urlsplit
 
-from services.common.worker_env import worker_env
+from services.common import process_runner
 from services.common.worker_limits import limit_memory
 from services.client_side.html_analysis import analyze_html
 from services.common.domains import DOMAIN_PATTERN
 from services.common.ttl_cache import TTLCache
-from services.discovery.content_discovery import (
-    ContentUnavailable,
-    HTML_LIMIT,
-    MAX_REDIRECTS,
-    REDIRECT_CODES,
-    check_robots,
-)
+from services.common.document_fetch import ContentUnavailable, HTML_LIMIT, check_robots
+from services.common.redirects import RedirectTrail, RedirectLimit, RedirectLoop, MAX_REDIRECTS, REDIRECT_CODES
+from services.common.web_target import build_page_target, display_url
+from services.common.deadline import within_deadline, DOCUMENT_ANALYSIS_SECONDS, DeadlineExceeded
 from services.client_side.document_client import (
     fetch_document,
     load_robots_policy,
     normalize_target,
     redirect_target,
 )
-from services.server_side.http_client import DestinationBlocked
-from services.server_side.https_redirects import display_url
+from services.common.network import DestinationBlocked
 
 
 logger = logging.getLogger("uvicorn.error")
@@ -51,25 +47,7 @@ CACHE = TTLCache(
 
 def validate_page_target(hostname, path="/", scheme="https"):
     """Validate an initial page path; redirects use the existing document policy."""
-    if not isinstance(hostname, str) or not DOMAIN_PATTERN.fullmatch(hostname):
-        raise ValueError("Invalid hostname")
-    if scheme not in ("http", "https"):
-        raise ValueError("Only HTTP and HTTPS are supported")
-    if (
-        not isinstance(path, str)
-        or len(path) > 2048
-        or not path.startswith("/")
-        or path.startswith("//")
-        or "\\" in path
-        or "?" in path
-        or "#" in path
-        or not path.isascii()
-        or any(ord(char) <= 32 or ord(char) == 127 for char in path)
-        or re.search(r"%(?![0-9a-fA-F]{2})", path)
-    ):
-        raise ValueError("Invalid or unsupported URL path")
-
-    return normalize_target(hostname, f"{scheme}://{hostname}{path}")
+    return normalize_target(hostname, build_page_target(hostname, path, scheme))
 
 
 def new_report(hostname, target_url=None):
@@ -119,9 +97,9 @@ def _analyze_page(hostname, scheme, path):
     stage = "target"
     try:
         url = validate_page_target(hostname, path, scheme)
-        visited = {url}
+        trail = RedirectTrail(url, MAX_REDIRECTS)
 
-        for hop in range(MAX_REDIRECTS + 1):
+        for hop in trail:
             current_scheme = urlsplit(url).scheme
             report["last_attempted_url"] = display_url(url)
             stage = "robots"
@@ -141,25 +119,25 @@ def _analyze_page(hostname, scheme, path):
             if status in REDIRECT_CODES:
                 stage = "redirect"
                 report["failure_stage"] = stage
-                if hop == MAX_REDIRECTS:
-                    report["error"] = "Page redirect limit reached"
+                try:
+                    target = trail.advance(redirect_target(hostname, url, location))
+                except RedirectLimit:
+                    mark_failure(report, S.ERROR, "REDIRECT_LIMIT", "Page redirect limit reached")
                     return report, False
-
-                target = redirect_target(hostname, url, location)
-                if target in visited:
-                    report["error"] = "Page redirect loop detected"
+                except RedirectLoop:
+                    mark_failure(report, S.ERROR, "REDIRECT_LOOP", "Page redirect loop detected")
                     return report, False
 
                 if current_scheme == "https" and urlsplit(target).scheme == "http":
                     report["https_downgrade"] = True
 
-                visited.add(target)
                 url = target
                 continue
 
             if status != 200 or body is None:
                 report["failure_stage"] = stage
-                report["error"] = f"Page unavailable (HTTP {status})"
+                mark_failure(report, http_failure(status) if status in {401, 403, 407, 429, 451} else S.UNAVAILABLE,
+                             "UPSTREAM_HTTP_ERROR", f"Page unavailable (HTTP {status})")
                 return report, False
 
             stage = "html"
@@ -181,12 +159,14 @@ def _analyze_page(hostname, scheme, path):
             return report, False
 
     except ContentUnavailable as error:
-        report["error"] = str(error)
+        mark_failure(report, error.status, error.code, str(error))
     except DestinationBlocked:
-        report["error"] = "Blocked non-public or unsupported destination"
+        mark_failure(report, S.BLOCKED, "DESTINATION_BLOCKED", "Blocked non-public or unsupported destination")
     except ssl.SSLError:
         # Never silently fall back because HTTPS certificate verification failed.
-        report["error"] = "TLS connection or certificate verification failed"
+        mark_failure(report, S.UNAVAILABLE, "TLS_FAILED", "TLS connection or certificate verification failed")
+    except DeadlineExceeded:
+        mark_failure(report, S.UNAVAILABLE, "TIMEOUT", "Page analysis time budget reached")
     except OSError:
         report["error"] = f"Unable to connect to the {current_scheme.upper() if report['last_attempted_url'] else scheme.upper()} {'robots.txt' if stage == 'robots' else 'page'}"
         report["failure_stage"] = stage
@@ -199,13 +179,14 @@ def _analyze_page(hostname, scheme, path):
     return report, False
 
 
+@within_deadline(DOCUMENT_ANALYSIS_SECONDS)
 def analyze_page(hostname, path="/", scheme="https"):
     """Analyze the selected path and scheme, with the existing HTTPS fallback."""
     try:
         target_url = validate_page_target(hostname, path, scheme)
     except (ValueError, ContentUnavailable):
         report = new_report(hostname)
-        report["error"] = "Invalid or unsupported page target"
+        mark_failure(report, S.ERROR, "INVALID_TARGET", "Invalid or unsupported page target")
         return report
 
     report, retry_http = _analyze_page(hostname, scheme, path)
@@ -228,11 +209,11 @@ def run_worker(hostname, path="/", scheme="https"):
     report["failure_stage"] = "worker"
 
     if not WORKERS.acquire(blocking=False):
-        report["error"] = "Client-side analysis is busy. Try again later."
+        mark_failure(report, S.UNAVAILABLE, "BUSY", "Client-side analysis is busy. Try again later.")
         return report
 
     try:
-        result = subprocess.run(
+        result = process_runner.run_process(
             [
                 sys.executable,
                 "-m",
@@ -242,52 +223,38 @@ def run_worker(hostname, path="/", scheme="https"):
                 scheme,
             ],
             cwd=Path(__file__).resolve().parents[2],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
             timeout=WORKER_TIMEOUT,
-            check=False,
-            env=worker_env(),
         )
 
-        if result.returncode == 0:
-            for line in reversed(result.stdout.splitlines()):
-                if not line.startswith(RESULT_PREFIX):
-                    continue
-
-                data = json.loads(line[len(RESULT_PREFIX):])
-
-                if (
-                    isinstance(data, dict)
-                    and data.get("hostname") == hostname
-                    and data.get("target_url") == target_url
-                    and data.get("status") in {"ok", "partial"}
-                    and all(isinstance(data.get(key), list) for key in (
-                        "scripts", "external_hosts", "mixed_content", "forms",
-                        "event_handlers", "meta_refresh", "dependencies", "libraries",
-                        "iframes", "tracking", "websockets",
-                    ))
-                    and (
-                        isinstance(data.get("summary"), dict)
-                        or (data.get("status") == "partial" and data.get("summary") is None)
-                    )
-                ):
-                    return data
-
-                break
+        data = process_runner.worker_result(result, RESULT_PREFIX)
+        if (
+            data is not None
+            and data.get("hostname") == hostname
+            and data.get("target_url") == target_url
+            and data.get("status") in {"ok", "partial"}
+            and all(isinstance(data.get(key), list) for key in (
+                "scripts", "external_hosts", "mixed_content", "forms",
+                "event_handlers", "meta_refresh", "dependencies", "libraries",
+                "iframes", "tracking", "websockets",
+            ))
+            and (
+                isinstance(data.get("summary"), dict)
+                or (data.get("status") == "partial" and data.get("summary") is None)
+            )
+        ):
+            return data
 
         logger.error(
             "Client-side analysis worker returned no valid result (exit=%s)",
             result.returncode,
         )
-        report["error"] = "Client-side analysis worker failed"
+        mark_failure(report, S.ERROR, "WORKER_FAILED", "Client-side analysis worker failed")
 
     except subprocess.TimeoutExpired:
-        report["error"] = "Client-side analysis timed out"
+        mark_failure(report, S.UNAVAILABLE, "WORKER_TIMEOUT", "Client-side analysis timed out")
 
     except (OSError, ValueError):
-        report["error"] = "Unable to run client-side analysis"
+        mark_failure(report, S.UNAVAILABLE, "WORKER_UNAVAILABLE", "Unable to run client-side analysis")
 
     finally:
         WORKERS.release()

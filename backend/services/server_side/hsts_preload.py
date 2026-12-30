@@ -6,7 +6,8 @@ from urllib.parse import urlencode
 
 from services.common.domains import DOMAIN_PATTERN
 from services.common.ttl_cache import TTLCache
-from services.server_side.http_client import PublicHTTPSConnection, resolve_public_addresses
+from services.common.http_client import PublicHTTPSConnection, resolve_public_addresses, response_budget
+from services.common.deadline import within_deadline, HTTP_HOP_SECONDS
 
 HOST = "hstspreload.org"
 LIMIT = 16 * 1024
@@ -15,6 +16,7 @@ CACHE = TTLCache(ttl=3600, max_entries=256,
                  cacheable=lambda result: result["status"] != "unavailable")
 
 
+@within_deadline(HTTP_HOP_SECONDS)
 def _lookup(domain):
     base = {
         "domain": domain, "source": "hstspreload.org",
@@ -27,17 +29,19 @@ def _lookup(domain):
         address = resolve_public_addresses(HOST, 443)[0]
         connection = PublicHTTPSConnection(HOST, address, 443)
         connection.timeout = 4
-        connection.request(
-            "GET", "/api/v2/status?" + urlencode({"domain": domain}),
-            headers={"Accept": "application/json", "User-Agent": "SiteCheck/1.0",
-                     "Connection": "close"},
-        )
-        response = connection.getresponse()
-        if response.status != 200:
-            raise ValueError("Non-success provider response")
-        body = response.read(LIMIT + 1)
-        if len(body) > LIMIT:
-            raise ValueError("Response exceeds limit")
+        connection.connect()
+        with response_budget(connection):
+            connection.request(
+                "GET", "/api/v2/status?" + urlencode({"domain": domain}),
+                headers={"Accept": "application/json", "User-Agent": "SiteCheck/1.0",
+                         "Connection": "close"},
+            )
+            response = connection.getresponse()
+            if response.status != 200:
+                raise ValueError("Non-success provider response")
+            body = response.read(LIMIT + 1)
+            if len(body) > LIMIT:
+                raise ValueError("Response exceeds limit")
         data = json.loads(body)
         if not isinstance(data, dict) or data.get("name") != domain:
             raise ValueError("Mismatched provider response")

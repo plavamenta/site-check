@@ -38,7 +38,7 @@ API: `GET /api/client-side/resources/{domain}` accepts the existing `path` / `sc
 
 ### Script Threat Hunting — static inventory
 
-Select the URL and HTTP/HTTPS protocol, then use **Check** or **Check all** to collect scripts referenced by that page. Crawlee schedules a single page; the existing validated, DNS-pinned HTTP client performs retrieval. Same-origin resources are checked by default. **Include referenced cross-origin scripts** explicitly enables collection of eligible cross-origin references (this contacts those public hosts).
+Select the URL and HTTP/HTTPS protocol, then use **Check** or **Check all** to collect scripts referenced by that page. The existing validated, DNS-pinned HTTP client retrieves the selected page in an isolated worker. Same-origin resources are checked by default. **Include referenced cross-origin scripts** explicitly enables collection of eligible cross-origin references (this contacts those public hosts).
 
 - Inline classic/module script text is hashed as parsed UTF-8; complete external responses are hashed as retrieved bytes. Duplicate references and identical content are distinguished.
 - The inventory shows origin, URL (without query or fragment), byte size, SHA-256, occurrences and collection status. Script bodies are handled only in the worker, never executed, served, exported, or persisted.

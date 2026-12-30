@@ -1,10 +1,11 @@
+import { useAnalysisError } from './useAnalysisError'
 import { useEffect, useRef, useState } from 'react'
 import { useReportHydration } from './useReportTransfer'
-import { apiRequest } from '../api/client'
+import { apiRequest, ApiError } from '../api/client'
 
 export function useDomainHistory(domain, endpoint, listField) {
   const [report, setReport] = useState(null)
-  const [error, setError] = useState(null)
+  const [error, setError, failure] = useAnalysisError()
   const [pending, setPending] = useState(false)
   const [receivedAt, setReceivedAt] = useState(null)
   const requestRef = useRef(null)
@@ -31,6 +32,7 @@ export function useDomainHistory(domain, endpoint, listField) {
         { signal: controller.signal, keepReport: true, errorMessage: 'History lookup failed' }
       )
       if (data.domain !== domain || data.api.target !== domain || !Array.isArray(data[listField])) {
+        if (data.api?.error) throw new ApiError(data.api.error.message, { code: data.api.error.code, apiStatus: data.api.status })
         throw new Error('Unexpected history response.')
       }
       if (!controller.signal.aborted) {
@@ -38,7 +40,7 @@ export function useDomainHistory(domain, endpoint, listField) {
         setReceivedAt(Date.now())
       }
     } catch (err) {
-      if (!controller.signal.aborted) setError(err.message)
+      if (!controller.signal.aborted) setError(err)
     } finally {
       if (requestRef.current === controller) {
         requestRef.current = null
@@ -47,5 +49,5 @@ export function useDomainHistory(domain, endpoint, listField) {
     }
   }
 
-  return { report, error, pending, receivedAt, lookup }
+  return { report, error, failure, pending, receivedAt, lookup }
 }

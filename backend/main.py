@@ -11,6 +11,8 @@ from routers import domain, dns, discovery, reputation, server_side, client_side
 
 from error_handlers import register_exception_handlers
 from security import protect
+from request_logging import RequestLogMiddleware
+from request_cancellation import RequestCancellationMiddleware
 from schemas.api import APIResponse, HealthData, API_ERROR_RESPONSES
 from services.common.api_result import response
 
@@ -18,6 +20,8 @@ app = FastAPI()
 
 register_exception_handlers(app)
 protect(app)
+app.add_middleware(RequestCancellationMiddleware)
+app.add_middleware(RequestLogMiddleware)
 
 
 @app.get("/api/status", response_model=APIResponse[HealthData], responses=API_ERROR_RESPONSES)

@@ -4,24 +4,15 @@ import http.client
 import re
 import ssl
 from datetime import datetime, timezone
-from urllib.parse import urljoin, urlsplit, urlunsplit
+from urllib.parse import urlsplit
 
-from services.common.domains import DOMAIN_PATTERN
+from services.common.web_target import build_page_target, normalize_same_host, resolve_location, display_url
 from services.server_side.cache import CACHE, CACHE_TTL
-from services.server_side.document_connection import connect_document
-from services.server_side.http_client import (
-    DEFAULT_PORTS,
-    DestinationBlocked,
-    PublicHTTPConnection,
-    PublicHTTPSConnection,
-    resolve_public_addresses,
-    validate_destination,
-)
-from services.server_side.https_redirects import (
-    MAX_REDIRECTS,
-    REDIRECT_CODES,
-    display_url,
-)
+from services.common.http_client import open_response
+from services.common.network import DestinationBlocked
+from services.common.redirects import RedirectTrail, RedirectLimit, RedirectLoop, MAX_REDIRECTS, REDIRECT_CODES
+from services.common.deadline import within_deadline, SERVER_ANALYSIS_SECONDS, DeadlineExceeded
+
 
 
 TEST_ORIGINS = (
@@ -39,107 +30,28 @@ OBSERVED_HEADERS = {
 
 
 def build_target(domain, path, scheme):
-    """Keep the same initial URL restrictions as the Server-Side tab."""
-    if (
-        not DOMAIN_PATTERN.fullmatch(domain)
-        or scheme not in {"http", "https"}
-        or len(path) > 2048
-        or not path.startswith("/")
-        or path.startswith("//")
-        or "\\" in path
-        or "?" in path
-        or "#" in path
-        or not path.isascii()
-        or any(ord(char) <= 32 or ord(char) == 127 for char in path)
-        or re.search(r"%(?![0-9a-fA-F]{2})", path)
-    ):
-        raise ValueError("Invalid or unsupported CORS target URL")
-    return f"{scheme}://{domain}{path}"
+    return build_page_target(domain, path, scheme)
 
 
 def normalize_cors_url(hostname, url):
-    """Permit only the selected hostname and the default HTTP/HTTPS ports."""
-    parsed, port = validate_destination(url)
-
-    if (
-        parsed.hostname != hostname
-        or port != DEFAULT_PORTS[parsed.scheme]
-    ):
-        raise DestinationBlocked(
-            "Redirect outside the selected hostname or default port"
-        )
-
-    path = parsed.path or "/"
-    if (
-        len(path) > 2048
-        or not path.startswith("/")
-        or path.startswith("//")
-        or not path.isascii()
-        or any(char.isspace() for char in path)
-        or re.search(r"%(?![0-9a-fA-F]{2})", path)
-    ):
-        raise ValueError("Invalid redirect path")
-
-    return urlunsplit((parsed.scheme, hostname, path, parsed.query, ""))
+    return normalize_same_host(hostname, url)
 
 
 def redirect_target(hostname, url, location):
-    if (
-        not location
-        or len(location) > 4096
-        or not location.isascii()
-        or "\\" in location
-        or any(ord(char) <= 32 or ord(char) == 127 for char in location)
-    ):
-        raise ValueError("Missing or invalid redirect Location")
-
-    return normalize_cors_url(hostname, urljoin(url, location))
+    return normalize_cors_url(hostname, resolve_location(url, location))
 
 
 def fetch_cors_response(url, origin):
     """Fetch one hop with pinned connections; never read the response body."""
     if origin not in TEST_ORIGINS:
         raise ValueError("Unsupported CORS test origin")
-
-    parsed, port = validate_destination(url)
-    addresses = resolve_public_addresses(parsed.hostname, port)
-
-    connection_class = (
-        PublicHTTPSConnection if parsed.scheme == "https"
-        else PublicHTTPConnection
-    )
-    connection = connect_document(
-        connection_class, parsed.hostname, addresses, port
-    )
-
-    path = parsed.path or "/"
-    if parsed.query:
-        path += "?" + parsed.query
-
-    try:
-        connection.request(
-            "GET",
-            path,
-            headers={
-                "User-Agent": "SiteCheck/1.0",
-                "Accept": "text/html",
-                "Origin": origin,
-                "Connection": "close",
-            },
-        )
-        response = connection.getresponse()
+    with open_response(url, headers={"Accept": "text/html", "Origin": origin}) as (response, _):
         headers = {}
         for name, value in response.getheaders():
             name = name.lower()
             if name in OBSERVED_HEADERS:
                 headers.setdefault(name, []).append(value.strip())
-
-        return {
-            "http_status": response.status,
-            "headers": headers,
-        }
-    finally:
-        connection.close()
+        return {"http_status": response.status, "headers": headers}
 
 
 def display_values(values):
@@ -336,26 +248,29 @@ def incomplete_probe(origin, http_status, error):
     }
 
 
+@within_deadline(SERVER_ANALYSIS_SECONDS)
 def trace_probe(url, origin):
     """Follow at most MAX_REDIRECTS same-host hops for one test origin."""
     hostname = urlsplit(url).hostname
     current = normalize_cors_url(hostname, url)
     chain = []
-    visited = set()
+    trail = RedirectTrail(current, MAX_REDIRECTS)
     downgrade = False
     terminal_url = None
     last_status = None
     probe = None
     error = "Unable to retrieve CORS response"
 
-    for index in range(MAX_REDIRECTS + 1):
-        visited.add(current)
+    for index in trail:
 
         try:
             # Resolves and validates all DNS answers at each hop.
             response = fetch_cors_response(current, origin)
         except DestinationBlocked:
             error = "Destination blocked by the public IP policy"
+            break
+        except DeadlineExceeded:
+            error = "CORS analysis time budget reached"
             break
         except ssl.SSLError:
             error = "TLS connection or certificate verification failed"
@@ -402,15 +317,14 @@ def trace_probe(url, origin):
         if urlsplit(current).scheme == "https" and urlsplit(next_url).scheme == "http":
             downgrade = True
 
-        if index == MAX_REDIRECTS:
+        try:
+            current = trail.advance(next_url)
+        except RedirectLimit:
             error = f"Maximum redirect limit reached ({MAX_REDIRECTS})"
             break
-
-        if next_url in visited:
+        except RedirectLoop:
             error = "Redirect loop detected"
             break
-
-        current = next_url
     else:
         error = "Maximum redirect limit reached"
 
@@ -432,6 +346,7 @@ def trace_probe(url, origin):
     return probe, terminal_url
 
 
+@within_deadline(SERVER_ANALYSIS_SECONDS)
 def _run_cors_analysis(url):
     probes = []
     final_urls = []

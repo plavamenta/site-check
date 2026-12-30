@@ -1,5 +1,6 @@
 """On-demand, exact-IP IPinfo observations for Infrastructure Mapping."""
-
+from schemas.api import APIStatus as S
+from services.common.outcomes import mark_failure, failure_status, failure_code
 import ipaddress
 from datetime import datetime, timezone
 from threading import BoundedSemaphore
@@ -30,18 +31,18 @@ def fetch_hosting_info(address):
     }
 
     if not WORKERS.acquire(blocking=False):
-        report["error"] = "IPinfo lookups are busy. Try again later."
+        mark_failure(report, S.UNAVAILABLE, "BUSY", "IPinfo lookups are busy. Try again later.")
         return report
 
     try:
         details = get_ip_details(address)
         if not isinstance(details, dict) or details.get("ip") != address:
-            report["error"] = "Unexpected IPinfo lookup result"
+            mark_failure(report, S.ERROR, "INVALID_PROVIDER_RESPONSE", "Unexpected IPinfo lookup result")
             return report
 
         error = details.get("error")
         if error:
-            report["error"] = str(error)
+            mark_failure(report, failure_status(details), failure_code(details) or "PROVIDER_ERROR", str(error))
             return report
 
         for field in ("provider", "asn"):
@@ -50,7 +51,7 @@ def fetch_hosting_info(address):
                 report[field] = value.strip()
         return report
     except (ValueError, TypeError, AttributeError):
-        report["error"] = "Invalid IPinfo response"
+        mark_failure(report, S.ERROR, "INVALID_PROVIDER_RESPONSE", "Invalid IPinfo response")
         return report
     finally:
         WORKERS.release()

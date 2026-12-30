@@ -1,3 +1,4 @@
+from services.common.outcomes import json_object, array_value, object_value, optional_text, text_array, ProviderPayloadError
 import requests
 import tldextract
 from services.common import provider_http
@@ -38,9 +39,14 @@ def _fetch_rdap_services():
     if response.status_code != 200:
         raise ValueError("IANA registry unavailable")
 
-    services = response.json()["services"]
+    services = json_object(response).get("services")
     if not isinstance(services, list) or not services:
         raise ValueError("IANA registry returned no services")
+    for row in services:
+        if not isinstance(row, list) or len(row) != 2:
+            raise ProviderPayloadError("Invalid registry service")
+        text_array(row[0])
+        text_array(row[1])
     return services
 
 
@@ -62,29 +68,32 @@ def get_rdap_server(domain):
 
 def get_event(data, action):
 
-    for event in data.get("events", []):
+    for event in array_value(data.get("events", [])):
+        object_value(event)
 
         if event.get("eventAction") == action:
-            return event.get("eventDate")
+            return optional_text(event.get("eventDate"))
 
     return None
 
 
 def get_registrar(data):
 
-    for entity in data.get("entities", []):
+    for entity in array_value(data.get("entities", [])):
+        object_value(entity)
 
-        if "registrar" not in entity.get("roles", []):
+        if "registrar" not in text_array(entity.get("roles", [])):
             continue
 
-        vcard = entity.get("vcardArray", [])
+        vcard = array_value(entity.get("vcardArray", []))
 
         if len(vcard) >= 2:
 
-            for field in vcard[1]:
+            for field in array_value(vcard[1]):
+                array_value(field)
 
                 if len(field) >= 4 and field[0] == "fn":
-                    return field[3]
+                    return optional_text(field[3])
 
     return None
 
@@ -136,7 +145,7 @@ def get_rdap_domain_info(hostname):
                 f"RDAP returned HTTP {response.status_code}"
             )
 
-        data = response.json()
+        data = json_object(response)
 
         registration_date = get_event(
             data, "registration"
@@ -159,8 +168,11 @@ def get_rdap_domain_info(hostname):
 
             "registrar": get_registrar(data),
 
-            "domain_status": data.get("status", [])
+            "domain_status": text_array(data.get("status", []))
         })
+
+    except ProviderPayloadError:
+        result["error"] = "Invalid RDAP response"
 
     except requests.RequestException:
         result["error"] = "RDAP connection failed"

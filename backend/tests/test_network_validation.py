@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from services.common.network import is_public_ip
-from services.server_side import http_client
+from services.common import http_client
 
 
 PUBLIC_IPS = (

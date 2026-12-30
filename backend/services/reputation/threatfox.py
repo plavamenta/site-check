@@ -1,4 +1,6 @@
 """Read-only ThreatFox IOC search; never contact or expand returned indicators."""
+from schemas.api import APIStatus as S
+from services.common.outcomes import mark_failure, http_failure, json_object
 import ipaddress
 import os
 import re
@@ -130,7 +132,7 @@ def _fetch(target, kind):
     }
     token = os.getenv("THREATFOX_API_KEY")
     if not token:
-        return {**result, "status": "error", "error": "ThreatFox API key not configured"}
+        return mark_failure({**result, "status": "error"}, S.UNAVAILABLE, "NOT_CONFIGURED", "ThreatFox API key not configured")
 
     try:
         response = provider_http.post(
@@ -139,13 +141,13 @@ def _fetch(target, kind):
             timeout=15, allow_redirects=False,
         )
         if response.status_code == 429:
-            return {**result, "status": "rate_limited", "error": "ThreatFox API quota reached"}
+            return mark_failure({**result, "status": "rate_limited"}, S.RATE_LIMITED, "PROVIDER_RATE_LIMIT", "ThreatFox API quota reached")
         if response.status_code in (401, 403):
-            return {**result, "status": "error", "error": "ThreatFox API access denied"}
+            return mark_failure({**result, "status": "error"}, S.BLOCKED, "PROVIDER_ACCESS_DENIED", "ThreatFox API access denied")
         if response.status_code != 200:
-            return {**result, "status": "error", "error": f"ThreatFox returned HTTP {response.status_code}"}
+            return mark_failure({**result, "status": "error"}, http_failure(response.status_code), "PROVIDER_HTTP_ERROR", f"ThreatFox returned HTTP {response.status_code}")
 
-        data = response.json()
+        data = json_object(response)
         if not isinstance(data, dict):
             raise ValueError("Unexpected response")
         status = data.get("query_status")
@@ -161,7 +163,7 @@ def _fetch(target, kind):
             return {**result, "status": "no_data"}
         rows = data.get("data")
         if status != "ok" or not isinstance(rows, list):
-            return {**result, "status": "error", "error": "ThreatFox lookup failed: unexpected provider response"}
+            return mark_failure({**result, "status": "error"}, S.UNAVAILABLE, "INVALID_PROVIDER_RESPONSE", "ThreatFox lookup failed: unexpected provider response")
 
         iocs, skipped = parse_iocs(rows, target)
         warnings = []
@@ -174,9 +176,11 @@ def _fetch(target, kind):
                 "iocs": iocs, "returned_count": len(iocs), "skipped_count": skipped,
                 "truncated": truncated, "warnings": warnings}
     except requests.Timeout:
-        return {**result, "status": "error", "error": "ThreatFox lookup timed out"}
-    except (requests.RequestException, ValueError, TypeError, AttributeError):
-        return {**result, "status": "error", "error": "ThreatFox lookup failed"}
+        return mark_failure({**result, "status": "error"}, S.UNAVAILABLE, "PROVIDER_TIMEOUT", "ThreatFox lookup timed out")
+    except requests.RequestException:
+        return mark_failure({**result, "status": "error"}, S.UNAVAILABLE, "PROVIDER_CONNECTION", "ThreatFox lookup failed")
+    except (ValueError, TypeError, AttributeError):
+        return mark_failure({**result, "status": "error"}, S.ERROR, "INVALID_PROVIDER_RESPONSE", "ThreatFox returned an invalid response")
 
 
 def get_threatfox_reputation(target, kind, refresh=False):

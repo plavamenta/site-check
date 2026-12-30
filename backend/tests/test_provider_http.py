@@ -259,3 +259,24 @@ def test_https_reuses_tls_connection_and_respects_ca_settings(local_providers, t
     monkeypatch.setenv("REQUESTS_CA_BUNDLE", requests.certs.where())
     with pytest.raises(requests.exceptions.SSLError):
         provider_http.get(url, timeout=2)
+
+
+def test_expired_parent_budget_never_contacts_provider():
+    from services.common.deadline import deadline_scope
+
+    with deadline_scope(0), patch.object(requests.Session, "request") as send:
+        with pytest.raises(requests.Timeout):
+            provider_http.get("https://example.com", timeout=15)
+        send.assert_not_called()
+
+
+def test_late_provider_body_is_closed_and_not_accepted():
+    from unittest.mock import Mock
+    from services.common.deadline import deadline_scope
+
+    response = Mock()
+    response.iter_content.return_value = iter([b"{}"])
+    with deadline_scope(0):
+        with pytest.raises(requests.Timeout):
+            provider_http._read_bounded(response)
+    response.close.assert_called_once()

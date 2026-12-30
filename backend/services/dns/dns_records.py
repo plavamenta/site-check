@@ -1,7 +1,7 @@
 import dns.resolver
 import dns.exception
 
-from concurrent.futures import ThreadPoolExecutor
+from services.common.cancellation import AnalysisExecutor
 from datetime import datetime, timezone
 
 from services.dns.resolver import DNS_RESOLVERS, create_named_resolver
@@ -98,7 +98,7 @@ def get_detailed_dns_records(
 
     selected = DNS_RESOLVERS[resolver_name]
 
-    with ThreadPoolExecutor(max_workers=4) as executor:
+    with AnalysisExecutor(max_workers=4) as executor:
 
         records = list(
             executor.map(

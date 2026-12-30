@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
+from services.common.web_target import build_page_target
 
 from services.server_side.cookie_security import get_cookie_security
 from services.server_side.blocked_response import describe_blocked_response
@@ -183,8 +184,7 @@ def get_security_headers(
 ):
     domain = domain.lower().strip().rstrip(".")
 
-    if scheme not in ("http", "https"):
-        raise ValueError("Unsupported entry scheme")
+    build_page_target(domain, path, scheme)
 
     cache_key = (
         "server-side-v8",

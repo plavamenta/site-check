@@ -10,7 +10,9 @@ from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
 from schemas.api import APIStatus
-from services.common.api_result import outcome, response
+from services.common.api_result import response
+from services.common.outcomes import failure_code
+from services.reputation.outcomes import reputation_outcome
 from services.common.network import is_public_ip
 from services.common.ttl_cache import TTLCache
 from services.reputation.abuseipdb import get_abuseipdb_reputation
@@ -199,7 +201,7 @@ def lookup(snapshot_id, entry, provider, refresh=False):
     else:
         report = get_abuseipdb_reputation(target, refresh=refresh)
 
-    status, _ = outcome(report, "reputation")
+    status, _ = reputation_outcome(report)
     metrics, event, label = compact_report(provider, report) if status in {
         APIStatus.OK, APIStatus.PARTIAL, APIStatus.NO_DATA
     } else ({}, None, None)
@@ -207,7 +209,7 @@ def lookup(snapshot_id, entry, provider, refresh=False):
         status = APIStatus.PARTIAL
     # Avoid returning arbitrary provider messages or related raw URLs.
     message = None
-    if status == APIStatus.UNAVAILABLE and "not configured" in (report.get("error") or ""):
+    if status == APIStatus.UNAVAILABLE and failure_code(report) == "NOT_CONFIGURED":
         message = f"{provider} API key not configured."
     elif status == APIStatus.BLOCKED:
         message = f"{provider} rejected or refused the lookup."

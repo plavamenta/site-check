@@ -3,9 +3,10 @@ import ssl
 import unittest
 from unittest.mock import Mock, patch
 
+from services.common import http_client, document_connection
 from services.client_side import document_client as document
 from services.client_side import page_analysis as page
-from services.server_side.http_client import DestinationBlocked
+from services.common.http_client import DestinationBlocked
 
 HOST = "example.com"
 HTTPS = f"https://{HOST}/"
@@ -45,9 +46,9 @@ class DocumentProtocolTests(unittest.TestCase):
             ("https", 443, "PublicHTTPSConnection"),
         ):
             with self.subTest(scheme=scheme):
-                with patch.object(document, "resolve_public_addresses",
+                with patch.object(http_client, "resolve_public_addresses",
                                   return_value=["93.184.216.34"]) as resolve:
-                    with patch.object(document, connection_name) as connection:
+                    with patch.object(http_client, connection_name) as connection:
                         response = Mock(status=200)
                         response.getheader.side_effect = lambda name, default="": {
                             "Content-Type": "text/html",
@@ -64,9 +65,9 @@ class DocumentProtocolTests(unittest.TestCase):
                         connection.return_value.close.assert_called_once()
 
     def test_blocked_dns_prevents_connection(self):
-        with patch.object(document, "resolve_public_addresses",
+        with patch.object(http_client, "resolve_public_addresses",
                           side_effect=DestinationBlocked("Private address")):
-            with patch.object(document, "PublicHTTPConnection") as connection:
+            with patch.object(http_client, "PublicHTTPConnection") as connection:
                 with self.assertRaises(DestinationBlocked):
                     document.fetch_document(HOST, HTTP, 512, ("text/html",))
                 connection.assert_not_called()

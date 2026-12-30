@@ -56,7 +56,7 @@ def test_subfinder_command_and_output_are_scoped(scope, recursive):
         "api.shop.example.com", "shop.example.com", "mail.example.com",
         "notexample.com", "evil.example.net"
     ])
-    with patch.object(subdomains.subprocess, "run", return_value=SimpleNamespace(
+    with patch.object(subdomains.process_runner, "run_process", return_value=SimpleNamespace(
         stdout=raw, returncode=0
     )) as run:
         result = subdomains.run_subfinder(scope)

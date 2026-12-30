@@ -1,6 +1,7 @@
 """Mocked OPTIONS and preflight; no real requests."""
 import unittest
 from unittest.mock import MagicMock, patch
+from services.common import http_client, document_connection
 from services.server_side import cors_preflight as cors
 
 
@@ -47,8 +48,8 @@ class PreflightTests(unittest.TestCase):
         connection = MagicMock()
         connection.getresponse.return_value.status = 204
         connection.getresponse.return_value.getheaders.return_value = [("Allow", "GET, OPTIONS")]
-        with patch.object(cors, "resolve_public_addresses", return_value=["93.184.216.34"]), \
-                patch.object(cors, "connect_document", return_value=connection):
+        with patch.object(http_client, "resolve_public_addresses", return_value=["93.184.216.34"]), \
+                patch.object(document_connection, "connect_document", return_value=connection):
             report = cors.fetch_options("https://example.com/products", True)
         args, kwargs = connection.request.call_args
         self.assertEqual(args, ("OPTIONS", "/products"))

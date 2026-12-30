@@ -1,8 +1,9 @@
+import { useAnalysisError } from './useAnalysisError'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router'
 import { useReportHydration, useReportTarget } from './useReportTransfer'
 import { targetRequest } from '../utils/reportTransfer'
-import { apiRequest } from '../api/client'
+import { apiRequest, ApiError } from '../api/client'
 import { getInitialTargetURL } from '../utils/analysisTarget'
 import { validateClientTarget } from './useClientSideAnalysis'
 
@@ -11,12 +12,15 @@ export function useScriptInventory(domain) {
   const [targetURL, setTargetURL] = useState(() => getInitialTargetURL(domain, state?.initialTargetURL))
   const [includeThirdParty, setThirdParty] = useState(false)
   const [report, setReport] = useState(null)
-  const [error, setError] = useState(null)
+  const [error, setError, failure] = useAnalysisError()
   const [loading, setLoading] = useState(false)
   const active = useRef(null)
-  const scheme = useRef(targetURL.startsWith('http://') ? 'http' : 'https')
+  const [scheme, setScheme] = useState(() => targetURL.startsWith('http://') ? 'http' : 'https')
 
-  useReportTarget(domain, '/api/threat-hunting/scripts/', value => { setTargetURL(value); setThirdParty(false) }, loading, { include_third_party: 'false' })
+  useReportTarget(domain, '/api/threat-hunting/scripts/', value => {
+    if (targetURL !== value || includeThirdParty) { setTargetURL(value); setThirdParty(false); setReport(null); setError(null) }
+    setScheme(value.startsWith('http://') ? 'http' : 'https')
+  }, loading, { include_third_party: 'false' })
   useReportHydration([targetRequest('/api/threat-hunting/scripts/', domain, targetURL, { include_third_party: String(includeThirdParty) })], ([data]) => { if (data?.hostname === domain && data.target_url === targetURL && data.include_third_party === includeThirdParty && Array.isArray(data.scripts)) { setReport(data); setError(null) } }, loading)
 
   useEffect(() => () => active.current?.abort(), [])
@@ -28,7 +32,7 @@ export function useScriptInventory(domain) {
 
   function changeTarget(value) {
     if (/^https?:\/\//i.test(value.trim())) {
-      scheme.current = value.trim().toLowerCase().startsWith('http://') ? 'http' : 'https'
+      setScheme(value.trim().toLowerCase().startsWith('http://') ? 'http' : 'https')
     }
     setTargetURL(value)
     clear()
@@ -43,12 +47,12 @@ export function useScriptInventory(domain) {
     if (active.current) return
     let target
     try {
-      target = validateClientTarget(targetURL, domain, scheme.current)
+      target = validateClientTarget(targetURL, domain, scheme)
     } catch (err) {
-      setError(err.message)
+      setError(err)
       return
     }
-    scheme.current = target.scheme
+    setScheme(target.scheme)
     setTargetURL(target.url)
     const controller = new AbortController()
     active.current = controller
@@ -65,16 +69,17 @@ export function useScriptInventory(domain) {
       })
       if (data.hostname !== domain || data.target_url !== target.url ||
           data.include_third_party !== includeThirdParty || !Array.isArray(data.scripts)) {
+        if (data.api?.error) throw new ApiError(data.api.error.message, { code: data.api.error.code, apiStatus: data.api.status })
         throw new Error('Backend returned an unexpected script inventory.')
       }
       if (!controller.signal.aborted) setReport(data)
     } catch (err) {
-      if (!controller.signal.aborted) setError(err.message || 'Script collection failed.')
+      if (!controller.signal.aborted) setError(err)
     } finally {
       if (active.current === controller) active.current = null
       if (!controller.signal.aborted) setLoading(false)
     }
   }
 
-  return { targetURL, changeTarget, includeThirdParty, changeThirdParty, report, error, loading, collect }
+  return { targetURL, changeTarget, includeThirdParty, changeThirdParty, report, error, failure, loading, collect }
 }

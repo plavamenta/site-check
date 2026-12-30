@@ -5,12 +5,11 @@ import ssl
 from datetime import datetime, timezone
 from services.server_side.cache import CACHE, CACHE_TTL
 from services.server_side.cors_analysis import TEST_ORIGINS, analyze_probe, build_target, display_values
-from services.server_side.document_connection import connect_document
-from services.server_side.http_client import (
-    DestinationBlocked, PublicHTTPConnection, PublicHTTPSConnection,
-    resolve_public_addresses, validate_destination,
-)
-from services.server_side.https_redirects import display_url
+from services.common.http_client import open_response
+from services.common.network import DestinationBlocked
+from services.common.web_target import display_url
+from services.common.deadline import within_deadline, SERVER_ANALYSIS_SECONDS
+
 
 ORIGIN = TEST_ORIGINS[0]
 METHOD = "PUT"  # advertised only; never sent
@@ -24,25 +23,17 @@ TOKEN = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]+")
 
 
 def fetch_options(url, preflight):
-    parsed, port = validate_destination(url)
-    addresses = resolve_public_addresses(parsed.hostname, port)
-    cls = PublicHTTPSConnection if parsed.scheme == "https" else PublicHTTPConnection
-    connection = connect_document(cls, parsed.hostname, addresses, port)
-    headers = {"User-Agent": "SiteCheck/1.0", "Accept": "*/*", "Connection": "close"}
+    headers = {"Accept": "*/*"}
     if preflight:
         headers.update({"Origin": ORIGIN, "Access-Control-Request-Method": METHOD,
                         "Access-Control-Request-Headers": REQUEST_HEADER})
-    try:
-        connection.request("OPTIONS", parsed.path or "/", headers=headers)
-        response = connection.getresponse()
+    with open_response(url, method="OPTIONS", headers=headers) as (response, _):
         observed = {}
         for name, value in response.getheaders():
             name = name.lower()
             if name in OBSERVED:
                 observed.setdefault(name, []).append(value.strip())
         return {"http_status": response.status, "headers": observed}
-    finally:
-        connection.close()
 
 
 def tokens(headers, name):
@@ -99,6 +90,7 @@ def run_probe(url, preflight):
             "headers": {}, "credentials_sample_allowed": None, "error": error}
 
 
+@within_deadline(SERVER_ANALYSIS_SECONDS)
 def _run(url):
     options = run_probe(url, False)
     probes = [options]

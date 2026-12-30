@@ -1,3 +1,4 @@
+import { useAnalysisError } from '../../hooks/useAnalysisError'
 import { useEffect, useId, useRef, useState } from 'react'
 import { apiRequest } from '../../api/client'
 import { useWebSectionCheck } from '../../hooks/useAnalysisStatus'
@@ -155,7 +156,7 @@ export default function ResourceIntelligence({ domain, targetURL, clientReport }
   const [report, setReport] = useState(null)
   const [session, setSession] = useState([])
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError, failure] = useAnalysisError('')
   const request = useRef(null)
   const history = useLocalResearch('script-monitoring', domain, { snapshots: [] }, cleanScriptSnapshots)
 
@@ -165,16 +166,18 @@ export default function ResourceIntelligence({ domain, targetURL, clientReport }
     if (observation) setSession(old => cleanScriptSnapshots({ snapshots: [...old, observation] }).snapshots)
   }
   useReportHydration([targetRequest('/api/client-side/resources/', domain, targetURL)], ([data]) => {
-    if (data && Array.isArray(data.scripts)) { accept(data); setError('') }
+    if (data && Array.isArray(data.scripts) && data.target_url === targetURL && data.hostname === domain) {
+      setThirdParty(false); setLookup(false); accept(data); setError('')
+    }
   }, pending)
   useEffect(() => () => request.current?.abort(), [])
-  useWebSectionCheck('client-side', 'resource-intelligence', report, { loading: pending, error })
+  useWebSectionCheck('client-side', 'resource-intelligence', report, { loading: pending, error, failure })
   useCheckAllStep('resource-intelligence', () => collect(false), { retry: () => collect(true), busy: pending })
 
   async function collect(refresh) {
     if (request.current) return
     let selected
-    try { selected = validateClientTarget(targetURL, domain) } catch (err) { setError(err.message); return }
+    try { selected = validateClientTarget(targetURL, domain) } catch (err) { setError(err); return }
     const controller = new AbortController()
     request.current = controller
     setPending(true); setError('')
@@ -191,7 +194,7 @@ export default function ResourceIntelligence({ domain, targetURL, clientReport }
         accept(data)
       }
     } catch (err) {
-      if (!controller.signal.aborted) { setError(err.message); setReport(null) }
+      if (!controller.signal.aborted) { setError(err); setReport(null) }
     } finally {
       if (request.current === controller) request.current = null
       if (!controller.signal.aborted) setPending(false)

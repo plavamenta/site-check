@@ -10,10 +10,14 @@ from threading import Lock
 import requests
 from requests.adapters import HTTPAdapter
 
+from services.common.cancellation import AnalysisCancelled, check_cancelled
+from services.common.deadline import current_deadline, deadline_scope, remaining, DeadlineExceeded
+
 
 POOL_ORIGINS = 32
 POOL_CONNECTIONS_PER_ORIGIN = 8
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024
+DEFAULT_PROVIDER_TIMEOUT = (5, 15)
 
 
 class ResponseTooLarge(requests.RequestException):
@@ -41,13 +45,21 @@ class _ProviderAdapter(HTTPAdapter):
 
 def _read_bounded(response):
     body = bytearray()
-    # Counted after decompression, so a small compressed body cannot expand past it.
-    for chunk in response.iter_content(64 * 1024):
-        body += chunk
-        if len(body) > MAX_RESPONSE_BYTES:
-            response.close()
-            raise ResponseTooLarge("Provider response exceeds the size limit", response=response)
-    response._content = bytes(body)
+    # The provider adapter itself is pooled, so close only this response on failure.
+    try:
+        for chunk in response.iter_content(64 * 1024):
+            remaining()
+            body += chunk
+            if len(body) > MAX_RESPONSE_BYTES:
+                raise ResponseTooLarge("Provider response exceeds the size limit", response=response)
+        remaining()
+        response._content = bytes(body)
+    except DeadlineExceeded:
+        response.close()
+        raise requests.Timeout("Provider time budget reached") from None
+    except BaseException:
+        response.close()
+        raise
 
 
 _ADAPTER = _ProviderAdapter(
@@ -67,14 +79,50 @@ def request(method, url, **kwargs):
     The process owns the adapter; disposing of an individual Session must
     not close the transport pool or another caller's active response.
     """
-    with requests.Session() as session:
-        session.close()  # dispose of the unused default adapters
-        session.mount("https://", _ADAPTER)
-        session.mount("http://", _ADAPTER)
+    check_cancelled()
+    timeout = kwargs.get("timeout")
+    if timeout is None:
+        timeout = DEFAULT_PROVIDER_TIMEOUT
+    if current_deadline() is not None:
         try:
-            return session.request(method, url, **kwargs)
-        finally:
-            session.adapters.clear()  # detach the transport before __exit__
+            left = remaining()
+        except DeadlineExceeded:
+            raise requests.Timeout("Provider time budget reached") from None
+        if isinstance(timeout, tuple):
+            timeout = tuple(min(value, left) if value is not None else left for value in timeout)
+        elif isinstance(timeout, (float, int)):
+            timeout = min(timeout, left)
+    kwargs["timeout"] = timeout
+    # Preserve Requests' connect/read options. The monotonic budget additionally
+    # prevents accepting an already expired response or resetting the budget
+    # on each yielded body chunk. Streamed callers own the body deadline.
+    if isinstance(timeout, (int, float)):
+        budget = 2 * timeout
+    elif isinstance(timeout, tuple) and all(isinstance(value, (int, float)) for value in timeout):
+        budget = sum(timeout)
+    else:
+        budget = sum(DEFAULT_PROVIDER_TIMEOUT)
+    result = None
+    try:
+        with deadline_scope(budget):
+            with requests.Session() as session:
+                session.close()  # dispose of unused default adapters
+                session.mount("https://", _ADAPTER)
+                session.mount("http://", _ADAPTER)
+                try:
+                    result = session.request(method, url, **kwargs)
+                    remaining()
+                    return result
+                finally:
+                    session.adapters.clear()
+    except AnalysisCancelled:
+        if isinstance(result, requests.Response):
+            result.close()
+        raise
+    except DeadlineExceeded:
+        if isinstance(result, requests.Response):
+            result.close()
+        raise requests.Timeout("Provider time budget reached") from None
 
 
 def get(url, **kwargs):

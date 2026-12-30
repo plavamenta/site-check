@@ -1,4 +1,6 @@
 """Paged passive DNS evidence; verification is a separate, explicit DNS check."""
+from schemas.api import APIStatus as S
+from services.common.outcomes import mark_failure, http_failure, json_object, ServiceFailure
 import ipaddress
 import os
 import re
@@ -29,7 +31,7 @@ def lookup_domains(address, cursor=None):
 def _fetch_domains(address, cursor=None):
     api_key = os.getenv("VIRUSTOTAL_API_KEY")
     if not api_key:
-        raise ValueError("VirusTotal API key not configured")
+        raise ServiceFailure("VirusTotal API key not configured", S.UNAVAILABLE, "NOT_CONFIGURED")
 
     params = {"limit": MAX_RESULTS}
     if cursor is not None:
@@ -46,11 +48,14 @@ def _fetch_domains(address, cursor=None):
               else "VirusTotal continuation unavailable. Start a new lookup."),
         429: "VirusTotal API quota exceeded",
     }
+    if response.status_code == 404 and cursor is None:
+        raise ServiceFailure("IP address not found in VirusTotal", S.NO_DATA, "NOT_FOUND")
     if response.status_code != 200:
-        raise ValueError(errors.get(response.status_code,
-                                    f"VirusTotal returned HTTP {response.status_code}"))
+        raise ServiceFailure(errors.get(response.status_code, f"VirusTotal returned HTTP {response.status_code}"),
+                             S.UNAVAILABLE if response.status_code == 404 else http_failure(response.status_code),
+                             "PROVIDER_HTTP_ERROR")
 
-    return {**parse_resolutions(response.json(), address, cursor),
+    return {**parse_resolutions(json_object(response), address, cursor),
             "checked_at": datetime.now(timezone.utc).isoformat()}
 
 
@@ -132,18 +137,21 @@ def get_reverse_ip(address, cursor=None):
     try:
         ip = ipaddress.ip_address(address)
         if not is_public_ip(address):
-            raise ValueError("Non-public IP address")
+            raise ServiceFailure("Non-public IP address", S.BLOCKED, "DESTINATION_BLOCKED")
         if cursor is not None and not valid_cursor(cursor):
-            raise ValueError("Invalid continuation cursor")
+            raise ServiceFailure("Invalid continuation cursor", S.ERROR, "INVALID_CURSOR")
         lookup = lookup_domains(str(ip), cursor)
         result.update(lookup)
         result["total_found"] = len(lookup["domains"])
+    except ServiceFailure as error:
+        if error.status != S.NO_DATA:
+            mark_failure(result, error.status, error.code, str(error))
     except requests.Timeout:
-        result["error"] = "VirusTotal request timed out"
+        mark_failure(result, S.UNAVAILABLE, "PROVIDER_TIMEOUT", "VirusTotal request timed out")
     except requests.RequestException:
-        result["error"] = "VirusTotal connection failed"
-    except ValueError as error:
-        result["error"] = str(error)
+        mark_failure(result, S.UNAVAILABLE, "PROVIDER_CONNECTION", "VirusTotal connection failed")
+    except ValueError:
+        mark_failure(result, S.ERROR, "INVALID_PROVIDER_RESPONSE", "Invalid VirusTotal resolution response")
     return result
 
 

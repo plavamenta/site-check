@@ -31,6 +31,7 @@ function ServerSideDashboard({ domain }) {
     result,
     loading,
     error,
+    failure,
     targetURL,
     setTargetURL,
     checkSecurity
@@ -62,13 +63,17 @@ function ServerSideDashboard({ domain }) {
 
   let selected = null
   try { selected = validateTargetURL(targetURL, domain) } catch { /* Invalid input */ }
+  const currentURL = selected ? selected.origin + (selected.pathname || '/') : null
+  const currentSupplemental = { ...supplemental,
+    cors: supplemental.cors?.target === currentURL ? supplemental.cors : null,
+    preflight: supplemental.preflight?.target === currentURL ? supplemental.preflight : null }
   const currentResult = selected && result?.requested_path === (selected.pathname || '/') &&
     result?.requested_scheme === selected.protocol.slice(0, -1) ? result : null
 
-  useWebSectionCheck('server-side', 'headers', currentResult, { loading, error })
-  useWebSectionCheck('server-side', 'redirects', currentResult, { loading, error })
-  useWebSectionCheck('server-side', 'policies', currentResult, { loading, error })
-  useWebSectionCheck('server-side', 'information', currentResult, { loading, error })
+  useWebSectionCheck('server-side', 'headers', currentResult, { loading, error, failure, target: currentURL })
+  useWebSectionCheck('server-side', 'redirects', currentResult, { loading, error, failure, target: currentURL })
+  useWebSectionCheck('server-side', 'policies', currentResult, { loading, error, failure, target: currentURL })
+  useWebSectionCheck('server-side', 'information', currentResult, { loading, error, failure, target: currentURL })
   const [expandedPanels, setExpandedPanels] = useState({
     headers: false,
     cookies: false,
@@ -125,7 +130,7 @@ function ServerSideDashboard({ domain }) {
       >
         <SecurityOverview
           domain={domain}
-          supplemental={supplemental}
+          supplemental={currentSupplemental}
           result={currentResult}
           loading={loading}
           onOpen={openPanel}
@@ -185,7 +190,7 @@ function ServerSideDashboard({ domain }) {
       <ServerSidePanel title="CORS Configuration" accent="cors" expanded={expandedPanels.cors} onToggle={() => togglePanel('cors')}>
         <CORSAnalysis key={`${domain}-${targetURL}`} domain={domain} targetURL={targetURL} onReport={data => updateReport('cors', data)} />
         <CORSPreflight key={`preflight-${domain}-${targetURL}`} domain={domain} targetURL={targetURL}
-          report={supplemental.preflight} onReport={data => updateReport('preflight', data)} />
+          report={currentSupplemental.preflight} onReport={data => updateReport('preflight', data)} />
         <CORSComparison key={'comparison-' + domain + targetURL} domain={domain} targetURL={targetURL} />
       </ServerSidePanel>
 

@@ -1,6 +1,7 @@
+from services.dns.outcomes import dns_comparison_outcome, dns_security_outcome, records_outcome
 from schemas.api import (API_ERROR_RESPONSES, APIResponse, ReportResponse,
                          DNSComparisonData, DNSRecordsData)
-from services.common.api_result import wrap
+from services.common.api_result import respond
 from fastapi import APIRouter, HTTPException
 
 from services.dns.dns_comparison import compare_dns_resolvers
@@ -14,7 +15,7 @@ router = APIRouter(responses=API_ERROR_RESPONSES, prefix="/api")
 @router.get("/dns-comparison/{domain}", response_model=APIResponse[DNSComparisonData])
 def dns_comparison(domain: str):
     domain = validate_domain(domain)
-    return wrap(domain, "Multi-resolver DNS", compare_dns_resolvers(domain), "dns_comparison")
+    return respond(domain, "Multi-resolver DNS", compare_dns_resolvers(domain), dns_comparison_outcome)
 
 
 @router.get("/dns-records/{domain}", response_model=APIResponse[DNSRecordsData])
@@ -23,7 +24,7 @@ def detailed_dns_records(domain: str, resolver: str = "cloudflare"):
 
     try:
         data = get_detailed_dns_records(domain, resolver)
-        return wrap(domain, data["resolver_name"], data, "dns_records", cached=False)
+        return respond(domain, data["resolver_name"], data, records_outcome, cached=False)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
@@ -33,7 +34,6 @@ def dns_security(domain: str, selector: str | None = None):
     domain = validate_domain(domain)
 
     try:
-        return wrap(domain, "Google Public DNS (DoH)", get_dns_security(domain, selector),
-                    "dns_security", cached=False)
+        return respond(domain, "Google Public DNS (DoH)", get_dns_security(domain, selector), dns_security_outcome, cached=False)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))

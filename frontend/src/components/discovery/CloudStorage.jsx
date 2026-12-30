@@ -24,10 +24,10 @@ const METHODS = {
     pending: 'Checking DNS CNAME records...'
   },
   content: {
-    label: 'Content Discovery (Crawlee)',
+    label: 'Content Discovery (HTML)',
     description: 'Inspect the public HTTPS homepage for cloud storage references in HTML.',
     button: 'Analyze page',
-    pending: 'Analyzing page with Crawlee...'
+    pending: 'Analyzing page...'
   }
 }
 

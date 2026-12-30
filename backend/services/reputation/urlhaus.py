@@ -1,3 +1,5 @@
+from schemas.api import APIStatus as S
+from services.common.outcomes import mark_failure, http_failure, json_object, object_value, array_value, optional_text
 import os
 import requests
 from datetime import datetime, timezone
@@ -17,7 +19,7 @@ def _fetch(domain):
     }
     token = os.getenv("URLHAUS_API_KEY")
     if not token:
-        return {**result, "status": "error", "error": "URLhaus API key not configured"}
+        return mark_failure({**result, "status": "error"}, S.UNAVAILABLE, "NOT_CONFIGURED", "URLhaus API key not configured")
 
     try:
         response = provider_http.post(
@@ -28,25 +30,24 @@ def _fetch(domain):
             allow_redirects=False
         )
         if response.status_code == 429:
-            return {**result, "status": "rate_limited", "error": "URLhaus quota reached"}
+            return mark_failure({**result, "status": "rate_limited"}, S.RATE_LIMITED, "PROVIDER_RATE_LIMIT", "URLhaus quota reached")
         if response.status_code in (401, 403):
-            return {**result, "status": "error", "error": "URLhaus API access denied"}
+            return mark_failure({**result, "status": "error"}, S.BLOCKED, "PROVIDER_ACCESS_DENIED", "URLhaus API access denied")
         if response.status_code != 200:
-            return {**result, "status": "error", "error": f"URLhaus returned HTTP {response.status_code}"}
+            return mark_failure({**result, "status": "error"}, http_failure(response.status_code), "PROVIDER_HTTP_ERROR", f"URLhaus returned HTTP {response.status_code}")
 
-        data = response.json()
+        data = json_object(response)
         query_status = data.get("query_status")
         if query_status == "no_results":
             return {**result, "status": "no_data", "url_count": 0, "urls": []}
         if query_status != "ok":
-            return {**result, "status": "error", "error": f"URLhaus lookup failed: {query_status}"}
+            return mark_failure({**result, "status": "error"}, S.UNAVAILABLE, "PROVIDER_REJECTED", "URLhaus could not complete the lookup")
 
         urls = []
-        for item in (data.get("urls") or [])[:100]:
-            if not isinstance(item, dict):
-                continue
+        for item in array_value(data.get("urls", []) if data.get("urls") is not None else [])[:100]:
+            object_value(item)
             # Render indicators as inert, defanged text.
-            url = str(item.get("url") or "").replace("http://", "hxxp://").replace("https://", "hxxps://").replace(".", "[.]")
+            url = (optional_text(item.get("url")) or "").replace("http://", "hxxp://").replace("https://", "hxxps://").replace(".", "[.]")
             urls.append({
                 "id": item.get("id"),
                 "url": url,
@@ -68,8 +69,10 @@ def _fetch(domain):
             "blacklists": data.get("blacklists") or {},
             "urls": urls
         }
-    except (requests.RequestException, ValueError, TypeError, AttributeError, KeyError):
-        return {**result, "status": "error", "error": "URLhaus lookup failed"}
+    except requests.RequestException:
+        return mark_failure({**result, "status": "error"}, S.UNAVAILABLE, "PROVIDER_CONNECTION", "URLhaus lookup failed")
+    except (ValueError, TypeError, AttributeError, KeyError):
+        return mark_failure({**result, "status": "error"}, S.ERROR, "INVALID_PROVIDER_RESPONSE", "URLhaus returned an invalid response")
 
 
 def get_urlhaus_reputation(domain: str, refresh: bool = False):

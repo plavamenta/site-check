@@ -1,3 +1,4 @@
+import { useAnalysisError } from '../../hooks/useAnalysisError'
 import { useCheckAllStep } from '../../hooks/useCheckAll'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import { useEffect, useRef, useState } from 'react'
@@ -16,9 +17,9 @@ const responseHeaders = ['allow', 'access-control-allow-origin', 'access-control
 
 export default function CORSPreflight({ domain, targetURL, report, onReport }) {
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState(null)
+  const [error, setError, failure] = useAnalysisError()
   useCheckAllStep('preflight', () => check(), { retry: () => check(true), busy: pending })
-  useAnalysisCheck('server-side', 'preflight', report, { loading: pending, error })
+  useAnalysisCheck('server-side', 'preflight', report, { loading: pending, error, failure })
   const active = useRef(null)
   useEffect(() => () => active.current?.abort(), [])
   async function check(refresh = false) {
@@ -26,7 +27,7 @@ export default function CORSPreflight({ domain, targetURL, report, onReport }) {
     setError(null)
     let target
     try { target = validateTargetURL(targetURL, domain) }
-    catch (err) { setError(err.message); return }
+    catch (err) { setError(err); return }
     const controller = new AbortController()
     active.current = controller
     setPending(true)
@@ -37,7 +38,7 @@ export default function CORSPreflight({ domain, targetURL, report, onReport }) {
         { signal: controller.signal, keepReport: true, errorMessage: 'OPTIONS check failed' })
       if (!controller.signal.aborted) onReport(data)
     } catch (err) {
-      if (!controller.signal.aborted) setError(err.message)
+      if (!controller.signal.aborted) setError(err)
     } finally {
       if (active.current === controller) active.current = null
       if (!controller.signal.aborted) setPending(false)

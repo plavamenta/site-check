@@ -58,18 +58,18 @@ function ReportStatus({ report }) {
 }
 
 function ClientSideDashboard({ domain }) {
-  const { report, loading, error, targetURL, changeTarget, analyzePage } = useClientSideAnalysis(domain)
+  const { report, loading, error, failure, targetURL, changeTarget, analyzePage } = useClientSideAnalysis(domain)
 
   const batch = useCheckAll()
   useCheckAllStep('html', () => analyzePage(), { retry: () => analyzePage(true), busy: loading })
-  useWebSectionCheck('client-side', 'html', report, { loading, error })
-  useWebSectionCheck('client-side', 'dependencies', report, { loading, error })
-  useWebSectionCheck('client-side', 'resources', report, { loading, error })
-  useWebSectionCheck('client-side', 'forms', report, { loading, error })
-  useWebSectionCheck('client-side', 'iframes', report, { loading, error })
-  useWebSectionCheck('client-side', 'websockets', report, { loading, error })
-  useWebSectionCheck('client-side', 'tracking', report, { loading, error })
-  useWebSectionCheck('client-side', 'redirects', report, { loading, error })
+  useWebSectionCheck('client-side', 'html', report, { loading, error, failure, target: report?.api?.target || targetURL })
+  useWebSectionCheck('client-side', 'dependencies', report, { loading, error, failure, target: report?.api?.target || targetURL })
+  useWebSectionCheck('client-side', 'resources', report, { loading, error, failure, target: report?.api?.target || targetURL })
+  useWebSectionCheck('client-side', 'forms', report, { loading, error, failure, target: report?.api?.target || targetURL })
+  useWebSectionCheck('client-side', 'iframes', report, { loading, error, failure, target: report?.api?.target || targetURL })
+  useWebSectionCheck('client-side', 'websockets', report, { loading, error, failure, target: report?.api?.target || targetURL })
+  useWebSectionCheck('client-side', 'tracking', report, { loading, error, failure, target: report?.api?.target || targetURL })
+  useWebSectionCheck('client-side', 'redirects', report, { loading, error, failure, target: report?.api?.target || targetURL })
   return (
     <div className="client-side-page">
 

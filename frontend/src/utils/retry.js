@@ -15,7 +15,7 @@ const FALLBACK = {
 export function statusReason(status, { report, error } = {}) {
   if (!needsRetry(status)) return null
   const api = report?.api
-  const text = [error, api?.error?.message, report?.error?.message, report?.error,
+  const text = [error?.message, error, api?.error?.message, report?.error?.message, report?.error,
     api?.warnings?.[0], report?.warnings?.[0], report?.note]
     .find(value => typeof value === 'string' && value.trim())
   if (text) return /[.!?]$/.test(text.trim()) ? text.trim() : text.trim() + '.'

@@ -1,8 +1,9 @@
+import { useAnalysisError } from './useAnalysisError'
 import { useState } from 'react'
 import { useLocation } from 'react-router'
 import { useReportHydration, useReportTarget } from './useReportTransfer'
 import { targetRequest } from '../utils/reportTransfer'
-import { apiRequest } from '../api/client'
+import { apiRequest, ApiError } from '../api/client'
 import { getInitialTargetURL } from '../utils/analysisTarget'
 
 import { validateTargetURL } from '../utils/validateServerTarget'
@@ -12,10 +13,12 @@ export function useServerSecurity(domain) {
   const { state } = useLocation()
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState(null)
+  const [error, setError, failure] = useAnalysisError()
   const [targetURL, setTargetURL] = useState(() => getInitialTargetURL(domain, state?.initialTargetURL))
 
-  useReportTarget(domain, '/api/server-side/headers/', setTargetURL, loading)
+  useReportTarget(domain, ['/api/server-side/headers/', '/api/server-side/cors/', '/api/server-side/cors-preflight/'], value => {
+    if (value !== targetURL) { setTargetURL(value); setResult(null); setError(null) }
+  }, loading)
   useReportHydration([targetRequest('/api/server-side/headers/', domain, targetURL)], ([data]) => { if (data?.requested_path && data?.requested_scheme) { setResult(data); setError(null) } }, loading)
 
   async function checkSecurity(refresh = false) {
@@ -28,7 +31,7 @@ export function useServerSecurity(domain) {
     try {
       target = validateTargetURL(targetURL, domain)
     } catch (err) {
-      setError(err.message)
+      setError(err)
       return
     }
 
@@ -49,13 +52,15 @@ export function useServerSecurity(domain) {
         { keepReport: true, errorMessage: 'Server-side security check failed' }
       )
 
-      if (data.error) {
-        throw new Error(data.error)
+      if (data.error && !data.api?.error) throw new Error(data.error)
+      if (data.api?.error && !data.requested_path) {
+        setError(new ApiError(data.api.error.message, { apiStatus: data.api.status, code: data.api.error.code }))
+        return
       }
 
       setResult(data)
     } catch (err) {
-      setError(err.message)
+      setError(err)
     } finally {
       setLoading(false)
     }
@@ -67,5 +72,5 @@ export function useServerSecurity(domain) {
     setError(null)
   }
 
-  return { result, loading, error, targetURL, setTargetURL: changeTarget, checkSecurity }
+  return { result, loading, error, failure, targetURL, setTargetURL: changeTarget, checkSecurity }
 }
