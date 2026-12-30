@@ -16,6 +16,12 @@ from services.server_side.http_client import (
 from services.server_side.document_connection import connect_document
 
 
+class UnexpectedContentType(ContentUnavailable):
+    def __init__(self, content_type):
+        super().__init__("Unexpected document content type")
+        self.content_type = content_type
+
+
 def normalize_target(hostname, url):
     """Allow HTTP or HTTPS only on the original hostname and default port."""
     if not is_valid_hostname(hostname):
@@ -121,7 +127,7 @@ def fetch_document(hostname, url, limit, media_types):
         ).split(";", 1)[0].strip().lower()
 
         if content_type not in media_types:
-            raise ContentUnavailable("Unexpected document content type")
+            raise UnexpectedContentType(content_type)
 
         encoding = response.getheader(
             "Content-Encoding", "identity"
@@ -143,9 +149,15 @@ def load_robots_policy(hostname, scheme):
     visited = {url}
 
     for hop in range(MAX_REDIRECTS + 1):
-        status, body, truncated, location = fetch_document(
-            hostname, url, ROBOTS_LIMIT, ("text/plain",)
-        )
+        try:
+            status, body, truncated, location = fetch_document(
+                hostname, url, ROBOTS_LIMIT, ("text/plain",)
+            )
+        except UnexpectedContentType as error:
+            # An HTML page served for /robots.txt (a catch-all route) has no rules.
+            if error.content_type in ("text/html", "application/xhtml+xml"):
+                return None
+            raise
 
         if status in REDIRECT_CODES:
             if hop == MAX_REDIRECTS:
@@ -159,7 +171,9 @@ def load_robots_policy(hostname, scheme):
             url = target
             continue
 
-        if status in (404, 410):
+        # RFC 9309: a client error means there is no policy. 429 asks us to
+        # slow down and 5xx means the policy is unknown, so both still block.
+        if 400 <= status < 500 and status != 429:
             return None
 
         if status != 200 or body is None or truncated:
