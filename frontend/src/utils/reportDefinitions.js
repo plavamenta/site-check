@@ -29,18 +29,22 @@ const providers = (route, c) => '/api/reputation/' + route + '/' + enc(c.domain)
 
 const row = (id, label, url, project, options = {}) => ({ id, label, url, project, ...options })
 const ipRow = (id, label, prefix, project, options = {}) => row(id, label, null, project, { ipPrefix: prefix, ...options })
-const certs = r => ({ endpoints: array(r.endpoints).map(e => ({ ip: e.ip, ssl: pick(e.ssl, ['valid', 'certificate_present', 'issuer', 'subject', 'expiration_date', 'issued_date', 'fingerprint_sha256', 'expired', 'days_remaining', 'san', 'tls_version', 'cipher']) })) })
-const network = fields('domain', 'ipv4', 'ipv6', 'public_addresses', 'hosting', 'dns_address_status', 'endpoints')
-const rep = fields('status', 'kind', 'target', 'ip', 'final_url', 'categories', 'tags', 'engines', 'stats', 'total_engines', 'last_analysis_at', 'last_analysis_date', 'last_reported_at', 'provider_status', 'latest_event_at', 'abuse_confidence_score', 'total_reports', 'url_count', 'total_scans', 'malicious_count', 'returned_count', 'event_at', 'last_analysis_date', 'last_reported_at', 'last_seen', 'first_seen', 'related_indicators', 'iocs', 'results', 'urls', 'scans', 'total_capped', 'online_count', 'offline_count', 'not_flagged_count', 'unknown_count', 'last_analysis_stats', 'country', 'isp', 'usage_type', 'is_tor', 'is_whitelisted')
+const certs = r => ({ endpoints: array(r.endpoints).map(e => ({ ip: e.ip, ...pick(e, ['ip_version', 'sources']), ssl: pick(e.ssl, ['status', 'valid', 'certificate_present', 'connected_ip', 'subject', 'subject_dn', 'issuer', 'issuer_dn', 'valid_from', 'expiration_date', 'days_remaining', 'expired', 'not_yet_valid', 'self_issued', 'alternative_names', 'serial_number', 'signature_algorithm', 'fingerprint_sha256', 'tls_version', 'cipher', 'metadata_verified', 'metadata_error', 'verification_code', 'verification_reason', 'verification_error', 'error']) })) })
+const network = fields('domain', 'ipv4', 'ipv6', 'public_addresses', 'hosting', 'dns_address_status', 'endpoints', 'tls_summary', 'total_ips', 'analyzed_ips', 'analysis_limit', 'truncated')
+const rep = fields('status', 'kind', 'target', 'indicator', 'ip', 'provider_status', 'reputation', 'votes', 'categories', 'tags', 'engines', 'stats', 'total_engines', 'last_analysis_date', 'final_url',
+  'abuse_confidence_score', 'total_reports', 'distinct_reporters', 'reporting_days', 'reports', 'last_reported_at', 'country', 'isp', 'usage_type', 'is_tor', 'is_whitelisted',
+  'urls', 'url_count', 'online_count', 'offline_count', 'unknown_count', 'blacklists', 'first_seen',
+  'scans', 'latest_scan', 'total_scans', 'total_capped', 'malicious_count', 'not_flagged_count', 'returned_count', 'search_date_limit_days', 'iocs', 'skipped_count', 'truncated')
 const headers = r => ({
-  ...pick(r, ['http_status', 'response_scheme', 'requested_path', 'requested_scheme', 'url', 'connected_ip', 'summary', 'analysis_warning']),
-  security_headers: array(r.security_headers).map(h => pick(h, ['name', 'status', 'findings', 'policies'])),
-  cookies: array(r.cookie_security?.cookies).map(c => pick(c, ['name', 'domain', 'path', 'status', 'secure', 'http_only', 'same_site', 'expired', 'findings', 'prefix', 'prefix_status', 'prefix_requirements_missing', 'partitioned', 'expiry_source', 'duplicate_attributes', 'path_source'])),
+  ...pick(r, ['http_status', 'response_scheme', 'requested_path', 'requested_scheme', 'url', 'connected_ip', 'access_status', 'is_redirect', 'summary', 'analysis_warning']),
+  security_headers: array(r.security_headers).map(h => pick(h, ['name', 'status', 'assessment', 'description', 'findings', 'policies'])),
+  cookies: array(r.cookie_security?.cookies).map(c => pick(c, ['name', 'domain', 'path', 'status', 'secure', 'http_only', 'same_site', 'expired', 'findings', 'recommendations', 'type', 'purpose', 'host_only', 'domain_matches_host', 'https_response', 'expires', 'max_age', 'invalid_expires', 'invalid_max_age', 'invalid_path', 'path_explicit_root', 'prefix', 'prefix_status', 'prefix_requirements_missing', 'partitioned', 'expiry_source', 'duplicate_attributes', 'path_source'])),
+  unparsed_count: r.cookie_security?.unparsed_count,
   blocked_response: r.blocked_response_headers ? '403 headers observed; not evaluated as normal-page headers' : undefined,
   findings: buildSecurityFindings(r).filter(f => ['headers', 'cookies'].includes(f.panel))
 })
-const scriptEvidence = r => ({ summary: r.summary, scripts: array(r.scripts).map(s => pick(s, ['index', 'kind', 'script_type', 'scope', 'hostname', 'url', 'final_url', 'sha256', 'size_bytes', 'status', 'reason', 'occurrences'])) })
-const html = (...keys) => r => ({ ...pick(r, ['page_url', 'http_status', 'truncated']), ...pick(r, keys) })
+const scriptEvidence = r => ({ ...pick(r, ['page_url', 'http_status', 'include_third_party', 'truncated', 'summary']), scripts: array(r.scripts).map(s => pick(s, ['index', 'kind', 'script_type', 'scope', 'hostname', 'url', 'final_url', 'sha256', 'hash_basis', 'size_bytes', 'status', 'reason', 'occurrences'])) })
+const html = (...keys) => r => ({ ...pick(r, ['page_url', 'http_status', 'final_protocol', 'redirect_count', 'https_downgrade', 'truncated', 'note']), ...pick(r, keys) })
 const aggregate = (r, key) => ({ [key]: r[key],
   ...(['ast', 'obfuscation', 'local_network', 'yara', 'ioc'].includes(key) ? { scripts: array(r.scripts).map(script => ({ ...pick(script, ['index', 'sha256', 'url', 'scope', 'status']), [key]: script[key] })) } : {})
 })
@@ -50,13 +54,13 @@ const group = (tab, label, items) => ({ tab, label, items: items.map(item => ({ 
 // fetched once, then projected into the selected sections only.
 export const REPORT_GROUPS = [
   group('general', 'Domain Intelligence', [
-    row('registration', 'Domain registration', urls.domain, r => ({ registration: pick(r.registration, ['registered_domain', 'registrar', 'registration_date', 'expiration_date', 'updated_date', 'last_updated', 'domain_age', 'registration_source', 'status', 'error']) })),
+    row('registration', 'Domain registration', urls.domain, r => ({ registration: pick(r.registration, ['registered_domain', 'registrar', 'registration_date', 'expiration_date', 'last_updated', 'domain_age', 'domain_status', 'registration_source', 'rdap_server', 'whois_server', 'error']) })),
     row('tls', 'TLS certificates', urls.domain, certs),
-    row('ct', 'Certificate Transparency', c => urls.domain(c) + '/certificate-history', fields('summary', 'certificates', 'total_observed', 'unique_names', 'unique_issuers', 'queries_completed', 'queries_expected', 'truncated')),
+    row('ct', 'Certificate Transparency', c => urls.domain(c) + '/certificate-history', fields('certificates', 'total_observed', 'unique_names', 'unique_issuers', 'queries_completed', 'queries_expected', 'truncated')),
     row('dns-comparison', 'DNS resolver comparison', c => domainRoute('dns-comparison', c), fields('domain', 'resolvers', 'unique_ipv4', 'unique_ipv6', 'different_responses')),
     row('dns', 'DNS records', c => domainRoute('dns-records', c), fields('resolver_name', 'records')),
-    row('history', 'DNS history', c => urls.domain(c) + '/dns-history', fields('summary', 'resolutions', 'records', 'total_returned', 'provider_total', 'unique_ips', 'potentially_truncated', 'malformed_count')),
-    row('dns-security', 'DNS security', c => domainRoute('dns-security', c), fields('dnssec', 'spf', 'dmarc', 'dkim', 'caa', 'mx', 'summary', 'findings', 'records', 'status'))
+    row('history', 'DNS history', c => urls.domain(c) + '/dns-history', fields('resolutions', 'total_returned', 'provider_total', 'unique_ips', 'potentially_truncated', 'malformed_count')),
+    row('dns-security', 'DNS security', c => domainRoute('dns-security', c), fields('dnssec', 'spf', 'dmarc', 'dkim', 'caa', 'mx'))
   ]),
   group('discovery', 'Infrastructure Discovery', [
     row('addresses', 'Public IP discovery', urls.addresses, fields('public_addresses', 'resolution_status')),
@@ -64,16 +68,16 @@ export const REPORT_GROUPS = [
     row('verification', 'DNS verification', null, fields('requested_limit', 'attempted_count', 'total_checked', 'results'), { operation: 'verify' }),
     row('wildcard', 'Wildcard DNS', c => scopedRoute('wildcard-dns', c), fields('status', 'signature', 'resolvers', 'note')),
     row('cname', 'CNAME inspection', null, fields('hostname', 'status', 'cname_chain', 'terminal', 'resolvers', 'severity', 'note'), { operation: 'cname' }),
-    ipRow('reverse', 'Reverse IP (first page)', '/api/reverse-ip/', fields('ip', 'total_found', 'total_records', 'domains', 'resolutions', 'potentially_truncated')),
-    row('storage-dns', 'Cloud storage DNS', c => scopedRoute('cloud-storage', c), fields('hostname', 'status', 'providers', 'results', 'findings', 'references', 'cname_chain', 'http_status', 'truncated', 'note')),
-    row('storage-content', 'Cloud storage content', c => scopedRoute('cloud-storage', c) + '/content', fields('hostname', 'status', 'providers', 'results', 'references', 'findings', 'cname_chain', 'http_status', 'truncated', 'note'))
+    ipRow('reverse', 'Reverse IP (first page)', '/api/reverse-ip/', fields('ip', 'total_found', 'total_records', 'domains', 'resolutions', 'potentially_truncated', 'skipped_records')),
+    row('storage-dns', 'Cloud storage DNS', c => scopedRoute('cloud-storage', c), fields('hostname', 'status', 'access_status', 'references', 'cname_chain', 'note')),
+    row('storage-content', 'Cloud storage content', c => scopedRoute('cloud-storage', c) + '/content', fields('hostname', 'status', 'access_status', 'references', 'http_status', 'redirect_count', 'truncated', 'note'))
   ]),
   group('network', 'Network Intelligence', [
     row('base', 'Network & IP details', urls.scoped, network),
     row('mapping', 'Infrastructure mapping (collected DNS evidence)', null, null, { operation: 'mapping' }),
-    ipRow('bgp', 'BGP routing', '/api/network/bgp/', fields('ip', 'asn', 'origin_asns', 'prefix', 'prefix_length', 'address_family', 'address_count', 'announced', 'status', 'routes', 'routing', 'holder', 'country')),
-    ipRow('hosting', 'IP hosting enrichment', '/api/network/hosting/', fields('ip', 'asn', 'provider', 'as_name', 'as_domain', 'country', 'country_code', 'continent', 'hosting', 'network', 'status')),
-    ipRow('privacy', 'IP privacy', '/api/ip-privacy/', fields('ip', 'proxy', 'vpn', 'tor', 'hosting', 'risk', 'type', 'provider', 'status', 'privacy', 'is_anonymous', 'residential_proxy', 'service'))
+    ipRow('bgp', 'BGP routing', '/api/network/bgp/', fields('ip', 'origin_asns', 'prefix', 'prefix_length', 'address_family', 'address_count', 'status')),
+    ipRow('hosting', 'IP hosting enrichment', '/api/network/hosting/', fields('ip', 'asn', 'provider')),
+    ipRow('privacy', 'IP privacy', '/api/ip-privacy/', fields('ip', 'proxy', 'vpn', 'tor', 'hosting', 'risk', 'confidence', 'is_anonymous', 'residential_proxy', 'service', 'first_seen', 'last_seen'))
   ]),
   group('reputation', 'Reputation', [
     row('virustotal-domain', 'VirusTotal domain', c => providers('virustotal', c), rep, { external: true }),
@@ -90,22 +94,22 @@ export const REPORT_GROUPS = [
     row('policies', 'Cache-Control & cross-origin policies', urls.headers, fields('response_policies')),
     row('information', 'Information disclosure & HTTP protocols', urls.headers, r => ({ response_insights: r.response_insights, findings: buildSecurityFindings(r).filter(f => f.panel === 'information') })),
     row('cors', 'GET CORS', c => page('cors', c), fields('status', 'probes', 'findings')),
-    row('preflight', 'OPTIONS / preflight (optional)', c => page('cors-preflight', c), fields('status', 'probes', 'findings'), { optional: true }),
-    row('preload', 'HSTS preload', c => domainRoute('server-side/hsts-preload', c), fields('status', 'preloaded', 'errors', 'warnings', 'domain')),
+    row('preflight', 'OPTIONS / preflight (optional)', c => page('cors-preflight', c), fields('status', 'origin', 'requested_method', 'requested_header', 'probes'), { optional: true }),
+    row('preload', 'HSTS preload', c => domainRoute('server-side/hsts-preload', c), fields('status', 'preloaded_domain', 'domain', 'error')),
     row('documents', 'Public web documents', c => domainRoute('server-side/public-documents', c), r => ({ documents: r.documents, findings: buildSecurityFindings(null, { documents: r }) })),
-    row('tls', 'TLS capabilities', c => domainRoute('server-side/tls-capabilities', c), r => ({ ...pick(r, ['connected_ip', 'versions', 'status']), findings: buildSecurityFindings(null, { tls: r }) }))
+    row('tls', 'TLS capabilities', c => domainRoute('server-side/tls-capabilities', c), r => ({ ...pick(r, ['connected_ip', 'port', 'versions', 'cipher_samples', 'status']), findings: buildSecurityFindings(null, { tls: r }) }))
   ]),
   group('client-side', 'Client-Side Analysis', [
     row('html', 'Scripts, inline events & SRI', urls.html, html('summary', 'scripts', 'event_handlers')),
-    row('dependencies', 'Third-party dependencies & library hints', urls.html, html('dependencies', 'libraries', 'library_hints', 'resource_inventory', 'summary')),
-    row('resources', 'External resources & mixed content', urls.html, html('external_hosts', 'mixed_content', 'resources', 'summary')),
+    row('dependencies', 'Third-party dependencies & library hints', urls.html, html('dependencies', 'libraries', 'summary')),
+    row('resources', 'External resources & mixed content', urls.html, html('external_hosts', 'mixed_content', 'summary')),
     row('forms', 'Forms & external actions', urls.html, html('forms', 'summary')),
     row('iframes', 'External iframes', urls.html, html('iframes')),
-    row('websockets', 'WebSocket references', urls.html, html('websockets', 'websocket_references')),
-    row('tracking', 'Tracking & analytics', urls.html, html('tracking', 'tracking_services')),
+    row('websockets', 'WebSocket references', urls.html, html('websockets')),
+    row('tracking', 'Tracking & analytics', urls.html, html('tracking')),
     row('redirects', 'Client-side redirects', urls.html, html('meta_refresh')),
     row('resource-intelligence', 'Resource integrity, monitoring & worker references', c => '/api/client-side/resources/' + enc(c.domain) + '?' + c.query,
-      fields('page_url', 'include_third_party', 'inventory_complete', 'summary', 'scripts', 'external_resources', 'dependencies', 'advisories', 'service_workers', 'service_worker_status'), { optional: true })
+      fields('page_url', 'http_status', 'include_third_party', 'inventory_complete', 'summary', 'scripts', 'external_resources', 'dependencies', 'advisories', 'service_workers', 'service_worker_status'), { optional: true })
   ]),
   group('threat-hunting', 'Script Threat Hunting', [
     row('inventory', 'Script inventory & SHA-256', urls.scripts, scriptEvidence),
@@ -119,8 +123,13 @@ export const REPORT_GROUPS = [
   ])
 ]
 export const ALL_REPORT_ITEMS = REPORT_GROUPS.flatMap(g => g.items).map(item => ({ ...item, key: item.tab + ':' + item.id }))
+// A few fast checks of the domain and the page. No reputation provider is
+// contacted; these sections share four backend requests.
+export const QUICK_SCAN = ['general:registration', 'general:tls', 'general:dns-security',
+  'server-side:headers', 'server-side:redirects', 'server-side:policies', 'server-side:information',
+  ...ALL_REPORT_ITEMS.filter(i => i.tab === 'client-side' && !i.optional).map(i => i.key)]
 export const TEMPLATES = {
-  'Quick Security Assessment': ['general:registration', 'general:tls', 'general:dns-security', 'server-side:headers', 'server-side:redirects', 'client-side:html', 'client-side:forms'],
+  'Quick Security Assessment': QUICK_SCAN,
   'Infrastructure Reconnaissance': ALL_REPORT_ITEMS.filter(i => ['general', 'discovery', 'network'].includes(i.tab) && !i.optional).map(i => i.key),
   'Threat Hunting Report': ALL_REPORT_ITEMS.filter(i => ['threat-hunting', 'client-side'].includes(i.tab) && !i.optional).map(i => i.key),
   'Full Website Assessment': ALL_REPORT_ITEMS.filter(i => !i.optional).map(i => i.key),
@@ -154,6 +163,22 @@ export function safeEvidence(value, depth = 0, largeDiscovery = false) {
 }
 
 export const usable = r => ['ok', 'partial', 'no_data'].includes(r?.api?.status)
+// Say why a section of a shared response is empty, when the backend says so.
+function sectionReason(item, raw) {
+  if (item.key === 'general:registration') return raw.registration?.error && 'Registration lookup: ' + raw.registration.error
+  if (item.key === 'general:tls') return array(raw.endpoints).map(e => e.ssl?.error).find(Boolean) || 'No certificate could be read from the sampled addresses.'
+  return null
+}
+function registrationStatus(registration) {
+  if (registration?.error) return 'unavailable'
+  return registration?.registration_date || registration?.expiration_date || registration?.registrar ? 'ok' : 'unavailable'
+}
+export function tlsStatus(endpoints) {
+  const all = array(endpoints)
+  const certificates = all.filter(e => e.ssl?.certificate_present || e.ssl?.fingerprint_sha256 || e.ssl?.expiration_date)
+  if (!certificates.length) return 'unavailable'
+  return certificates.length === all.length && certificates.every(e => typeof e.ssl.valid === 'boolean') ? 'ok' : 'partial'
+}
 export function projectResult(item, raw, reused = false) {
   const api = raw.api
   let data = safeEvidence(item.project(raw), 0, item.operation === 'subdomains')
@@ -162,14 +187,17 @@ export function projectResult(item, raw, reused = false) {
     data.details = Object.fromEntries(data.subdomains.map(name => [name, safeEvidence(array(raw.details?.[name]))]))
   }
   let status = api.status
-  const warnings = [...api.warnings]
+  let warnings = [...api.warnings]
   const nestedKey = ({ 'local-network': 'local_network', 'static-analysis': 'ast', obfuscation: 'obfuscation', yara: 'yara', 'threat-findings': 'threat_findings', 'ioc-extraction': 'ioc' })[item.id]
   if (item.tab === 'threat-hunting' && nestedKey && usable(raw)) {
     const inner = raw[nestedKey]?.status
     if (['ok', 'partial', 'no_data', 'unavailable', 'blocked', 'rate_limited', 'error'].includes(inner)) status = inner === 'ok' && api.status === 'partial' ? 'partial' : inner
   }
-  if (item.tab === 'general' && item.id === 'registration' && usable(raw) && raw.registration?.error) status = 'unavailable'
-  if (item.tab === 'general' && item.id === 'tls' && usable(raw) && !array(raw.endpoints).some(e => e.ssl?.certificate_present || e.ssl?.fingerprint_sha256 || e.ssl?.expiration_date)) status = 'unavailable'
+  if (item.tab === 'general' && ['registration', 'tls'].includes(item.id) && usable(raw)) {
+    status = item.id === 'registration' ? registrationStatus(raw.registration) : tlsStatus(raw.endpoints)
+    // Warnings about other lookups in the same response do not describe this section.
+    warnings = status === 'ok' ? [] : warnings
+  }
   if (item.tab === 'client-side' || item.tab === 'server-side') {
     status = webSectionStatus(item.tab, item.id, raw)
   }
@@ -181,7 +209,7 @@ export function projectResult(item, raw, reused = false) {
   if (item.operation === 'subdomains' && !usable(raw)) data = {}
   // Preserve the provider envelope even if a section projection lacks data.
   const error = ['unavailable','blocked','rate_limited','error','cancelled'].includes(status)
-    ? api.error || { code: 'SECTION_UNAVAILABLE', message: 'Selected evidence unavailable.' } : null
+    ? api.error || { code: 'SECTION_UNAVAILABLE', message: sectionReason(item, raw) || 'Selected evidence unavailable.' } : null
   return { key: item.key, tab: item.tab, label: item.label, status, target: safeEvidence(api.target), source: api.source,
     checked_at: api.checked_at, cached: api.cached, reused, provider_status: api.status, warnings: safeEvidence(warnings),
     error: safeEvidence(error), data }

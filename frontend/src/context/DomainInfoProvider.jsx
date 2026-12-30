@@ -9,13 +9,22 @@ export default function DomainInfoProvider({ domain, children }) {
   const imported = useTransferredResponse('/api/domain/' + encodeURIComponent(domain))
   const [requested, setRequested] = useState(false)
   const [result, setResult] = useState(null)
+  // `replaces` is the report response that was current when retry was pressed;
+  // a later report takes precedence over the retried lookup again.
+  const [attempt, setAttempt] = useState({ count: 0, replaces: null })
+  const [finished, setFinished] = useState(0)
 
   const ensureLoaded = useCallback(() => {
     setRequested(true)
   }, [])
+  const retry = useCallback(() => {
+    setRequested(true)
+    setAttempt(previous => ({ count: previous.count + 1, replaces: imported }))
+  }, [imported])
+  const fromReport = imported && imported !== attempt.replaces
 
   useEffect(() => {
-    if (!requested || !domain || imported) return
+    if (!requested || !domain || fromReport) return
 
     const controller = new AbortController()
 
@@ -31,10 +40,13 @@ export default function DomainInfoProvider({ domain, children }) {
 
         if (!controller.signal.aborted) {
           setResult({ domain, data })
+          setFinished(attempt.count)
         }
       } catch (err) {
         if (!controller.signal.aborted && err.name !== 'AbortError') {
-          setResult({ domain, error: err.message })
+          // A failed retry keeps whatever was already observed.
+          setResult(previous => ({ domain, data: attempt.replaces || (previous?.domain === domain ? previous.data : undefined), error: err.message }))
+          setFinished(attempt.count)
         }
       }
     }
@@ -42,17 +54,19 @@ export default function DomainInfoProvider({ domain, children }) {
     fetchDomainInfo()
 
     return () => controller.abort()
-  }, [domain, requested, imported])
+  }, [domain, requested, fromReport, attempt])
 
-  const current = imported ? { domain, data: imported } : result?.domain === domain ? result : null
+  const current = fromReport ? { domain, data: imported } : result?.domain === domain ? result : null
+  const retrying = !fromReport && attempt.count > finished
 
   return (
     <DomainInfoContext.Provider
       value={{
-        data: current?.data,
-        loading: !current,
-        error: current?.error,
-        ensureLoaded
+        data: current?.data ?? (retrying ? attempt.replaces ?? undefined : undefined),
+        loading: !current || retrying,
+        error: retrying ? undefined : current?.error,
+        ensureLoaded,
+        retry
       }}
     >
       {children}

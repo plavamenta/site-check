@@ -51,7 +51,7 @@ function HuntingWorkspace({ domain }) {
   const yara = report?.yara
   const threatFindings = report?.threat_findings
   const ioc = report?.ioc
-  useCheckAllStep('inventory', () => collect(), { busy: loading })
+  useCheckAllStep('inventory', () => collect(), { retry: () => collect(true), busy: loading })
   useAnalysisCheck('threat-hunting', 'inventory', report, {
     status: summary && !loading && !error ? (report.truncated || summary.not_collected ? 'partial' : summary.discovered ? 'observed' : 'no_data') : reportStatus(report, { loading, error }),
     detail: summary ? summary.collected + ' / ' + summary.discovered + ' references collected' : null })

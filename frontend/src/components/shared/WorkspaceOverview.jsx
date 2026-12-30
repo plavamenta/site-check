@@ -2,7 +2,8 @@ import StatusMark from './StatusMark'
 import { CheckAllButton, CheckAllStatus } from './CheckAllControls'
 import { TAB_ACCENTS, coverageAccent, metricAccent } from '../../utils/overviewAccents'
 import { useTabAnalysis, useOverviewEvidence } from '../../hooks/useAnalysisStatus'
-import { STATUS_LABELS } from '../../utils/analysisStatus'
+import { STATUS_LABELS, startedLabel } from '../../utils/analysisStatus'
+import RetryNotice from './RetryNotice'
 import { formatDateTime } from '../../utils/formatters'
 import { ExportButtons } from './ExportButtons'
 import AnalysisState from './AnalysisState'
@@ -15,7 +16,7 @@ export function LastAnalysis({ value }) {
 
 export default function WorkspaceOverview({ tab, title, metrics = [], findings: localFindings = [], target, notice, noFindingsMessage, checkDisabled = false }) {
   const state = useTabAnalysis(tab)
-  const findings = [...localFindings, ...state.coverage.flatMap(row => JSON.parse(row.findingsJSON || "[]"))]
+  const findings = [...localFindings, ...state.coverage.flatMap(row => JSON.parse(row.findingsJSON || "[]").map(f => ({ ...f, check: row.id })))]
   const cards = metrics.length ? metrics : [
     { label: 'Observed checks', value: state.attempted ? state.observed : null },
     { label: 'Incomplete checks', value: state.attempted ? state.incomplete : null },
@@ -23,7 +24,7 @@ export default function WorkspaceOverview({ tab, title, metrics = [], findings: 
     { label: 'Running checks', value: state.attempted ? state.pending : null }
   ]
   useOverviewEvidence(tab, { target, metrics: cards, findings, checkedAt: state.lastChecked })
-  const exportable = state.observed > 0 || findings.length > 0 || (state.coverage.some(row => row.status === 'partial') && metrics.some(card => card.value != null))
+  const exportable = state.observed > 0 || state.started > 0 || findings.length > 0 || (state.coverage.some(row => row.status === 'partial') && metrics.some(card => card.value != null))
   const report = { scope: tab, target, checked_at: state.lastChecked, metrics: cards,
     coverage: state.coverage.map(row => ({ id: row.id, label: row.label, status: row.status, checkedAt: row.checkedAt, detail: row.detail })), findings }
   const rows = [['Section', 'Status', 'Observation', 'Details'],
@@ -33,7 +34,7 @@ export default function WorkspaceOverview({ tab, title, metrics = [], findings: 
   return <section className="panel workspace-overview" data-tab={tab} style={{ '--overview-accent': TAB_ACCENTS[tab] }}>
     <div className="workspace-overview-heading">
       <h3>{title}</h3>
-      <StatusMark status={state.status} />
+      <StatusMark status={state.status} label={startedLabel(state)} />
     </div>
     <LastAnalysis value={state.lastChecked} />
     <div className="sitecheck-severity-grid workspace-metrics">
@@ -52,7 +53,7 @@ export default function WorkspaceOverview({ tab, title, metrics = [], findings: 
     </table></div> : state.status === 'checking' ? <AnalysisState kind="loading">Analysis in progress…</AnalysisState>
       : <AnalysisState>{state.status === 'not_available' ? 'This analysis is not implemented yet.'
         : !state.attempted ? 'Run a check to collect observations.'
-        : state.status === 'partial' ? 'Analysis is incomplete. Review coverage below.' : state.observed ? (noFindingsMessage || 'No additional findings in the collected checks. This does not establish safety.')
+        : state.status === 'partial' ? 'Analysis is incomplete. Review coverage below.' : state.status === 'started' ? 'Not every check has run yet. Review coverage below.' : state.observed ? (noFindingsMessage || 'No additional findings in the collected checks. This does not establish safety.')
         : 'No usable results yet. Review incomplete checks.'}</AnalysisState>}
     <h4>Analysis coverage <small className="data-source">{state.observed} / {state.total} sections completed</small></h4>
     <div className="sitecheck-coverage workspace-coverage">
@@ -64,6 +65,7 @@ export default function WorkspaceOverview({ tab, title, metrics = [], findings: 
           : <div className="workspace-coverage-tile" style={style} key={row.id}>{content}</div>
       })}
     </div>
+    <RetryNotice tab={tab} rows={state.coverage} />
     <ExportButtons name={(target || 'sitecheck') + '-' + tab + '-overview'} data={report} rows={rows} disabled={!exportable}
       action={<CheckAllButton disabled={checkDisabled} />} />
     <CheckAllStatus />

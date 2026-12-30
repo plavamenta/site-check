@@ -2,7 +2,7 @@ import { Link, NavLink, useOutlet, useParams, useLocation} from 'react-router'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import AnalysisStatusProvider from '../context/AnalysisStatusProvider'
 import { useAllAnalysisStatuses } from '../hooks/useAnalysisStatus'
-import { tabCoverage, summarizeChecks } from '../utils/analysisStatus'
+import { tabCoverage, summarizeChecks, startedLabel } from '../utils/analysisStatus'
 import DomainInfoProvider from '../context/DomainInfoProvider'
 import NetworkInventoryProvider from '../context/NetworkInventoryProvider'
 import ReportRunProvider from '../context/ReportRunProvider'
@@ -87,8 +87,8 @@ function PersistentOutlet({ activeTab }) {
 
 function StatusDot({ tab, checks }) {
   const coverage = tabCoverage(tab, checks[tab])
-  const { status } = summarizeChecks(coverage)
-  return <StatusMark status={status} iconOnly />
+  const summary = summarizeChecks(coverage)
+  return <StatusMark status={summary.status} label={startedLabel(summary)} iconOnly />
 }
 
 function DashboardNavigation({ activeTab, locationState }) {

@@ -25,15 +25,21 @@ import { DomainInfoContext } from '../hooks/useDomainInfo'
 
 function DiscoveryWorkspace({ domain }) {
 
-  const imported = useTransferredResponse('/api/discovery/' + encodeURIComponent(domain))
+  const reportAddresses = useTransferredResponse('/api/discovery/' + encodeURIComponent(domain))
   const [result, setResult] = useState(null)
+  const [attempt, setAttempt] = useState({ count: 0, replaces: null })
+  const imported = reportAddresses !== attempt.replaces ? reportAddresses : null
+  function retryAddresses() {
+    setResult(null)
+    setAttempt(previous => ({ count: previous.count + 1, replaces: reportAddresses }))
+  }
   useEffect(() => {
     if (imported) return
     const controller = new AbortController()
 
     async function fetchAddresses() {
       try {
-        const data = await getDiscovery(domain, { signal: controller.signal })
+        const data = await getDiscovery(domain, { signal: controller.signal, refresh: attempt.count > 0 })
 
         if (!controller.signal.aborted) {
           setResult({ domain, data })
@@ -48,7 +54,7 @@ function DiscoveryWorkspace({ domain }) {
     fetchAddresses()
 
     return () => controller.abort()
-  }, [domain, imported])
+  }, [domain, imported, attempt])
 
   const current = imported ? { domain, data: imported } :
     result?.domain === domain
@@ -57,7 +63,7 @@ function DiscoveryWorkspace({ domain }) {
 
   const loading = !current
   const addresses = current?.data?.public_addresses || []
-  useCheckAllStep('addresses', null, { busy: loading, skipReason: current?.error })
+  useCheckAllStep('addresses', null, { retry: retryAddresses, busy: loading, skipReason: current?.error })
   useCheckAllStep('reverse', null, { enabled: Boolean(current?.error), skipReason: 'No successful public IP lookup' })
   const inventory = useNetworkInventory()
   const { discovery, manualHostnames, verification, cnameReports, discoverySources } = inventory

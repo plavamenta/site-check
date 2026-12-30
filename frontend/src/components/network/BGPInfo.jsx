@@ -1,7 +1,8 @@
 import { useCheckAll, useCheckAllStep } from '../../hooks/useCheckAll'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import AnalysisState from '../shared/AnalysisState'
-import { summarizeStoredReports } from '../../utils/analysisStatus'
+import { reportStatus, summarizeStoredReports } from '../../utils/analysisStatus'
+import { needsRetry } from '../../utils/retry'
 import { useEffect, useRef, useState } from 'react'
 import { useReportHydration } from '../../hooks/useReportTransfer'
 import { apiRequest } from '../../api/client'
@@ -32,7 +33,14 @@ function BGPInfo({
     const match = values.find(raw => raw?.ip && uniqueAddresses.includes(normalizeIP(raw.ip)))
     if (match) setSelectedIP(normalizeIP(match.ip))
   }, pending)
-  useCheckAllStep('bgp', () => checkRouting(), { busy: pending || domainLoading, skipReason: !currentIP ? 'No public IP available' : null })
+  // Retry goes to the address that failed, not merely the selected one.
+  const failedIP = uniqueAddresses.find(ip => reports[ip] && needsRetry(reportStatus(reports[ip].report, { error: reports[ip].error })))
+  function retryRouting() {
+    const ip = failedIP || currentIP
+    setSelectedIP(ip)
+    return checkRouting(ip)
+  }
+  useCheckAllStep('bgp', () => checkRouting(), { retry: failedIP ? retryRouting : null, busy: pending || domainLoading, skipReason: !currentIP ? 'No public IP available' : null })
 
   // Mapping rows already join root and DNS-verified subdomain names by
   // exact IP. Do not treat the BGP prefix as hostname ownership evidence.
@@ -48,7 +56,7 @@ function BGPInfo({
 
   const current = reports[currentIP]
   const report = current?.report
-  useAnalysisCheck('network', 'bgp', null, { ...summarizeStoredReports(Object.fromEntries(uniqueAddresses.map(ip => [ip, reports[ip]]))),
+  useAnalysisCheck('network', 'bgp', null, { ...summarizeStoredReports(Object.fromEntries(uniqueAddresses.map(ip => [ip, reports[ip] || undefined]))),
     ...(pending ? { status: 'checking' } : {}) })
   const enriched = hostingReports[currentIP]?.report
   const hosting = enriched && normalizeIP(enriched.ip) === currentIP && !enriched.error
@@ -59,10 +67,9 @@ function BGPInfo({
     requestRef.current = null
   }, [])
 
-  async function checkRouting() {
-    if (!currentIP || requestRef.current) return
+  async function checkRouting(ip = currentIP) {
+    if (!ip || requestRef.current) return
 
-    const ip = currentIP
     const controller = new AbortController()
     requestRef.current = controller
     setPending(true)

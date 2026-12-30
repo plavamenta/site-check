@@ -157,7 +157,7 @@ export function ProtocolAndHSTS({ domain, result, loading, onReport }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(null)
   useReportHydration(['/api/server-side/hsts-preload/' + encodeURIComponent(domain)], ([data]) => { if (data) { setPreload(data); setError(null) } }, pending)
-  useCheckAllStep('preload', () => checkPreload(), { busy: pending })
+  useCheckAllStep('preload', () => checkPreload(), { retry: () => checkPreload(true), busy: pending })
   useAnalysisCheck('server-side', 'preload', preload, { loading: pending, error })
   const requestRef = useRef(null)
   useEffect(() => () => requestRef.current?.abort(), [])

@@ -28,7 +28,7 @@ export default function CORSAnalysis({ domain, targetURL, onReport }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(null)
   useReportHydration([targetRequest('/api/server-side/cors/', domain, targetURL)], ([data]) => { if (data) { setReport(data); setError(null) } }, pending)
-  useCheckAllStep('cors', () => check(), { busy: pending })
+  useCheckAllStep('cors', () => check(), { retry: () => check(true), busy: pending })
   useAnalysisCheck('server-side', 'cors', report, { loading: pending, error })
   const activeRequest = useRef(null)
 

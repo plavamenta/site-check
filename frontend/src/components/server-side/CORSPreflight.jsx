@@ -17,7 +17,7 @@ const responseHeaders = ['allow', 'access-control-allow-origin', 'access-control
 export default function CORSPreflight({ domain, targetURL, report, onReport }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(null)
-  useCheckAllStep('preflight', () => check(), { busy: pending })
+  useCheckAllStep('preflight', () => check(), { retry: () => check(true), busy: pending })
   useAnalysisCheck('server-side', 'preflight', report, { loading: pending, error })
   const active = useRef(null)
   useEffect(() => () => active.current?.abort(), [])

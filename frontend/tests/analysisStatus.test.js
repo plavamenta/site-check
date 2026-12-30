@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { lastAnalysisTime, reportTime, reportStatus, summarizeChecks, summarizeStoredReports, tabCoverage } from '../src/utils/analysisStatus.js'
+import { lastAnalysisTime, reportTime, reportStatus, summarizeChecks, summarizeStoredReports, tabCoverage, startedLabel, OPTIONAL_CHECKS, STATUS_LABELS } from '../src/utils/analysisStatus.js'
+import { ALL_REPORT_ITEMS } from '../src/utils/reportDefinitions.js'
 
 test('all unvisited implemented checks are initially unchecked; future hunting steps remain not implemented', () => {
   for (const tab of ['general', 'discovery', 'network', 'reputation', 'server-side', 'client-side']) {
@@ -37,7 +38,7 @@ test('mixed and incomplete checks remain partial, in-progress checks take preced
   assert.equal(summarizeChecks(tabCoverage('discovery', checks)).status, 'partial')
   checks.cname = {status: 'checking'}
   assert.equal(summarizeChecks(tabCoverage('discovery', checks)).status, 'checking')
-  assert.equal(summarizeChecks(tabCoverage('discovery', {subfinder: {status: 'no_data'}})).status, 'partial')
+  assert.equal(summarizeChecks(tabCoverage('discovery', {subfinder: {status: 'no_data'}})).status, 'started')
   assert.equal(summarizeChecks([{status: 'no_data'}]).status, 'no_data')
 })
 
@@ -56,5 +57,35 @@ test('stored reports distinguish real evidence from failed enrichment and use la
   assert.deepEqual(summarizeStoredReports({
     a: {report: {api: {status: 'ok', checked_at: checkedAt}}},
     b: {error: 'Lookup failed'}
-  }), {status: 'partial', checkedAt})
+  }), {status: 'partial', checkedAt, reason: 'Lookup failed.'})
+})
+
+test('a module turns green only when every required check has run', () => {
+  const done = id => ({ [id]: { status: 'observed' } })
+  const one = summarizeChecks(tabCoverage('general', done('registration')))
+  assert.equal(one.status, 'started')
+  assert.equal(startedLabel(one), 'Started 1 of 7')
+  const required = Object.assign({}, ...['virustotal-domain', 'virustotal-url', 'abuse', 'urlhaus', 'urlscan'].map(done))
+  const reputation = summarizeChecks(tabCoverage('reputation', required))
+  assert.equal(reputation.status, 'observed', 'optional ThreatFox checks are not required')
+})
+
+test('checking one of several targets is not a completed section', () => {
+  const report = { api: { status: 'ok', checked_at: '2026-12-30T10:00:00Z' } }
+  assert.deepEqual(summarizeStoredReports({ a: { report }, b: undefined, c: undefined }),
+    { status: 'started', checkedAt: '2026-12-30T10:00:00Z', detail: '1 of 3 checked' })
+  assert.equal(summarizeStoredReports({ a: { report } }, 4).detail, '1 of 4 checked')
+  assert.equal(summarizeStoredReports({ a: { report }, b: { report } }).status, 'observed')
+})
+
+test('optional checks match the optional report sections', () => {
+  const optional = ALL_REPORT_ITEMS.filter(item => item.optional).map(item => item.key)
+  assert.deepEqual([...OPTIONAL_CHECKS].sort(), optional.sort())
+})
+
+test('the unimplemented ML module is not available and left out of the counter', () => {
+  const rows = tabCoverage('threat-hunting')
+  assert.equal(rows.find(row => row.id === 'ml').status, 'not_available')
+  assert.equal(STATUS_LABELS.not_available, 'Not available')
+  assert.equal(summarizeChecks(rows).total, 8)
 })

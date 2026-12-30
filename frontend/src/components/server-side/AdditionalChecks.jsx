@@ -10,7 +10,7 @@ function CheckActions({ domain, endpoint, report, onReport, label }) {
   const request = useRef(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState(null)
-  useCheckAllStep(endpoint === 'public-documents' ? 'documents' : 'tls', () => check(), { busy: pending })
+  useCheckAllStep(endpoint === 'public-documents' ? 'documents' : 'tls', () => check(), { retry: () => check(true), busy: pending })
   useAnalysisCheck('server-side', endpoint === 'public-documents' ? 'documents' : 'tls', report, { loading: pending, error })
   useEffect(() => () => request.current?.abort(), [])
   async function check(refresh = false) {

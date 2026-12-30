@@ -1,3 +1,7 @@
+import CheckAllProvider from '../context/CheckAllProvider'
+import { useCheckAllStep } from '../hooks/useCheckAll'
+import { CheckAllStatus } from '../components/shared/CheckAllControls'
+import RetryNotice from '../components/shared/RetryNotice'
 import { useAnalysisCheck, useTabAnalysis, useOverviewEvidence } from '../hooks/useAnalysisStatus'
 import { LastAnalysis } from '../components/shared/WorkspaceOverview'
 import { useEffect, useRef, useState } from 'react'
@@ -44,6 +48,17 @@ function ReputationDashboard({ domain }) {
   useAnalysisCheck('reputation', 'threatfox', threatfox.report, { loading: threatfox.pending })
   useAnalysisCheck('reputation', 'threatfox-ip', threatfoxIP.report, { loading: threatfoxIP.pending })
   const analysis = useTabAnalysis('reputation')
+
+  // Retrying shares data with providers again, so it needs the same consent.
+  const needsConsent = consent ? null : 'Confirm sharing public indicators with the providers first'
+  const again = run => ({ retry: consent ? run : null, skipReason: needsConsent })
+  useCheckAllStep('virustotal-domain', null, { ...again(() => virusTotal.lookup('domain', true)), busy: Boolean(virusTotal.pending) })
+  useCheckAllStep('virustotal-url', null, { ...again(() => virusTotal.lookup('url', true)), busy: Boolean(virusTotal.pending) })
+  useCheckAllStep('abuse', null, { ...again(() => abuse.lookup(abuse.selectedIP, true)), busy: abuse.pending })
+  useCheckAllStep('urlhaus', null, { ...again(() => urlhaus.lookup(true)), busy: urlhaus.pending })
+  useCheckAllStep('urlscan', null, { ...again(() => urlscan.lookup(true)), busy: urlscan.pending })
+  useCheckAllStep('threatfox', null, { ...again(() => threatfox.lookup(true)), busy: threatfox.pending })
+  useCheckAllStep('threatfox-ip', null, { ...again(() => threatfoxIP.lookup(threatfoxIP.report?.target || abuse.selectedIP, true)), busy: threatfoxIP.pending })
 
   const providerReports = [
     ['VirusTotal domain', virusTotal.reports.domain], ['VirusTotal URL', virusTotal.reports.url],
@@ -144,6 +159,9 @@ function ReputationDashboard({ domain }) {
           </button>
         </div>
 
+        <RetryNotice tab="reputation" rows={analysis.coverage} />
+        <CheckAllStatus />
+
         <IntelligenceSummary
           reports={virusTotal.reports}
           pending={virusTotal.pending}
@@ -229,5 +247,5 @@ function ReputationDashboard({ domain }) {
 export default function Reputation() {
   const { domain } = useParams()
 
-  return <ReputationDashboard key={domain} domain={domain} />
+  return <CheckAllProvider key={domain} tab="reputation"><ReputationDashboard domain={domain} /></CheckAllProvider>
 }

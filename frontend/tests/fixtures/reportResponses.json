@@ -1,0 +1,3712 @@
+{
+ "client-side:html": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:42.812969Z",
+  "data": {
+   "cache_ttl": 600,
+   "cached": false,
+   "checked_at": "2026-12-30T11:26:42.812969+00:00",
+   "dependencies": [
+    {
+     "attribute": "src",
+     "hostname": "cdn.example.net",
+     "integrity": "declared",
+     "references": 1,
+     "tag": "script",
+     "url": "https://cdn.example.net/jquery-3.6.0.min.js"
+    },
+    {
+     "attribute": "src",
+     "hostname": "www.google-analytics.com",
+     "integrity": "not_declared",
+     "references": 1,
+     "tag": "script",
+     "url": "https://www.google-analytics.com/analytics.js"
+    },
+    {
+     "attribute": "src",
+     "hostname": "frames.example.net",
+     "integrity": "not_applicable",
+     "references": 1,
+     "tag": "iframe",
+     "url": "https://frames.example.net/"
+    },
+    {
+     "attribute": "src",
+     "hostname": "insecure.example.net",
+     "integrity": "not_applicable",
+     "references": 1,
+     "tag": "img",
+     "url": "http://insecure.example.net/a.png"
+    }
+   ],
+   "error": null,
+   "event_handlers": [
+    {
+     "attribute": "onload",
+     "tag": "body"
+    }
+   ],
+   "external_hosts": [
+    {
+     "hostname": "cdn.example.net",
+     "references": 1,
+     "types": [
+      "script"
+     ]
+    },
+    {
+     "hostname": "forms.example.net",
+     "references": 1,
+     "types": [
+      "form"
+     ]
+    },
+    {
+     "hostname": "frames.example.net",
+     "references": 1,
+     "types": [
+      "iframe"
+     ]
+    },
+    {
+     "hostname": "insecure.example.net",
+     "references": 1,
+     "types": [
+      "img"
+     ]
+    },
+    {
+     "hostname": "www.google-analytics.com",
+     "references": 1,
+     "types": [
+      "script"
+     ]
+    }
+   ],
+   "failure_stage": null,
+   "final_protocol": "HTTPS",
+   "forms": [
+    {
+     "action": "https://forms.example.net/submit",
+     "cross_origin": true,
+     "hostname": "forms.example.net",
+     "method": "POST",
+     "status": "https"
+    }
+   ],
+   "hostname": "sitecheck-fixture.com",
+   "http_fallback": false,
+   "http_status": 200,
+   "https_downgrade": false,
+   "iframes": [
+    {
+     "kind": "url",
+     "loading": "default",
+     "permissions_declared": false,
+     "referrer_policy": null,
+     "sandbox_declared": true,
+     "sandbox_tokens": [
+      "allow-scripts"
+     ],
+     "scope": "cross_origin",
+     "url": "https://frames.example.net/"
+    }
+   ],
+   "last_attempted_url": "https://sitecheck-fixture.com/",
+   "libraries": [
+    {
+     "confidence": "url_hint",
+     "name": "jQuery",
+     "references": 1,
+     "scope": "cross_origin",
+     "url": "https://cdn.example.net/jquery-3.6.0.min.js",
+     "version_hint": "3.6.0"
+    }
+   ],
+   "meta_refresh": [
+    {
+     "delay_seconds": 30,
+     "hostname": "other.example.net",
+     "protocol": "HTTPS",
+     "scope": "cross_origin",
+     "status": "redirect",
+     "url": "https://other.example.net/"
+    }
+   ],
+   "mixed_content": [
+    {
+     "attribute": "src",
+     "hostname": "insecure.example.net",
+     "tag": "img",
+     "url": "http://insecure.example.net/a.png"
+    }
+   ],
+   "note": null,
+   "page_url": "https://sitecheck-fixture.com/",
+   "redirect_count": 0,
+   "scripts": [
+    {
+     "hostname": "cdn.example.net",
+     "integrity": "declared",
+     "kind": "external",
+     "scope": "cross_origin",
+     "script_type": "classic",
+     "url": "https://cdn.example.net/jquery-3.6.0.min.js"
+    },
+    {
+     "hostname": "www.google-analytics.com",
+     "integrity": "not_declared",
+     "kind": "external",
+     "scope": "cross_origin",
+     "script_type": "classic",
+     "url": "https://www.google-analytics.com/analytics.js"
+    },
+    {
+     "hostname": null,
+     "integrity": "not_applicable",
+     "kind": "inline",
+     "scope": null,
+     "script_type": "classic",
+     "url": null
+    }
+   ],
+   "source": "Static HTML analysis",
+   "start_protocol": "HTTPS",
+   "status": "ok",
+   "summary": {
+    "cross_origin_forms": 1,
+    "cross_origin_iframes": 1,
+    "cross_origin_meta_refresh": 1,
+    "cross_origin_resource_references": 4,
+    "cross_origin_scripts": 2,
+    "dependencies": 4,
+    "event_handlers": 1,
+    "external_hosts": 5,
+    "external_script_references": 2,
+    "forms": 1,
+    "http_forms": 0,
+    "iframe_tags": 1,
+    "inline_js_tags": 1,
+    "inline_scripts": 1,
+    "library_hints": 1,
+    "meta_refresh": 1,
+    "mixed_content_references": 1,
+    "script_tags": 3,
+    "scripts_without_sri": 1,
+    "tracking_services": 1,
+    "websocket_references": 1
+   },
+   "target_url": "https://sitecheck-fixture.com/",
+   "tracking": [
+    {
+     "hostname": "www.google-analytics.com",
+     "references": 1,
+     "service": "Google Analytics",
+     "tag": "script",
+     "url": "https://www.google-analytics.com/analytics.js"
+    }
+   ],
+   "truncated": false,
+   "websockets": [
+    {
+     "address_scope": "unresolved",
+     "host": "ws[.]example[.]net",
+     "port": null,
+     "redacted": false,
+     "references": 1,
+     "scheme": "wss",
+     "type": "websocket",
+     "value": "wss[:]//ws[.]example[.]net/feed"
+    }
+   ]
+  },
+  "error": null,
+  "source": "Static HTML analysis",
+  "status": "ok",
+  "target": "https://sitecheck-fixture.com/",
+  "warnings": []
+ },
+ "client-side:resource-intelligence": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:43.227670Z",
+  "data": {
+   "advisories": {
+    "cached": false,
+    "checked_at": "2026-12-30T11:26:43.343006+00:00",
+    "omitted": 0,
+    "reason": null,
+    "results": [
+     {
+      "advisory_ids": [
+       "GHSA-fixture-0000-0000"
+      ],
+      "package": "jquery",
+      "status": "matches",
+      "version": "3.6.0"
+     }
+    ],
+    "source": "OSV",
+    "status": "ok"
+   },
+   "cached": false,
+   "checked_at": "2026-12-30T11:26:43.227670+00:00",
+   "dependencies": [
+    {
+     "basis": "URL hint",
+     "eligible": true,
+     "name": "jQuery",
+     "package": "jquery",
+     "version": "3.6.0"
+    }
+   ],
+   "error": null,
+   "external_resources": [
+    {
+     "kind": "image",
+     "reason": "Cross-origin collection not enabled",
+     "status": "skipped",
+     "url": "http://insecure.example.net/a.png"
+    }
+   ],
+   "hostname": "sitecheck-fixture.com",
+   "http_status": 200,
+   "include_third_party": false,
+   "inventory_complete": true,
+   "page_id": "92ed00b442b99a786294b0f00d3a0de08137514e38940b1a82206fa29c22f09b",
+   "page_url": "https://sitecheck-fixture.com/",
+   "scripts": [
+    {
+     "final_url": null,
+     "http_status": null,
+     "index": 1,
+     "integrity": {
+      "actual": null,
+      "algorithm": "sha384",
+      "expected": [
+       "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+      ],
+      "status": "not_checked"
+     },
+     "reason": "Cross-origin collection not enabled",
+     "reference_id": "b10b5f37da74bf48f49f319ee7fd7d354aa73b8fc4d392f4d05eda8f428ec9f3",
+     "scope": "cross_origin",
+     "script_type": "classic",
+     "sha256": null,
+     "size_bytes": null,
+     "status": "skipped",
+     "url": "https://cdn.example.net/jquery-3.6.0.min.js"
+    },
+    {
+     "final_url": null,
+     "http_status": null,
+     "index": 2,
+     "integrity": {
+      "actual": null,
+      "algorithm": null,
+      "expected": [],
+      "status": "not_declared"
+     },
+     "reason": "Cross-origin collection not enabled",
+     "reference_id": "f81d4c26afadd15dadbcd618376be2028d254ea7805155716a22cf2e1903f489",
+     "scope": "cross_origin",
+     "script_type": "classic",
+     "sha256": null,
+     "size_bytes": null,
+     "status": "skipped",
+     "url": "https://www.google-analytics.com/analytics.js"
+    }
+   ],
+   "service_worker_status": "partial",
+   "service_workers": [
+    {
+     "kind": "literal",
+     "line": 2,
+     "script": "Inline script #3",
+     "url": "https://sitecheck-fixture.com/sw.js"
+    }
+   ],
+   "status": "partial",
+   "summary": {
+    "collected": 0,
+    "missing_external": 0,
+    "script_references": 2,
+    "sri_matches": 0,
+    "sri_mismatches": 0,
+    "sri_unverified": 1,
+    "worker_sources_scanned": 1
+   },
+   "target_url": "https://sitecheck-fixture.com/",
+   "warnings": [
+    "Some script bytes unavailable or outside collection scope; integrity and changes are unverified.",
+    "Service worker reference coverage is incomplete.",
+    "Some external stylesheet/image references were not assessed."
+   ]
+  },
+  "error": null,
+  "source": "Static resource intelligence",
+  "status": "partial",
+  "target": "https://sitecheck-fixture.com/",
+  "warnings": [
+   "Some script bytes unavailable or outside collection scope; integrity and changes are unverified.",
+   "Service worker reference coverage is incomplete.",
+   "Some external stylesheet/image references were not assessed."
+  ]
+ },
+ "discovery:addresses": {
+  "cached": true,
+  "checked_at": "2026-12-30T11:26:41.653461Z",
+  "data": {
+   "domain": "sitecheck-fixture.com",
+   "public_addresses": [
+    "93.184.216.34",
+    "2606:2800:220:1:248:1893:25c8:1946"
+   ],
+   "resolution_status": "ok"
+  },
+  "error": null,
+  "source": "Multi-resolver DNS",
+  "status": "ok",
+  "target": "sitecheck-fixture.com",
+  "warnings": []
+ },
+ "discovery:cname": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:41.855236Z",
+  "data": {
+   "cached": false,
+   "checked_at": "2026-12-30T11:26:41.855236+00:00",
+   "cname_chain": [
+    {
+     "hostname": "api.sitecheck-fixture.com",
+     "target": "target.example.net"
+    }
+   ],
+   "domain": "sitecheck-fixture.com",
+   "hostname": "api.sitecheck-fixture.com",
+   "note": "The terminal name exists in both DNS responses. Resource availability and ownership were not tested.",
+   "resolvers": [
+    {
+     "chain": [
+      {
+       "hostname": "api.sitecheck-fixture.com",
+       "target": "target.example.net"
+      }
+     ],
+     "error": null,
+     "resolver": "Cloudflare",
+     "status": "exists",
+     "terminal": "target.example.net"
+    },
+    {
+     "chain": [
+      {
+       "hostname": "api.sitecheck-fixture.com",
+       "target": "target.example.net"
+      }
+     ],
+     "error": null,
+     "resolver": "Google",
+     "status": "exists",
+     "terminal": "target.example.net"
+    }
+   ],
+   "severity": "info",
+   "source": "DNS CNAME",
+   "status": "target_exists",
+   "terminal": "target.example.net"
+  },
+  "error": null,
+  "source": "DNS CNAME",
+  "status": "ok",
+  "target": "api.sitecheck-fixture.com",
+  "warnings": []
+ },
+ "discovery:reverse": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:41.857469Z",
+  "data": {
+   "cached": false,
+   "checked_at": "2026-12-30T11:26:41.857469+00:00",
+   "domains": [
+    "sitecheck-fixture.com"
+   ],
+   "error": null,
+   "ip": "93.184.216.34",
+   "next_cursor": null,
+   "potentially_truncated": false,
+   "resolutions": [
+    {
+     "domain": "sitecheck-fixture.com",
+     "last_seen": "2025-10-09T08:53:20Z",
+     "resolver": "VirusTotal"
+    }
+   ],
+   "skipped_records": 0,
+   "source": "VirusTotal",
+   "total_found": 1,
+   "total_records": 1
+  },
+  "error": null,
+  "source": "VirusTotal",
+  "status": "ok",
+  "target": "93.184.216.34",
+  "warnings": []
+ },
+ "discovery:storage-content": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:42.507651Z",
+  "data": {
+   "error": null,
+   "hostname": "sitecheck-fixture.com",
+   "http_status": 200,
+   "note": null,
+   "redirect_count": 0,
+   "references": [],
+   "source": "Crawlee / HTML",
+   "status": "no_reference",
+   "truncated": false
+  },
+  "error": null,
+  "source": "HTTPS content discovery",
+  "status": "no_data",
+  "target": "sitecheck-fixture.com",
+  "warnings": []
+ },
+ "discovery:storage-dns": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:41.859739Z",
+  "data": {
+   "cname_chain": [],
+   "domain": "sitecheck-fixture.com",
+   "error": null,
+   "hostname": "sitecheck-fixture.com",
+   "note": null,
+   "references": [],
+   "resolver": "Cloudflare",
+   "source": "DNS CNAME",
+   "status": "no_reference"
+  },
+  "error": null,
+  "source": "DNS CNAME",
+  "status": "no_data",
+  "target": "sitecheck-fixture.com",
+  "warnings": []
+ },
+ "discovery:subfinder": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:41.845562Z",
+  "data": {
+   "cached": false,
+   "checked_at": "2026-12-30T11:26:41.845562+00:00",
+   "details": {
+    "api.sitecheck-fixture.com": [
+     "fixture"
+    ],
+    "www.sitecheck-fixture.com": [
+     "fixture"
+    ]
+   },
+   "domain": "sitecheck-fixture.com",
+   "dynamic_count": 0,
+   "error": null,
+   "page": 1,
+   "page_size": 15,
+   "recursive": false,
+   "registered_domain": "sitecheck-fixture.com",
+   "retained_count": 2,
+   "snapshot_id": "c37f5259066b46b886f8d31dd2dc0370",
+   "source": "Subfinder",
+   "source_counts": {
+    "fixture": 2
+   },
+   "subdomains": [
+    "api.sitecheck-fixture.com",
+    "www.sitecheck-fixture.com"
+   ],
+   "total_found": 2,
+   "total_matching": 2,
+   "total_pages": 1,
+   "truncated": false
+  },
+  "error": null,
+  "source": "Subfinder",
+  "status": "ok",
+  "target": "sitecheck-fixture.com",
+  "warnings": []
+ },
+ "discovery:verification": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:44.049274Z",
+  "data": {
+   "results": [
+    {
+     "dns_aliases": [],
+     "domain": "api.sitecheck-fixture.com",
+     "errors": {},
+     "ipv4": [
+      "93.184.216.34"
+     ],
+     "ipv6": [
+      "2606:2800:220:1:248:1893:25c8:1946"
+     ],
+     "public_addresses": [
+      "93.184.216.34",
+      "2606:2800:220:1:248:1893:25c8:1946"
+     ],
+     "status": "Resolved",
+     "storage_references": [],
+     "verified_at": "2026-12-30T11:26:44.047903+00:00"
+    }
+   ],
+   "total_checked": 1
+  },
+  "error": null,
+  "source": "Cloudflare / Google DNS",
+  "status": "ok",
+  "target": "sitecheck-fixture.com",
+  "warnings": []
+ },
+ "discovery:wildcard": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:41.851443Z",
+  "data": {
+   "cache_ttl": 300,
+   "cached": false,
+   "checked_at": "2026-12-30T11:26:41.851443+00:00",
+   "note": "All synthetic names resolved to the same address sets. Matching verified direct subdomains are marked for review; a match does not prove that a hostname is a wildcard.",
+   "resolvers": [
+    {
+     "resolver": "Cloudflare",
+     "samples": [
+      {
+       "errors": {},
+       "hostname": "sitecheck-1c92682f8e71e76f.sitecheck-fixture.com",
+       "ipv4": [
+        "93.184.216.34"
+       ],
+       "ipv6": [
+        "2606:2800:220:1:248:1893:25c8:1946"
+       ],
+       "status": "resolved"
+      },
+      {
+       "errors": {},
+       "hostname": "sitecheck-2e822cbecc816069.sitecheck-fixture.com",
+       "ipv4": [
+        "93.184.216.34"
+       ],
+       "ipv6": [
+        "2606:2800:220:1:248:1893:25c8:1946"
+       ],
+       "status": "resolved"
+      },
+      {
+       "errors": {},
+       "hostname": "sitecheck-021afa0344cc293c.sitecheck-fixture.com",
+       "ipv4": [
+        "93.184.216.34"
+       ],
+       "ipv6": [
+        "2606:2800:220:1:248:1893:25c8:1946"
+       ],
+       "status": "resolved"
+      }
+     ]
+    },
+    {
+     "resolver": "Google",
+     "samples": [
+      {
+       "errors": {},
+       "hostname": "sitecheck-1c92682f8e71e76f.sitecheck-fixture.com",
+       "ipv4": [
+        "93.184.216.34"
+       ],
+       "ipv6": [
+        "2606:2800:220:1:248:1893:25c8:1946"
+       ],
+       "status": "resolved"
+      },
+      {
+       "errors": {},
+       "hostname": "sitecheck-2e822cbecc816069.sitecheck-fixture.com",
+       "ipv4": [
+        "93.184.216.34"
+       ],
+       "ipv6": [
+        "2606:2800:220:1:248:1893:25c8:1946"
+       ],
+       "status": "resolved"
+      },
+      {
+       "errors": {},
+       "hostname": "sitecheck-021afa0344cc293c.sitecheck-fixture.com",
+       "ipv4": [
+        "93.184.216.34"
+       ],
+       "ipv6": [
+        "2606:2800:220:1:248:1893:25c8:1946"
+       ],
+       "status": "resolved"
+      }
+     ]
+    }
+   ],
+   "scope": "sitecheck-fixture.com",
+   "signature": {
+    "ipv4": [
+     "93.184.216.34"
+    ],
+    "ipv6": [
+     "2606:2800:220:1:248:1893:25c8:1946"
+    ]
+   },
+   "status": "observed"
+  },
+  "error": null,
+  "source": "Multi-resolver DNS",
+  "status": "ok",
+  "target": "sitecheck-fixture.com",
+  "warnings": []
+ },
+ "general:ct": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:41.704790Z",
+  "data": {
+   "certificates": [
+    {
+     "common_name": "sitecheck-fixture.com",
+     "id": "1",
+     "issuer": "CN=Fixture CA",
+     "logged_at": "2026-01-01T00:00:00Z",
+     "names": [
+      "api.sitecheck-fixture.com",
+      "sitecheck-fixture.com"
+     ],
+     "not_after": "2027-01-01T00:00:00Z",
+     "not_before": "2026-01-01T00:00:00Z",
+     "serial_number": "01"
+    }
+   ],
+   "domain": "sitecheck-fixture.com",
+   "queries_completed": 2,
+   "queries_expected": 2,
+   "total_observed": 1,
+   "truncated": false,
+   "unique_issuers": 1,
+   "unique_names": 2
+  },
+  "error": null,
+  "source": "crt.sh",
+  "status": "ok",
+  "target": "sitecheck-fixture.com",
+  "warnings": []
+ },
+ "general:dns": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:41.720972Z",
+  "data": {
+   "domain": "sitecheck-fixture.com",
+   "queried_at": "2026-12-30T11:26:41.720972Z",
+   "records": [
+    {
+     "error": null,
+     "name": "sitecheck-fixture.com.",
+     "status": "Resolved",
+     "ttl": 300,
+     "type": "A",
+     "values": [
+      "93.184.216.34"
+     ]
+    },
+    {
+     "error": null,
+     "name": "sitecheck-fixture.com.",
+     "status": "Resolved",
+     "ttl": 300,
+     "type": "AAAA",
+     "values": [
+      "2606:2800:220:1:248:1893:25c8:1946"
+     ]
+    },
+    {
+     "error": null,
+     "name": "sitecheck-fixture.com.",
+     "status": "Resolved",
+     "ttl": 300,
+     "type": "MX",
+     "values": [
+      "10 mail.sitecheck-fixture.com."
+     ]
+    },
+    {
+     "error": null,
+     "name": "sitecheck-fixture.com.",
+     "status": "Resolved",
+     "ttl": 300,
+     "type": "NS",
+     "values": [
+      "ns1.sitecheck-fixture.com."
+     ]
+    },
+    {
+     "error": null,
+     "name": "sitecheck-fixture.com.",
+     "status": "Resolved",
+     "ttl": 300,
+     "type": "TXT",
+     "values": [
+      "\"v=spf1 -all\""
+     ]
+    },
+    {
+     "error": null,
+     "name": "sitecheck-fixture.com",
+     "status": "No records",
+     "ttl": null,
+     "type": "CNAME",
+     "values": []
+    },
+    {
+     "error": null,
+     "name": "sitecheck-fixture.com.",
+     "status": "Resolved",
+     "ttl": 300,
+     "type": "CAA",
+     "values": [
+      "0 issue \"letsencrypt.org\""
+     ]
+    },
+    {
+     "error": null,
+     "name": "sitecheck-fixture.com.",
+     "status": "Resolved",
+     "ttl": 300,
+     "type": "SOA",
+     "values": [
+      "ns1.sitecheck-fixture.com. admin.sitecheck-fixture.com. 1 7200 3600 1209600 300"
+     ]
+    }
+   ],
+   "resolver": "cloudflare",
+   "resolver_address": "1.1.1.1",
+   "resolver_name": "Cloudflare"
+  },
+  "error": null,
+  "source": "Cloudflare",
+  "status": "ok",
+  "target": "sitecheck-fixture.com",
+  "warnings": []
+ },
+ "general:dns-comparison": {
+  "cached": true,
+  "checked_at": "2026-12-30T11:26:41.653461Z",
+  "data": {
+   "cached": true,
+   "checked_at": "2026-12-30T11:26:41.653461+00:00",
+   "different_responses": true,
+   "domain": "sitecheck-fixture.com",
+   "resolvers": [
+    {
+     "errors": {},
+     "ipv4": [
+      "93.184.216.34"
+     ],
+     "ipv6": [
+      "2606:2800:220:1:248:1893:25c8:1946"
+     ],
+     "resolver": "Cloudflare",
+     "response_time": 3.16,
+     "server": "1.1.1.1"
+    },
+    {
+     "errors": {},
+     "ipv4": [
+      "93.184.216.34"
+     ],
+     "ipv6": [
+      "2606:2800:220:1:248:1893:25c8:1946"
+     ],
+     "resolver": "Google",
+     "response_time": 3.31,
+     "server": "8.8.8.8"
+    },
+    {
+     "errors": {},
+     "ipv4": [
+      "93.184.216.34"
+     ],
+     "ipv6": [
+      "2606:2800:220:1:248:1893:25c8:1946"
+     ],
+     "resolver": "Quad9",
+     "response_time": 0.26,
+     "server": "9.9.9.9"
+    },
+    {
+     "errors": {},
+     "ipv4": [
+      "93.184.216.34"
+     ],
+     "ipv6": [
+      "2606:2800:220:1:248:1893:25c8:1946"
+     ],
+     "resolver": "OpenDNS",
+     "response_time": 0.3,
+     "server": "208.67.222.222"
+    },
+    {
+     "errors": {},
+     "ipv4": [
+      "93.184.216.34"
+     ],
+     "ipv6": [],
+     "resolver": "System DNS",
+     "response_time": 0.02,
+     "server": "System resolver"
+    }
+   ],
+   "unique_ipv4": [
+    "93.184.216.34"
+   ],
+   "unique_ipv6": [
+    "2606:2800:220:1:248:1893:25c8:1946"
+   ]
+  },
+  "error": null,
+  "source": "Multi-resolver DNS",
+  "status": "ok",
+  "target": "sitecheck-fixture.com",
+  "warnings": []
+ },
+ "general:dns-security": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:41.808826Z",
+  "data": {
+   "caa": {
+    "error": null,
+    "record_domain": "sitecheck-fixture.com",
+    "records": [
+     "0 issue \"letsencrypt.org\""
+    ],
+    "status": "Present"
+   },
+   "dkim": {
+    "error": null,
+    "records": [],
+    "selector": null,
+    "status": "Not verified"
+   },
+   "dmarc": {
+    "error": null,
+    "policy": "reject",
+    "records": [
+     "v=DMARC1; p=reject"
+    ],
+    "status": "Reject",
+    "subdomain_policy": null
+   },
+   "dnssec": {
+    "authenticated": true,
+    "ds_records": [
+     "12345 13 2 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    ],
+    "error": null,
+    "status": "Not validated"
+   },
+   "domain": "sitecheck-fixture.com",
+   "mx": {
+    "error": null,
+    "records": [
+     "10 mail.sitecheck-fixture.com"
+    ],
+    "status": "MX records present"
+   },
+   "registered_domain": "sitecheck-fixture.com",
+   "source": "Google Public DNS (DoH)",
+   "spf": {
+    "error": null,
+    "policy": "Hard Fail",
+    "records": [
+     "v=spf1 -all"
+    ],
+    "status": "Present"
+   }
+  },
+  "error": null,
+  "source": "Google Public DNS (DoH)",
+  "status": "ok",
+  "target": "sitecheck-fixture.com",
+  "warnings": []
+ },
+ "general:domain": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:41.680009Z",
+  "data": {
+   "analysis_limit": 8,
+   "analyzed_ips": 2,
+   "dns_address_status": {
+    "ipv4": "ok",
+    "ipv6": "ok"
+   },
+   "dns_comparison": {
+    "cached": false,
+    "checked_at": "2026-12-30T11:26:41.653461+00:00",
+    "different_responses": true,
+    "domain": "sitecheck-fixture.com",
+    "resolvers": [
+     {
+      "errors": {},
+      "ipv4": [
+       "93.184.216.34"
+      ],
+      "ipv6": [
+       "2606:2800:220:1:248:1893:25c8:1946"
+      ],
+      "resolver": "Cloudflare",
+      "response_time": 3.16,
+      "server": "1.1.1.1"
+     },
+     {
+      "errors": {},
+      "ipv4": [
+       "93.184.216.34"
+      ],
+      "ipv6": [
+       "2606:2800:220:1:248:1893:25c8:1946"
+      ],
+      "resolver": "Google",
+      "response_time": 3.31,
+      "server": "8.8.8.8"
+     },
+     {
+      "errors": {},
+      "ipv4": [
+       "93.184.216.34"
+      ],
+      "ipv6": [
+       "2606:2800:220:1:248:1893:25c8:1946"
+      ],
+      "resolver": "Quad9",
+      "response_time": 0.26,
+      "server": "9.9.9.9"
+     },
+     {
+      "errors": {},
+      "ipv4": [
+       "93.184.216.34"
+      ],
+      "ipv6": [
+       "2606:2800:220:1:248:1893:25c8:1946"
+      ],
+      "resolver": "OpenDNS",
+      "response_time": 0.3,
+      "server": "208.67.222.222"
+     },
+     {
+      "errors": {},
+      "ipv4": [
+       "93.184.216.34"
+      ],
+      "ipv6": [],
+      "resolver": "System DNS",
+      "response_time": 0.02,
+      "server": "System resolver"
+     }
+    ],
+    "unique_ipv4": [
+     "93.184.216.34"
+    ],
+    "unique_ipv6": [
+     "2606:2800:220:1:248:1893:25c8:1946"
+    ]
+   },
+   "dns_errors": {},
+   "dns_records": {
+    "A": [
+     "93.184.216.34"
+    ],
+    "AAAA": [
+     "2606:2800:220:1:248:1893:25c8:1946"
+    ],
+    "CNAME": [],
+    "MX": [
+     "10 mail.sitecheck-fixture.com."
+    ],
+    "NS": [
+     "ns1.sitecheck-fixture.com."
+    ],
+    "SOA": [
+     "ns1.sitecheck-fixture.com. admin.sitecheck-fixture.com. 1 7200 3600 1209600 300"
+    ],
+    "TXT": [
+     "\"v=spf1 -all\""
+    ]
+   },
+   "dns_records_source": "Cloudflare",
+   "domain": "sitecheck-fixture.com",
+   "endpoints": [
+    {
+     "hosting": {
+      "asn": "AS15133",
+      "continent": "Nowhere",
+      "country": "Fixtureland",
+      "country_code": "XX",
+      "error": null,
+      "ip": "93.184.216.34",
+      "network_domain": "example.net",
+      "provider": "Fixture"
+     },
+     "ip": "93.184.216.34",
+     "ip_version": 4,
+     "sources": [
+      "Cloudflare",
+      "Google",
+      "Quad9",
+      "OpenDNS",
+      "System DNS"
+     ],
+     "ssl": {
+      "alternative_names": [
+       "sitecheck-fixture.com",
+       "api.sitecheck-fixture.com"
+      ],
+      "certificate_present": true,
+      "cipher": "TLS_AES_256_GCM_SHA384",
+      "connected_ip": "93.184.216.34",
+      "days_remaining": 3286,
+      "error": null,
+      "expiration_date": "2035-12-30T00:00:00+00:00",
+      "expired": false,
+      "fingerprint_sha256": "bb:a2:2e:63:dd:e2:eb:0b:54:16:b3:e9:a5:a1:5b:d1:b9:ce:b4:0c:d9:92:d8:67:96:3b:f3:d5:51:6d:42:59",
+      "issuer": "sitecheck-fixture.com",
+      "issuer_dn": "CN=sitecheck-fixture.com",
+      "metadata_error": null,
+      "metadata_verified": true,
+      "not_yet_valid": false,
+      "self_issued": true,
+      "serial_number": "4D2",
+      "signature_algorithm": "1.2.840.10045.4.3.2",
+      "status": "Valid",
+      "subject": "sitecheck-fixture.com",
+      "subject_dn": "CN=sitecheck-fixture.com",
+      "tls_version": "TLSv1.3",
+      "valid": true,
+      "valid_from": "2026-01-01T00:00:00+00:00",
+      "verification_code": null,
+      "verification_error": null,
+      "verification_reason": null
+     }
+    },
+    {
+     "hosting": {
+      "asn": "AS15133",
+      "continent": "Nowhere",
+      "country": "Fixtureland",
+      "country_code": "XX",
+      "error": null,
+      "ip": "2606:2800:220:1:248:1893:25c8:1946",
+      "network_domain": "example.net",
+      "provider": "Fixture"
+     },
+     "ip": "2606:2800:220:1:248:1893:25c8:1946",
+     "ip_version": 6,
+     "sources": [
+      "Cloudflare",
+      "Google",
+      "Quad9",
+      "OpenDNS"
+     ],
+     "ssl": {
+      "alternative_names": [
+       "sitecheck-fixture.com",
+       "api.sitecheck-fixture.com"
+      ],
+      "certificate_present": true,
+      "cipher": "TLS_AES_256_GCM_SHA384",
+      "connected_ip": "2606:2800:220:1:248:1893:25c8:1946",
+      "days_remaining": 3286,
+      "error": null,
+      "expiration_date": "2035-12-30T00:00:00+00:00",
+      "expired": false,
+      "fingerprint_sha256": "4b:1f:9a:df:53:3b:19:27:bf:1e:aa:1d:60:8d:94:17:15:31:ff:f6:29:71:5d:56:14:71:27:77:d2:57:6a:76",
+      "issuer": "sitecheck-fixture.com",
+      "issuer_dn": "CN=sitecheck-fixture.com",
+      "metadata_error": null,
+      "metadata_verified": true,
+      "not_yet_valid": false,
+      "self_issued": true,
+      "serial_number": "4D2",
+      "signature_algorithm": "1.2.840.10045.4.3.2",
+      "status": "Valid",
+      "subject": "sitecheck-fixture.com",
+      "subject_dn": "CN=sitecheck-fixture.com",
+      "tls_version": "TLSv1.3",
+      "valid": true,
+      "valid_from": "2026-01-01T00:00:00+00:00",
+      "verification_code": null,
+      "verification_error": null,
+      "verification_reason": null
+     }
+    }
+   ],
+   "hosting": {
+    "asns": [
+     "AS15133"
+    ],
+    "checked_ips": 2,
+    "continents": [
+     "Nowhere"
+    ],
+    "countries": [
+     "Fixtureland"
+    ],
+    "ip_details": [
+     {
+      "asn": "AS15133",
+      "continent": "Nowhere",
+      "country": "Fixtureland",
+      "country_code": "XX",
+      "error": null,
+      "ip": "93.184.216.34",
+      "network_domain": "example.net",
+      "provider": "Fixture"
+     },
+     {
+      "asn": "AS15133",
+      "continent": "Nowhere",
+      "country": "Fixtureland",
+      "country_code": "XX",
+      "error": null,
+      "ip": "2606:2800:220:1:248:1893:25c8:1946",
+      "network_domain": "example.net",
+      "provider": "Fixture"
+     }
+    ],
+    "networks": [
+     "example.net"
+    ],
+    "providers": [
+     "Fixture"
+    ],
+    "source": "IPinfo Lite",
+    "total_ips": 2,
+    "truncated": false
+   },
+   "ipv4": [
+    "93.184.216.34"
+   ],
+   "ipv6": [
+    "2606:2800:220:1:248:1893:25c8:1946"
+   ],
+   "public_addresses": [
+    "93.184.216.34",
+    "2606:2800:220:1:248:1893:25c8:1946"
+   ],
+   "registration": {
+    "domain_age": 7.0,
+    "domain_status": [
+     "active"
+    ],
+    "error": null,
+    "expiration_date": "2030-01-01T00:00:00Z",
+    "last_updated": "2025-01-01T00:00:00Z",
+    "rdap_server": "https://rdap.invalid",
+    "registered_domain": "sitecheck-fixture.com",
+    "registrar": "Fixture Registrar",
+    "registration_date": "2020-01-01T00:00:00Z",
+    "registration_source": "RDAP"
+   },
+   "resolution_source": "Multi-resolver",
+   "resolver": "cloudflare",
+   "resolver_address": "1.1.1.1",
+   "tls_summary": {
+    "blocked": 0,
+    "invalid": 0,
+    "not_checked": 0,
+    "unavailable": 0,
+    "valid": 2
+   },
+   "total_ips": 2,
+   "truncated": false
+  },
+  "error": null,
+  "source": "DNS / RDAP / WHOIS / TLS / IPinfo",
+  "status": "ok",
+  "target": "sitecheck-fixture.com",
+  "warnings": []
+ },
+ "general:history": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:41.722903Z",
+  "data": {
+   "domain": "sitecheck-fixture.com",
+   "malformed_count": 0,
+   "potentially_truncated": false,
+   "provider_total": 1,
+   "resolutions": [
+    {
+     "ip": "93.184.216.34",
+     "observed_at": "2025-10-09T08:53:20Z",
+     "resolver": "VirusTotal",
+     "version": 4
+    }
+   ],
+   "total_returned": 1,
+   "unique_ips": 1
+  },
+  "error": null,
+  "source": "VirusTotal",
+  "status": "ok",
+  "target": "sitecheck-fixture.com",
+  "warnings": []
+ },
+ "network:bgp": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:42.541306Z",
+  "data": {
+   "address_count": "256",
+   "address_family": 4,
+   "cache_ttl": 900,
+   "cached": false,
+   "checked_at": "2026-12-30T11:26:42.541306+00:00",
+   "error": null,
+   "ip": "93.184.216.34",
+   "origin_asns": [
+    "AS15133"
+   ],
+   "prefix": "93.184.216.0/24",
+   "prefix_length": 24,
+   "source": "RIPEstat / RIPE RIS",
+   "status": "observed"
+  },
+  "error": null,
+  "source": "RIPEstat",
+  "status": "ok",
+  "target": "93.184.216.34",
+  "warnings": []
+ },
+ "network:hosting": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:42.543604Z",
+  "data": {
+   "asn": "AS15133",
+   "cache_ttl": 900,
+   "cached": false,
+   "checked_at": "2026-12-30T11:26:42.543604+00:00",
+   "error": null,
+   "ip": "93.184.216.34",
+   "provider": "Fixture",
+   "source": "IPinfo Lite"
+  },
+  "error": null,
+  "source": "IPinfo Lite",
+  "status": "ok",
+  "target": "93.184.216.34",
+  "warnings": []
+ },
+ "network:privacy": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:42.545297Z",
+  "data": {
+   "cached": false,
+   "checked_at": "2026-12-30T11:26:42.545297+00:00",
+   "confidence": 100,
+   "error": null,
+   "first_seen": null,
+   "hosting": true,
+   "ip": "93.184.216.34",
+   "is_anonymous": false,
+   "last_seen": null,
+   "proxy": false,
+   "residential_proxy": null,
+   "risk": 0,
+   "service": "Fixture Service",
+   "source": "ProxyCheck.io",
+   "tor": false,
+   "vpn": false
+  },
+  "error": null,
+  "source": "ProxyCheck.io",
+  "status": "ok",
+  "target": "93.184.216.34",
+  "warnings": []
+ },
+ "reputation:abuse": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:42.551826Z",
+  "data": {
+   "abuse_confidence_score": 25,
+   "cached": false,
+   "checked_at": "2026-12-30T11:26:42.551826+00:00",
+   "country": "Fixtureland",
+   "distinct_reporters": 2,
+   "ip": "93.184.216.34",
+   "is_tor": false,
+   "is_whitelisted": false,
+   "isp": "Fixture ISP",
+   "last_reported_at": "2026-01-01T00:00:00+00:00",
+   "reporting_days": 90,
+   "reports": [
+    {
+     "categories": [
+      18
+     ],
+     "country": "XX",
+     "reported_at": "2026-01-01T00:00:00+00:00"
+    }
+   ],
+   "source": "AbuseIPDB",
+   "status": "ok",
+   "total_reports": 2,
+   "usage_type": "Data Center"
+  },
+  "error": null,
+  "source": "AbuseIPDB",
+  "status": "ok",
+  "target": "93.184.216.34",
+  "warnings": []
+ },
+ "reputation:threatfox": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:42.556910Z",
+  "data": {
+   "cached": false,
+   "checked_at": "2026-12-30T11:26:42.556910+00:00",
+   "error": null,
+   "iocs": [
+    {
+     "confidence_level": 50,
+     "first_seen": "2026-01-01T00:00:00Z",
+     "id": "1",
+     "indicator": "sitecheck-fixture[.]com",
+     "ioc_type": "domain",
+     "last_seen": null,
+     "malware": "Fixture",
+     "tags": [
+      "fixture"
+     ],
+     "threat_type": "botnet_cc"
+    }
+   ],
+   "kind": "domain",
+   "provider_status": "ok",
+   "returned_count": 1,
+   "skipped_count": 0,
+   "source": "ThreatFox",
+   "status": "ok",
+   "target": "sitecheck-fixture.com",
+   "truncated": false,
+   "warnings": []
+  },
+  "error": null,
+  "source": "ThreatFox",
+  "status": "ok",
+  "target": "sitecheck-fixture.com",
+  "warnings": []
+ },
+ "reputation:threatfox-ip": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:42.558708Z",
+  "data": {
+   "cached": false,
+   "checked_at": "2026-12-30T11:26:42.558708+00:00",
+   "error": null,
+   "iocs": [
+    {
+     "confidence_level": 50,
+     "first_seen": "2026-01-01T00:00:00Z",
+     "id": "1",
+     "indicator": "93[.]184[.]216[.]34:443",
+     "ioc_type": "ip:port",
+     "last_seen": null,
+     "malware": "Fixture",
+     "tags": [
+      "fixture"
+     ],
+     "threat_type": "botnet_cc"
+    }
+   ],
+   "kind": "ip",
+   "provider_status": "ok",
+   "returned_count": 1,
+   "skipped_count": 0,
+   "source": "ThreatFox",
+   "status": "ok",
+   "target": "93.184.216.34",
+   "truncated": false,
+   "warnings": []
+  },
+  "error": null,
+  "source": "ThreatFox",
+  "status": "ok",
+  "target": "93.184.216.34",
+  "warnings": []
+ },
+ "reputation:urlhaus": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:42.553580Z",
+  "data": {
+   "blacklists": {
+    "surbl": "not listed"
+   },
+   "cached": false,
+   "checked_at": "2026-12-30T11:26:42.553580+00:00",
+   "first_seen": "2026-01-01T00:00:00+00:00",
+   "offline_count": 1,
+   "online_count": 0,
+   "returned_count": 1,
+   "source": "URLhaus",
+   "status": "ok",
+   "target": "sitecheck-fixture.com",
+   "unknown_count": 0,
+   "url_count": 1,
+   "urls": [
+    {
+     "date_added": "2026-01-01T00:00:00+00:00",
+     "id": "1",
+     "status": "offline",
+     "tags": [
+      "fixture"
+     ],
+     "threat": "malware_download",
+     "url": "hxxp://sitecheck-fixture[.]com/x"
+    }
+   ]
+  },
+  "error": null,
+  "source": "URLhaus",
+  "status": "ok",
+  "target": "sitecheck-fixture.com",
+  "warnings": []
+ },
+ "reputation:urlscan": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:42.555156Z",
+  "data": {
+   "cached": false,
+   "checked_at": "2026-12-30T11:26:42.555156+00:00",
+   "latest_scan": {
+    "categories": [
+     "phishing"
+    ],
+    "country": "XX",
+    "hostname": "sitecheck-fixture.com",
+    "http_status": "200",
+    "id": "12345678-1234-1234-1234-123456789012",
+    "ip": "93.184.216.34",
+    "malicious": true,
+    "report_url": "https://urlscan.io/result/12345678-1234-1234-1234-123456789012/",
+    "scanned_at": "2026-01-01T00:00:00+00:00",
+    "server": "nginx",
+    "title": "Fixture"
+   },
+   "malicious_count": 1,
+   "not_flagged_count": 0,
+   "returned_count": 1,
+   "scans": [
+    {
+     "categories": [
+      "phishing"
+     ],
+     "country": "XX",
+     "hostname": "sitecheck-fixture.com",
+     "http_status": "200",
+     "id": "12345678-1234-1234-1234-123456789012",
+     "ip": "93.184.216.34",
+     "malicious": true,
+     "report_url": "https://urlscan.io/result/12345678-1234-1234-1234-123456789012/",
+     "scanned_at": "2026-01-01T00:00:00+00:00",
+     "server": "nginx",
+     "title": "Fixture"
+    }
+   ],
+   "search_date_limit_days": null,
+   "source": "urlscan.io",
+   "status": "ok",
+   "target": "sitecheck-fixture.com",
+   "total_capped": false,
+   "total_scans": 1,
+   "unknown_count": 0
+  },
+  "error": null,
+  "source": "urlscan.io",
+  "status": "ok",
+  "target": "sitecheck-fixture.com",
+  "warnings": []
+ },
+ "reputation:virustotal-domain": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:42.547489Z",
+  "data": {
+   "cached": false,
+   "categories": {
+    "Vendor": "news"
+   },
+   "checked_at": "2026-12-30T11:26:42.547489+00:00",
+   "engines": [
+    {
+     "category": "malicious",
+     "engine": "Engine",
+     "result": "phishing"
+    }
+   ],
+   "final_url": null,
+   "kind": "domain",
+   "last_analysis_date": 1760000000,
+   "reputation": -1,
+   "source": "VirusTotal",
+   "stats": {
+    "harmless": 60,
+    "malicious": 1,
+    "suspicious": 1,
+    "undetected": 8
+   },
+   "status": "ok",
+   "tags": [
+    "fixture"
+   ],
+   "target": "sitecheck-fixture.com",
+   "total_engines": 70,
+   "votes": {
+    "harmless": 1,
+    "malicious": 2
+   }
+  },
+  "error": null,
+  "source": "VirusTotal",
+  "status": "ok",
+  "target": "sitecheck-fixture.com",
+  "warnings": []
+ },
+ "reputation:virustotal-url": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:42.549416Z",
+  "data": {
+   "cached": false,
+   "categories": {
+    "Vendor": "news"
+   },
+   "checked_at": "2026-12-30T11:26:42.549416+00:00",
+   "engines": [
+    {
+     "category": "malicious",
+     "engine": "Engine",
+     "result": "phishing"
+    }
+   ],
+   "final_url": "https://sitecheck-fixture.com/",
+   "kind": "url",
+   "last_analysis_date": 1760000000,
+   "reputation": -1,
+   "source": "VirusTotal",
+   "stats": {
+    "harmless": 60,
+    "malicious": 1,
+    "suspicious": 1,
+    "undetected": 8
+   },
+   "status": "ok",
+   "tags": [
+    "fixture"
+   ],
+   "target": "https://sitecheck-fixture.com/",
+   "total_engines": 70,
+   "votes": {
+    "harmless": 1,
+    "malicious": 2
+   }
+  },
+  "error": null,
+  "source": "VirusTotal",
+  "status": "ok",
+  "target": "https://sitecheck-fixture.com/",
+  "warnings": []
+ },
+ "server-side:cors": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:42.581447Z",
+  "data": {
+   "cache_ttl": 1200,
+   "cached": false,
+   "checked_at": "2026-12-30T11:26:42.581447+00:00",
+   "expected_probes": 2,
+   "findings": [
+    {
+     "code": "wildcard",
+     "detail": "A wildcard allows non-credentialed CORS reads. Public resources may intentionally use it.",
+     "severity": "info",
+     "title": "Wildcard origin observed"
+    }
+   ],
+   "max_redirects": 5,
+   "probes": [
+    {
+     "allow_credentials": [],
+     "allow_origin": [
+      "*"
+     ],
+     "credentials_advertised": false,
+     "error": null,
+     "final_url": "https://sitecheck-fixture.com/",
+     "http_status": 200,
+     "https_downgrade": false,
+     "last_url": "https://sitecheck-fixture.com/",
+     "origin": "https://sitecheck-a.invalid",
+     "origin_policy": "wildcard",
+     "redirect_chain": [
+      {
+       "http_status": 200,
+       "redirect_to": null,
+       "url": "https://sitecheck-fixture.com/"
+      }
+     ],
+     "redirect_count": 0,
+     "redirects_observed": 0,
+     "status": "ok",
+     "vary_origin": false
+    },
+    {
+     "allow_credentials": [],
+     "allow_origin": [
+      "*"
+     ],
+     "credentials_advertised": false,
+     "error": null,
+     "final_url": "https://sitecheck-fixture.com/",
+     "http_status": 200,
+     "https_downgrade": false,
+     "last_url": "https://sitecheck-fixture.com/",
+     "origin": "https://sitecheck-b.invalid",
+     "origin_policy": "wildcard",
+     "redirect_chain": [
+      {
+       "http_status": 200,
+       "redirect_to": null,
+       "url": "https://sitecheck-fixture.com/"
+      }
+     ],
+     "redirect_count": 0,
+     "redirects_observed": 0,
+     "status": "ok",
+     "vary_origin": false
+    }
+   ],
+   "same_final_url": true,
+   "status": "ok",
+   "target": "https://sitecheck-fixture.com/"
+  },
+  "error": null,
+  "source": "CORS probes",
+  "status": "ok",
+  "target": "https://sitecheck-fixture.com/",
+  "warnings": []
+ },
+ "server-side:documents": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:42.621303Z",
+  "data": {
+   "cached": false,
+   "checked_at": "2026-12-30T11:26:42.621303+00:00",
+   "documents": [
+    {
+     "chain": [
+      {
+       "http_status": 200,
+       "url": "https://sitecheck-fixture.com/.well-known/security.txt"
+      }
+     ],
+     "content_type": "text/plain",
+     "details": {
+      "canonical": [],
+      "contacts": [
+       "mailto:security@example.com"
+      ],
+      "expires": [
+       "2030-01-01T00:00:00Z"
+      ],
+      "expiry_status": "current",
+      "policy": [],
+      "preferred_languages": []
+     },
+     "document": "security.txt",
+     "path": "/.well-known/security.txt",
+     "status": "present"
+    },
+    {
+     "chain": [
+      {
+       "http_status": 200,
+       "url": "https://sitecheck-fixture.com/robots.txt"
+      }
+     ],
+     "content_type": "text/plain",
+     "details": {
+      "counts": {
+       "allow": 0,
+       "disallow": 1,
+       "sitemap": 1,
+       "user-agent": 1
+      },
+      "samples": {
+       "disallow": [
+        "/admin"
+       ],
+       "sitemap": [
+        "https://sitecheck-fixture.com/sitemap.xml"
+       ],
+       "user-agent": [
+        "*"
+       ]
+      }
+     },
+     "document": "robots.txt",
+     "path": "/robots.txt",
+     "status": "present"
+    },
+    {
+     "chain": [
+      {
+       "http_status": 200,
+       "url": "https://sitecheck-fixture.com/sitemap.xml"
+      }
+     ],
+     "content_type": "application/xml",
+     "details": {
+      "entry_count": 1,
+      "kind": "urlset",
+      "location_count": 1,
+      "locations": [
+       "https://sitecheck-fixture.com/"
+      ]
+     },
+     "document": "sitemap.xml",
+     "path": "/sitemap.xml",
+     "status": "present"
+    }
+   ],
+   "domain": "sitecheck-fixture.com",
+   "status": "ok"
+  },
+  "error": null,
+  "source": "HTTPS public documents",
+  "status": "ok",
+  "target": "sitecheck-fixture.com",
+  "warnings": []
+ },
+ "server-side:headers": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:42.560846Z",
+  "data": {
+   "access_status": "Response received",
+   "analysis_warning": null,
+   "blocked_response_headers": null,
+   "cache_ttl": 1200,
+   "cached": false,
+   "checked_at": "2026-12-30T11:26:42.560846+00:00",
+   "connected_ip": "93.184.216.34",
+   "cookie_security": {
+    "cookies": [
+     {
+      "domain": "sitecheck-fixture.com",
+      "domain_matches_host": null,
+      "duplicate_attributes": [],
+      "expired": false,
+      "expires": null,
+      "expiry_source": "Max-Age",
+      "findings": [],
+      "host_only": true,
+      "http_only": true,
+      "https_response": true,
+      "invalid_expires": false,
+      "invalid_max_age": false,
+      "invalid_path": false,
+      "max_age": 3600,
+      "name": "session",
+      "partitioned": false,
+      "path": "/",
+      "path_explicit_root": true,
+      "path_source": "Explicit",
+      "prefix": null,
+      "prefix_requirements_missing": [],
+      "prefix_status": "Not applicable",
+      "purpose": "Session management",
+      "recommendations": [],
+      "same_site": "Lax",
+      "secure": true,
+      "status": "Protected attributes",
+      "type": "Persistent",
+      "value_analysis": {
+       "empty": false,
+       "format": "Other / Unclassified",
+       "length": 3
+      }
+     },
+     {
+      "domain": "sitecheck-fixture.com",
+      "domain_matches_host": true,
+      "duplicate_attributes": [],
+      "expired": false,
+      "expires": null,
+      "expiry_source": "Session",
+      "findings": [
+       {
+        "message": "Secure flag is missing",
+        "recommendation": "Set Secure on cookies intended for HTTPS.",
+        "severity": "warning"
+       },
+       {
+        "message": "Cookie is accessible to JavaScript",
+        "recommendation": "Set HttpOnly for sensitive cookies that do not require script access.",
+        "severity": "review"
+       },
+       {
+        "message": "SameSite policy is not explicitly set",
+        "recommendation": "Choose Lax or Strict when compatible with the application; use None only for required cross-site use with Secure.",
+        "severity": "review"
+       },
+       {
+        "message": "Cookie declares a Domain attribute",
+        "recommendation": "Omit Domain unless sharing across subdomains is explicitly required.",
+        "severity": "review"
+       }
+      ],
+      "host_only": false,
+      "http_only": false,
+      "https_response": true,
+      "invalid_expires": false,
+      "invalid_max_age": false,
+      "invalid_path": false,
+      "max_age": null,
+      "name": "tracking",
+      "partitioned": false,
+      "path": "/",
+      "path_explicit_root": false,
+      "path_source": "Default",
+      "prefix": null,
+      "prefix_requirements_missing": [],
+      "prefix_status": "Not applicable",
+      "purpose": "Analytics / Tracking",
+      "recommendations": [
+       {
+        "message": "Enable Secure to restrict cookie transmission to secure connections.",
+        "severity": "warning"
+       },
+       {
+        "message": "Enable HttpOnly for sensitive cookies that do not require JavaScript access.",
+        "severity": "review"
+       },
+       {
+        "message": "Configure an appropriate explicit SameSite policy.",
+        "severity": "review"
+       },
+       {
+        "message": "Remove the Domain attribute if access from subdomains is not required.",
+        "severity": "review"
+       }
+      ],
+      "same_site": "Not set",
+      "secure": false,
+      "status": "Review required",
+      "type": "Session",
+      "value_analysis": {
+       "empty": false,
+       "format": "Numeric",
+       "length": 1
+      }
+     }
+    ],
+    "summary": {
+     "http_only": 1,
+     "review": 1,
+     "secure": 1,
+     "total": 2
+    },
+    "unparsed_count": 0
+   },
+   "domain": "sitecheck-fixture.com",
+   "http_status": 200,
+   "https_redirects": {
+    "blocked_destination": false,
+    "hostname_change": false,
+    "http": {
+     "blocked": false,
+     "blocked_destination": null,
+     "blocked_ip": null,
+     "chain": [
+      {
+       "connected_ip": "93.184.216.34",
+       "port": 80,
+       "protocol": "HTTP",
+       "redirect_to": null,
+       "status": 200,
+       "url": "http://sitecheck-fixture.com/"
+      }
+     ],
+     "completed": true,
+     "downgrade": false,
+     "error": null,
+     "final_status": 200,
+     "final_url": "http://sitecheck-fixture.com/",
+     "findings": [],
+     "hostname_change": false,
+     "https_upgrade": false,
+     "last_url": "http://sitecheck-fixture.com/",
+     "max_redirects": 5,
+     "other_hostname_change": false,
+     "redirect_count": 0,
+     "redirect_loop": false,
+     "redirects_observed": 0,
+     "www_hostname_change": false
+    },
+    "http_available": true,
+    "http_to_https": false,
+    "https": {
+     "blocked": false,
+     "blocked_destination": null,
+     "blocked_ip": null,
+     "chain": [
+      {
+       "connected_ip": "93.184.216.34",
+       "port": 443,
+       "protocol": "HTTPS",
+       "redirect_to": null,
+       "status": 200,
+       "url": "https://sitecheck-fixture.com/"
+      }
+     ],
+     "completed": true,
+     "downgrade": false,
+     "error": null,
+     "final_status": 200,
+     "final_url": "https://sitecheck-fixture.com/",
+     "findings": [],
+     "hostname_change": false,
+     "https_upgrade": false,
+     "last_url": "https://sitecheck-fixture.com/",
+     "max_redirects": 5,
+     "other_hostname_change": false,
+     "redirect_count": 0,
+     "redirect_loop": false,
+     "redirects_observed": 0,
+     "www_hostname_change": false
+    },
+    "https_available": true,
+    "https_downgrade": false,
+    "https_upgrade": false,
+    "other_hostname_change": false,
+    "redirect_count": 0,
+    "redirect_loop": false,
+    "www_hostname_change": false
+   },
+   "is_redirect": false,
+   "requested_path": "/",
+   "requested_scheme": "https",
+   "requested_url": "https://sitecheck-fixture.com/",
+   "response_insights": {
+    "hsts": {
+     "header_requirements_met": false,
+     "include_subdomains": true,
+     "max_age": 31536000,
+     "preload_directive": false,
+     "raw": [
+      "max-age=31536000; includeSubDomains"
+     ],
+     "status": "observed"
+    },
+    "http_protocols": {
+     "draft_http3": [],
+     "http2": "not_advertised",
+     "http3": "advertised",
+     "protocols": [
+      "h3"
+     ],
+     "raw": [
+      "h3=\":443\""
+     ],
+     "status": "observed"
+    },
+    "information_disclosure": {
+     "headers": [
+      {
+       "header": "Server",
+       "value": "nginx/1.25.3",
+       "version_disclosed": true
+      },
+      {
+       "header": "X-Powered-By",
+       "value": "PHP/8.2",
+       "version_disclosed": true
+      }
+     ],
+     "technologies": [
+      {
+       "evidence": "Response header",
+       "header": "Server",
+       "product": "nginx",
+       "version": "1.25.3"
+      },
+      {
+       "evidence": "Response header",
+       "header": "X-Powered-By",
+       "product": "PHP",
+       "version": "8.2"
+      }
+     ]
+    }
+   },
+   "response_policies": {
+    "cache_control": {
+     "age": [],
+     "directives": [
+      {
+       "name": "no-store",
+       "value": null
+      }
+     ],
+     "expires": [],
+     "issues": [],
+     "notes": [
+      "no-store directs caches not to store this response."
+     ],
+     "set_cookie_observed": true,
+     "status": "observed",
+     "values": [
+      "no-store"
+     ],
+     "vary": []
+    },
+    "cross_origin": [
+     {
+      "detail": "Separates cross-origin documents into different browsing context groups.",
+      "header": "Cross-Origin-Opener-Policy",
+      "mode": "enforce",
+      "policy": "same-origin",
+      "status": "observed",
+      "values": [
+       "same-origin"
+      ]
+     },
+     {
+      "detail": "Not observed; absence is context-dependent.",
+      "header": "Cross-Origin-Resource-Policy",
+      "mode": "enforce",
+      "policy": null,
+      "status": "not_observed",
+      "values": []
+     },
+     {
+      "detail": "Not observed; absence is context-dependent.",
+      "header": "Cross-Origin-Embedder-Policy",
+      "mode": "enforce",
+      "policy": null,
+      "status": "not_observed",
+      "values": []
+     }
+    ],
+    "isolation_candidate": false
+   },
+   "response_scheme": "https",
+   "security_headers": [
+    {
+     "assessment": "Selected policy checks require review.",
+     "description": "Restricts permitted content sources.",
+     "findings": [
+      {
+       "code": "csp_unsafe_inline",
+       "detail": "Unrestricted inline behavior is allowed for script elements, script attributes.",
+       "recommendation": "Remove unsafe-inline for scripts; use nonces or hashes instead.",
+       "severity": "warning",
+       "title": "CSP permits unsafe-inline scripts"
+      },
+      {
+       "code": "csp_object_src",
+       "detail": "The effective object-src/default-src is absent or permits sources.",
+       "recommendation": "Set object-src 'none' unless the application requires embedded objects.",
+       "severity": "info",
+       "title": "CSP does not deny object/embed resources"
+      },
+      {
+       "code": "csp_unsafe_inline_style",
+       "detail": "The applicable style policy allows unrestricted inline CSS.",
+       "recommendation": "Prefer nonces, hashes or external styles where appropriate.",
+       "severity": "info",
+       "title": "CSP permits unsafe-inline styles"
+      }
+     ],
+     "name": "Content-Security-Policy",
+     "policies": [
+      {
+       "duplicate_directives": false,
+       "header_present": true,
+       "mode": "enforce",
+       "policies": [
+        {
+         "directives": [
+          {
+           "detail": "Fallback for fetch directives.",
+           "directive": "default-src",
+           "effective_directive": "default-src",
+           "sources": [
+            "'self'",
+            "'unsafe-inline'"
+           ],
+           "sources_truncated": false,
+           "state": "source_list"
+          },
+          {
+           "detail": "JavaScript sources; element and attribute overrides may apply. Unrestricted inline scripts allowed by this list.",
+           "directive": "script-src",
+           "effective_directive": "default-src",
+           "sources": [
+            "'self'",
+            "'unsafe-inline'"
+           ],
+           "sources_truncated": false,
+           "state": "review"
+          },
+          {
+           "detail": "Script elements. Unrestricted inline scripts allowed by this list.",
+           "directive": "script-src-elem",
+           "effective_directive": "default-src",
+           "sources": [
+            "'self'",
+            "'unsafe-inline'"
+           ],
+           "sources_truncated": false,
+           "state": "review"
+          },
+          {
+           "detail": "Inline event handlers. Unrestricted inline scripts allowed by this list.",
+           "directive": "script-src-attr",
+           "effective_directive": "default-src",
+           "sources": [
+            "'self'",
+            "'unsafe-inline'"
+           ],
+           "sources_truncated": false,
+           "state": "review"
+          },
+          {
+           "detail": "Object and embed resources. Prefer denying object/embed resources when not needed.",
+           "directive": "object-src",
+           "effective_directive": "default-src",
+           "sources": [
+            "'self'",
+            "'unsafe-inline'"
+           ],
+           "sources_truncated": false,
+           "state": "review"
+          },
+          {
+           "detail": "Origins allowed to embed this document. No applicable source directive in this policy.",
+           "directive": "frame-ancestors",
+           "effective_directive": null,
+           "sources": [],
+           "sources_truncated": false,
+           "state": "not_restricted"
+          },
+          {
+           "detail": "Allowed document base URLs. No applicable source directive in this policy.",
+           "directive": "base-uri",
+           "effective_directive": null,
+           "sources": [],
+           "sources_truncated": false,
+           "state": "not_restricted"
+          },
+          {
+           "detail": "Allowed form submission destinations. No applicable source directive in this policy.",
+           "directive": "form-action",
+           "effective_directive": null,
+           "sources": [],
+           "sources_truncated": false,
+           "state": "not_restricted"
+          },
+          {
+           "detail": "Script connections, including fetch and WebSockets.",
+           "directive": "connect-src",
+           "effective_directive": "default-src",
+           "sources": [
+            "'self'",
+            "'unsafe-inline'"
+           ],
+           "sources_truncated": false,
+           "state": "source_list"
+          },
+          {
+           "detail": "Nested browsing contexts.",
+           "directive": "frame-src",
+           "effective_directive": "default-src",
+           "sources": [
+            "'self'",
+            "'unsafe-inline'"
+           ],
+           "sources_truncated": false,
+           "state": "source_list"
+          },
+          {
+           "detail": "Image resources.",
+           "directive": "img-src",
+           "effective_directive": "default-src",
+           "sources": [
+            "'self'",
+            "'unsafe-inline'"
+           ],
+           "sources_truncated": false,
+           "state": "source_list"
+          },
+          {
+           "detail": "Stylesheet elements.",
+           "directive": "style-src-elem",
+           "effective_directive": "default-src",
+           "sources": [
+            "'self'",
+            "'unsafe-inline'"
+           ],
+           "sources_truncated": false,
+           "state": "source_list"
+          },
+          {
+           "detail": "Audio and video resources.",
+           "directive": "media-src",
+           "effective_directive": "default-src",
+           "sources": [
+            "'self'",
+            "'unsafe-inline'"
+           ],
+           "sources_truncated": false,
+           "state": "source_list"
+          },
+          {
+           "detail": "Font resources.",
+           "directive": "font-src",
+           "effective_directive": "default-src",
+           "sources": [
+            "'self'",
+            "'unsafe-inline'"
+           ],
+           "sources_truncated": false,
+           "state": "source_list"
+          }
+         ]
+        }
+       ],
+       "policy_count": 1,
+       "truncated": false
+      },
+      {
+       "duplicate_directives": false,
+       "header_present": false,
+       "mode": "report_only",
+       "policies": [],
+       "policy_count": 0,
+       "truncated": false
+      }
+     ],
+     "status": "Review required",
+     "value": "default-src 'self' 'unsafe-inline'"
+    },
+    {
+     "assessment": "max-age=31536000 seconds. Meets SiteCheck's one-year baseline; preload is assessed separately.",
+     "description": "Enforces HTTPS connections.",
+     "findings": [],
+     "name": "Strict-Transport-Security",
+     "status": "Present",
+     "value": "max-age=31536000; includeSubDomains"
+    },
+    {
+     "assessment": null,
+     "description": "Restricts iframe embedding.",
+     "findings": [],
+     "name": "X-Frame-Options",
+     "status": "Missing",
+     "value": null
+    },
+    {
+     "assessment": null,
+     "description": "Prevents MIME-type sniffing.",
+     "findings": [],
+     "name": "X-Content-Type-Options",
+     "status": "Present",
+     "value": "nosniff"
+    },
+    {
+     "assessment": null,
+     "description": "Controls referrer information.",
+     "findings": [],
+     "name": "Referrer-Policy",
+     "status": "Missing",
+     "value": null
+    },
+    {
+     "assessment": null,
+     "description": "Controls access to browser features.",
+     "findings": [],
+     "name": "Permissions-Policy",
+     "status": "Missing",
+     "value": null
+    }
+   ],
+   "source": "HTTP response",
+   "status": "ok",
+   "summary": {
+    "covered": 0,
+    "missing": 3,
+    "present": 2,
+    "review": 1
+   },
+   "url": "https://sitecheck-fixture.com/"
+  },
+  "error": null,
+  "source": "HTTP response",
+  "status": "ok",
+  "target": "https://sitecheck-fixture.com/",
+  "warnings": []
+ },
+ "server-side:preflight": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:42.594610Z",
+  "data": {
+   "cache_ttl": 1200,
+   "cached": false,
+   "checked_at": "2026-12-30T11:26:42.594610+00:00",
+   "origin": "https://sitecheck-a.invalid",
+   "probes": [
+    {
+     "credentials_sample_allowed": null,
+     "decision": "options_received",
+     "error": null,
+     "headers": {
+      "access-control-allow-headers": [
+       "x-sitecheck-probe"
+      ],
+      "access-control-allow-methods": [
+       "GET, POST"
+      ],
+      "access-control-allow-origin": [
+       "*"
+      ]
+     },
+     "http_status": 204,
+     "kind": "options",
+     "status": "ok"
+    },
+    {
+     "credentials_sample_allowed": false,
+     "decision": "sample_not_allowed",
+     "error": null,
+     "headers": {
+      "access-control-allow-headers": [
+       "x-sitecheck-probe"
+      ],
+      "access-control-allow-methods": [
+       "GET, POST"
+      ],
+      "access-control-allow-origin": [
+       "*"
+      ]
+     },
+     "http_status": 204,
+     "kind": "preflight",
+     "status": "ok"
+    }
+   ],
+   "requested_header": "content-type",
+   "requested_method": "PUT",
+   "status": "ok",
+   "target": "https://sitecheck-fixture.com/"
+  },
+  "error": null,
+  "source": "OPTIONS / CORS preflight",
+  "status": "ok",
+  "target": "https://sitecheck-fixture.com/",
+  "warnings": []
+ },
+ "server-side:preload": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:42.596832Z",
+  "data": {
+   "cached": false,
+   "checked_at": "2026-12-30T11:26:42.596832+00:00",
+   "domain": "sitecheck-fixture.com",
+   "error": null,
+   "preloaded_domain": "sitecheck-fixture.com",
+   "source": "hstspreload.org",
+   "status": "preloaded"
+  },
+  "error": null,
+  "source": "hstspreload.org",
+  "status": "ok",
+  "target": "sitecheck-fixture.com",
+  "warnings": []
+ },
+ "server-side:tls": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:42.623137Z",
+  "data": {
+   "cached": false,
+   "checked_at": "2026-12-30T11:26:42.623137+00:00",
+   "cipher_samples": [
+    {
+     "bits": 256,
+     "cipher": "TLS_AES_256_GCM_SHA384",
+     "negotiated_version": "TLSv1.3",
+     "offered_cipher": "ECDHE-RSA-AES128-GCM-SHA256",
+     "status": "supported",
+     "version": "TLS 1.2"
+    },
+    {
+     "bits": 256,
+     "cipher": "TLS_AES_256_GCM_SHA384",
+     "negotiated_version": "TLSv1.3",
+     "offered_cipher": "ECDHE-ECDSA-AES128-GCM-SHA256",
+     "status": "supported",
+     "version": "TLS 1.2"
+    },
+    {
+     "bits": 256,
+     "cipher": "TLS_AES_256_GCM_SHA384",
+     "negotiated_version": "TLSv1.3",
+     "offered_cipher": "ECDHE-RSA-AES256-GCM-SHA384",
+     "status": "supported",
+     "version": "TLS 1.2"
+    },
+    {
+     "bits": 256,
+     "cipher": "TLS_AES_256_GCM_SHA384",
+     "negotiated_version": "TLSv1.3",
+     "offered_cipher": "ECDHE-ECDSA-AES256-GCM-SHA384",
+     "status": "supported",
+     "version": "TLS 1.2"
+    }
+   ],
+   "connected_ip": "93.184.216.34",
+   "domain": "sitecheck-fixture.com",
+   "port": 443,
+   "status": "ok",
+   "versions": [
+    {
+     "bits": 256,
+     "cipher": "TLS_AES_256_GCM_SHA384",
+     "negotiated_version": "TLSv1.3",
+     "status": "supported",
+     "version": "TLS 1.0"
+    },
+    {
+     "bits": 256,
+     "cipher": "TLS_AES_256_GCM_SHA384",
+     "negotiated_version": "TLSv1.3",
+     "status": "supported",
+     "version": "TLS 1.1"
+    },
+    {
+     "bits": 256,
+     "cipher": "TLS_AES_256_GCM_SHA384",
+     "negotiated_version": "TLSv1.3",
+     "status": "supported",
+     "version": "TLS 1.2"
+    },
+    {
+     "bits": 256,
+     "cipher": "TLS_AES_256_GCM_SHA384",
+     "negotiated_version": "TLSv1.3",
+     "status": "supported",
+     "version": "TLS 1.3"
+    }
+   ]
+  },
+  "error": null,
+  "source": "TLS handshake",
+  "status": "ok",
+  "target": "sitecheck-fixture.com",
+  "warnings": []
+ },
+ "threat-hunting:scripts": {
+  "cached": false,
+  "checked_at": "2026-12-30T11:26:43.805330Z",
+  "data": {
+   "ast": {
+    "complete_scripts": 1,
+    "distinct_patterns": 4,
+    "parsed_scripts": 1,
+    "partial_scripts": 0,
+    "pattern_occurrences": 4,
+    "scripts_with_observations": 1,
+    "status": "partial",
+    "unavailable_scripts": 0
+   },
+   "hostname": "sitecheck-fixture.com",
+   "http_status": 200,
+   "include_third_party": false,
+   "ioc": {
+    "analyzed_scripts": 1,
+    "distinct_indicators": 4,
+    "indicators": [
+     {
+      "address_scope": "unresolved",
+      "evidence": [
+       {
+        "contexts": [
+         "url_host"
+        ],
+        "first_line": 1,
+        "occurrences": 1,
+        "redacted": false,
+        "scan_status": "ok",
+        "sha256": "13ac6b72f3587b5200c34554213e2cb42f050aa1b2e21c0bd92aed9e297b101b"
+       }
+      ],
+      "host": null,
+      "occurrences": 1,
+      "port": null,
+      "redacted": false,
+      "scheme": null,
+      "script_count": 1,
+      "type": "domain",
+      "value": "ws[.]example[.]net"
+     },
+     {
+      "address_scope": "non_public",
+      "evidence": [
+       {
+        "contexts": [
+         "url_host"
+        ],
+        "first_line": 1,
+        "occurrences": 1,
+        "redacted": false,
+        "scan_status": "ok",
+        "sha256": "13ac6b72f3587b5200c34554213e2cb42f050aa1b2e21c0bd92aed9e297b101b"
+       }
+      ],
+      "host": null,
+      "occurrences": 1,
+      "port": null,
+      "redacted": false,
+      "scheme": null,
+      "script_count": 1,
+      "type": "ipv4",
+      "value": "127[.]0[.]0[.]1"
+     },
+     {
+      "address_scope": "non_public",
+      "evidence": [
+       {
+        "contexts": [
+         "url_reference"
+        ],
+        "first_line": 1,
+        "occurrences": 1,
+        "redacted": false,
+        "scan_status": "ok",
+        "sha256": "13ac6b72f3587b5200c34554213e2cb42f050aa1b2e21c0bd92aed9e297b101b"
+       }
+      ],
+      "host": "127[.]0[.]0[.]1",
+      "occurrences": 1,
+      "port": 8080,
+      "redacted": false,
+      "scheme": "http",
+      "script_count": 1,
+      "type": "url",
+      "value": "hxxp://127[.]0[.]0[.]1:8080/x"
+     },
+     {
+      "address_scope": "unresolved",
+      "evidence": [
+       {
+        "contexts": [
+         "url_reference"
+        ],
+        "first_line": 1,
+        "occurrences": 1,
+        "redacted": false,
+        "scan_status": "ok",
+        "sha256": "13ac6b72f3587b5200c34554213e2cb42f050aa1b2e21c0bd92aed9e297b101b"
+       }
+      ],
+      "host": "ws[.]example[.]net",
+      "occurrences": 1,
+      "port": null,
+      "redacted": false,
+      "scheme": "wss",
+      "script_count": 1,
+      "type": "websocket",
+      "value": "wss[:]//ws[.]example[.]net/feed"
+     }
+    ],
+    "limited": false,
+    "partial_scripts": 0,
+    "schema_version": 1,
+    "scripts_with_indicators": 1,
+    "status": "partial",
+    "type_counts": {
+     "domain": 1,
+     "ipv4": 1,
+     "ipv6": 0,
+     "md5": 0,
+     "sha1": 0,
+     "sha256": 0,
+     "url": 1,
+     "websocket": 1
+    },
+    "unavailable_scripts": 0,
+    "uncollected_references": 2
+   },
+   "ioc_reputation": {
+    "candidates": [
+     {
+      "hash_bases": [],
+      "indicator_id": "702a7046f24fbfaed055a9df2894132b94f307d3ce200a1321593e977b3ff4ab",
+      "origin": "extracted",
+      "providers": [
+       "VirusTotal",
+       "ThreatFox",
+       "URLhaus"
+      ],
+      "reason": null,
+      "type": "domain",
+      "value": "ws[.]example[.]net"
+     },
+     {
+      "hash_bases": [],
+      "indicator_id": "e547845b0e82e907ffe935b7a59171a066921945bcede2679796b47d8290ba58",
+      "origin": "extracted",
+      "providers": [],
+      "reason": "Non-public, special-use or unrecognized hostname/address.",
+      "type": "ipv4",
+      "value": "127[.]0[.]0[.]1"
+     },
+     {
+      "hash_bases": [],
+      "indicator_id": "4589735087aef6cfaafa2591b8d8fca0d76520e4775c657c164b7c290f515d63",
+      "origin": "extracted",
+      "providers": [],
+      "reason": "URL is incomplete, sensitive or has a non-public host.",
+      "type": "url",
+      "value": "hxxp://127[.]0[.]0[.]1:8080/x"
+     },
+     {
+      "hash_bases": [],
+      "indicator_id": "72c6c4d969a919d6d1e4324d2b79e36a97751a53711130ffe47d0ab97a316422",
+      "origin": "extracted",
+      "providers": [],
+      "reason": "WebSocket endpoints are not supported by these lookups.",
+      "type": "websocket",
+      "value": "wss[:]//ws[.]example[.]net/feed"
+     },
+     {
+      "hash_bases": [
+       "inline_utf8"
+      ],
+      "indicator_id": "c0b7d3bca31c050a6f9873b79ef7379cf5e7c3f7d7b7e634ea85a2a5475aab78",
+      "origin": "collected_script",
+      "providers": [
+       "VirusTotal"
+      ],
+      "reason": null,
+      "type": "sha256",
+      "value": "13ac6b72f3587b5200c34554213e2cb42f050aa1b2e21c0bd92aed9e297b101b"
+     }
+    ],
+    "expires_in_seconds": 1200,
+    "snapshot_id": "1c96cf10ee7a4371ba664fe3891aa2e8"
+   },
+   "local_network": {
+    "analyzed_scripts": 1,
+    "distinct_hosts": 1,
+    "limited": false,
+    "reference_rows": 1,
+    "scripts_with_references": 1,
+    "status": "partial"
+   },
+   "obfuscation": {
+    "analyzed_scripts": 1,
+    "complete_scripts": 1,
+    "distinct_indicators": 1,
+    "partial_scripts": 0,
+    "schema_version": 1,
+    "scripts_with_indicators": 1,
+    "status": "partial",
+    "unavailable_scripts": 0
+   },
+   "page_url": "https://sitecheck-fixture.com/",
+   "scripts": [
+    {
+     "ast": null,
+     "final_url": null,
+     "hash_basis": null,
+     "hostname": "cdn.example.net",
+     "index": 1,
+     "ioc": null,
+     "kind": "external",
+     "local_network": null,
+     "obfuscation": null,
+     "occurrences": 1,
+     "reason": "Cross-origin collection not enabled",
+     "scope": "cross_origin",
+     "script_type": "classic",
+     "sha256": null,
+     "size_bytes": null,
+     "status": "skipped",
+     "url": "https://cdn.example.net/jquery-3.6.0.min.js",
+     "yara": null
+    },
+    {
+     "ast": null,
+     "final_url": null,
+     "hash_basis": null,
+     "hostname": "www.google-analytics.com",
+     "index": 2,
+     "ioc": null,
+     "kind": "external",
+     "local_network": null,
+     "obfuscation": null,
+     "occurrences": 1,
+     "reason": "Cross-origin collection not enabled",
+     "scope": "cross_origin",
+     "script_type": "classic",
+     "sha256": null,
+     "size_bytes": null,
+     "status": "skipped",
+     "url": "https://www.google-analytics.com/analytics.js",
+     "yara": null
+    },
+    {
+     "ast": {
+      "has_parse_errors": false,
+      "limited": false,
+      "metrics": {
+       "assignments": 0,
+       "branches": 0,
+       "calls": 4,
+       "constructors": 1,
+       "error_nodes": 0,
+       "functions": 0,
+       "identifiers": 5,
+       "imports": 0,
+       "loops": 0,
+       "max_depth": 7,
+       "missing_nodes": 0,
+       "named_nodes": 32,
+       "nodes": 57,
+       "strings": 4
+      },
+      "node_types": {
+       "arguments": 5,
+       "call_expression": 4,
+       "expression_statement": 4,
+       "identifier": 5,
+       "member_expression": 2,
+       "new_expression": 1,
+       "program": 1,
+       "property_identifier": 2,
+       "string": 4,
+       "string_fragment": 4
+      },
+      "observations": [
+       {
+        "category": "dynamic_code",
+        "first_line": 1,
+        "id": "eval",
+        "label": "eval",
+        "occurrences": 1
+       },
+       {
+        "category": "decoding",
+        "first_line": 1,
+        "id": "atob",
+        "label": "atob",
+        "occurrences": 1
+       },
+       {
+        "category": "network",
+        "first_line": 1,
+        "id": "fetch",
+        "label": "fetch",
+        "occurrences": 1
+       },
+       {
+        "category": "network",
+        "first_line": 1,
+        "id": "websocket",
+        "label": "WebSocket",
+        "occurrences": 1
+       }
+      ],
+      "reason": null,
+      "status": "ok"
+     },
+     "final_url": null,
+     "hash_basis": "inline_utf8",
+     "hostname": null,
+     "index": 3,
+     "ioc": {
+      "indicators": [
+       {
+        "address_scope": "non_public",
+        "contexts": [
+         "url_reference"
+        ],
+        "first_line": 1,
+        "host": "127[.]0[.]0[.]1",
+        "occurrences": 1,
+        "port": 8080,
+        "redacted": false,
+        "scheme": "http",
+        "type": "url",
+        "value": "hxxp://127[.]0[.]0[.]1:8080/x"
+       },
+       {
+        "address_scope": "non_public",
+        "contexts": [
+         "url_host"
+        ],
+        "first_line": 1,
+        "host": null,
+        "occurrences": 1,
+        "port": null,
+        "redacted": false,
+        "scheme": null,
+        "type": "ipv4",
+        "value": "127[.]0[.]0[.]1"
+       },
+       {
+        "address_scope": "unresolved",
+        "contexts": [
+         "url_reference"
+        ],
+        "first_line": 1,
+        "host": "ws[.]example[.]net",
+        "occurrences": 1,
+        "port": null,
+        "redacted": false,
+        "scheme": "wss",
+        "type": "websocket",
+        "value": "wss[:]//ws[.]example[.]net/feed"
+       },
+       {
+        "address_scope": "unresolved",
+        "contexts": [
+         "url_host"
+        ],
+        "first_line": 1,
+        "host": null,
+        "occurrences": 1,
+        "port": null,
+        "redacted": false,
+        "scheme": null,
+        "type": "domain",
+        "value": "ws[.]example[.]net"
+       }
+      ],
+      "limited": false,
+      "reason": null,
+      "status": "ok"
+     },
+     "kind": "inline",
+     "local_network": {
+      "limited": false,
+      "references": [
+       {
+        "category": "loopback",
+        "first_line": 1,
+        "host": "127.0.0.1",
+        "kind": "url",
+        "occurrences": 1,
+        "port": 8080,
+        "scheme": "http"
+       }
+      ]
+     },
+     "obfuscation": {
+      "indicators": [
+       {
+        "category": "structure",
+        "criterion": "Both API categories observed in the same script; no data-flow claim",
+        "first_line": 1,
+        "id": "dynamic_and_decoding",
+        "label": "Dynamic-code and decoding APIs coexist",
+        "occurrences": 1
+       }
+      ],
+      "metrics": {
+       "base64_like_strings": 0,
+       "computed_property_accesses": 0,
+       "decoding_calls": 1,
+       "dynamic_code_calls": 1,
+       "hex_escapes": 0,
+       "hex_like_strings": 0,
+       "high_entropy_strings": 0,
+       "identifier_occurrences": 5,
+       "literal_concat_expressions": 0,
+       "long_lines": 0,
+       "long_strings": 0,
+       "max_line_bytes": 105,
+       "max_literal_entropy": null,
+       "max_string_bytes": 25,
+       "quoted_strings": 4,
+       "short_identifier_ratio": 0.0,
+       "short_identifiers": 0,
+       "source_bytes": 149,
+       "source_entropy": 5.032,
+       "unicode_escapes": 0
+      },
+      "reason": null,
+      "schema_version": 1,
+      "status": "ok"
+     },
+     "occurrences": 1,
+     "reason": null,
+     "scope": "inline",
+     "script_type": "classic",
+     "sha256": "13ac6b72f3587b5200c34554213e2cb42f050aa1b2e21c0bd92aed9e297b101b",
+     "size_bytes": 149,
+     "status": "collected",
+     "url": null,
+     "yara": {
+      "evidence_limited": false,
+      "matches": [
+       {
+        "author": "Site/Check",
+        "category": "obfuscation",
+        "classification": "heuristic",
+        "confidence": "medium",
+        "description": "Dynamic code evaluation directly references a decoder. Review the surrounding source; packed legitimate scripts can also match.",
+        "evidence": [
+         {
+          "occurrences": 1,
+          "pattern": "$exec_eval",
+          "samples": [
+           {
+            "length": 10,
+            "offset": 0
+           }
+          ]
+         }
+        ],
+        "license": null,
+        "license_url": null,
+        "namespace": "javascript_web_hunting",
+        "priority": "medium",
+        "reference": null,
+        "rule": "JS_Dynamic_Code_Decoding",
+        "tags": [
+         "javascript",
+         "obfuscation",
+         "heuristic"
+        ],
+        "title": "Immediate decoded dynamic code",
+        "version": "2.0"
+       }
+      ],
+      "reason": null,
+      "ruleset_sha256": "df6497c15d0e5e93805e9e67f8d3e8ae947afcc99e0a67787d47697604c142af",
+      "status": "ok"
+     }
+    }
+   ],
+   "status": "partial",
+   "summary": {
+    "collected": 1,
+    "discovered": 3,
+    "inline": 1,
+    "not_collected": 2,
+    "third_party": 2,
+    "unique_contents": 1
+   },
+   "target_url": "https://sitecheck-fixture.com/",
+   "threat_findings": {
+    "finding_records": 7,
+    "fully_inspected_without_findings": 0,
+    "incomplete_scripts": 0,
+    "multi_source_scripts": 1,
+    "schema_version": 1,
+    "scripts": [
+     {
+      "coverage": {
+       "ast": "ok",
+       "local_network": "ok",
+       "obfuscation": "ok",
+       "yara": "ok"
+      },
+      "coverage_status": "ok",
+      "findings": [
+       {
+        "category": "rule_match",
+        "classification": "heuristic",
+        "confidence": "medium",
+        "description": "Dynamic code evaluation directly references a decoder. Review the surrounding source; packed legitimate scripts can also match.",
+        "first_line": null,
+        "first_sampled_offset": 0,
+        "id": "yara:javascript_web_hunting:JS_Dynamic_Code_Decoding",
+        "local_reference": null,
+        "matched_patterns": 1,
+        "occurrences": null,
+        "review_priority": "medium",
+        "rule_author": "Site/Check",
+        "rule_category": "obfuscation",
+        "rule_id": "javascript_web_hunting:JS_Dynamic_Code_Decoding",
+        "rule_license": null,
+        "rule_license_url": null,
+        "rule_reference": null,
+        "rule_version": "2.0",
+        "source": "yara",
+        "source_status": "ok",
+        "title": "Immediate decoded dynamic code"
+       },
+       {
+        "category": "decoding",
+        "classification": "observation",
+        "confidence": "unspecified",
+        "description": "Recognized JavaScript syntax; the referenced API and runtime behavior are not resolved.",
+        "first_line": 1,
+        "first_sampled_offset": null,
+        "id": "ast:atob",
+        "local_reference": null,
+        "matched_patterns": null,
+        "occurrences": 1,
+        "review_priority": "informational",
+        "rule_author": null,
+        "rule_category": null,
+        "rule_id": "atob",
+        "rule_license": null,
+        "rule_license_url": null,
+        "rule_reference": null,
+        "rule_version": null,
+        "source": "ast",
+        "source_status": "ok",
+        "title": "atob"
+       },
+       {
+        "category": "dynamic_code",
+        "classification": "observation",
+        "confidence": "unspecified",
+        "description": "Recognized JavaScript syntax; the referenced API and runtime behavior are not resolved.",
+        "first_line": 1,
+        "first_sampled_offset": null,
+        "id": "ast:eval",
+        "local_reference": null,
+        "matched_patterns": null,
+        "occurrences": 1,
+        "review_priority": "informational",
+        "rule_author": null,
+        "rule_category": null,
+        "rule_id": "eval",
+        "rule_license": null,
+        "rule_license_url": null,
+        "rule_reference": null,
+        "rule_version": null,
+        "source": "ast",
+        "source_status": "ok",
+        "title": "eval"
+       },
+       {
+        "category": "network",
+        "classification": "observation",
+        "confidence": "unspecified",
+        "description": "Recognized JavaScript syntax; the referenced API and runtime behavior are not resolved.",
+        "first_line": 1,
+        "first_sampled_offset": null,
+        "id": "ast:fetch",
+        "local_reference": null,
+        "matched_patterns": null,
+        "occurrences": 1,
+        "review_priority": "informational",
+        "rule_author": null,
+        "rule_category": null,
+        "rule_id": "fetch",
+        "rule_license": null,
+        "rule_license_url": null,
+        "rule_reference": null,
+        "rule_version": null,
+        "source": "ast",
+        "source_status": "ok",
+        "title": "fetch"
+       },
+       {
+        "category": "network",
+        "classification": "observation",
+        "confidence": "unspecified",
+        "description": "Recognized JavaScript syntax; the referenced API and runtime behavior are not resolved.",
+        "first_line": 1,
+        "first_sampled_offset": null,
+        "id": "ast:websocket",
+        "local_reference": null,
+        "matched_patterns": null,
+        "occurrences": 1,
+        "review_priority": "informational",
+        "rule_author": null,
+        "rule_category": null,
+        "rule_id": "websocket",
+        "rule_license": null,
+        "rule_license_url": null,
+        "rule_reference": null,
+        "rule_version": null,
+        "source": "ast",
+        "source_status": "ok",
+        "title": "WebSocket"
+       },
+       {
+        "category": "loopback",
+        "classification": "observation",
+        "confidence": "unspecified",
+        "description": "Literal reference to a local or non-public destination; no connection is established by this evidence.",
+        "first_line": 1,
+        "first_sampled_offset": null,
+        "id": "local_network:7f1b49be460aecfb06617efff96a5fc51910c99bcb332f52311eed55d0a264c5",
+        "local_reference": {
+         "category": "loopback",
+         "first_line": 1,
+         "host": "127.0.0.1",
+         "kind": "url",
+         "occurrences": 1,
+         "port": 8080,
+         "scheme": "http"
+        },
+        "matched_patterns": null,
+        "occurrences": 1,
+        "review_priority": "informational",
+        "rule_author": null,
+        "rule_category": null,
+        "rule_id": "local_network_reference",
+        "rule_license": null,
+        "rule_license_url": null,
+        "rule_reference": null,
+        "rule_version": null,
+        "source": "local_network",
+        "source_status": "ok",
+        "title": "Local network reference"
+       },
+       {
+        "category": "structure",
+        "classification": "observation",
+        "confidence": "unspecified",
+        "description": "Both API categories observed in the same script; no data-flow claim",
+        "first_line": 1,
+        "first_sampled_offset": null,
+        "id": "obfuscation:dynamic_and_decoding",
+        "local_reference": null,
+        "matched_patterns": null,
+        "occurrences": 1,
+        "review_priority": "informational",
+        "rule_author": null,
+        "rule_category": null,
+        "rule_id": "dynamic_and_decoding",
+        "rule_license": null,
+        "rule_license_url": null,
+        "rule_reference": null,
+        "rule_version": null,
+        "source": "obfuscation",
+        "source_status": "ok",
+        "title": "Dynamic-code and decoding APIs coexist"
+       }
+      ],
+      "has_rule_matches": true,
+      "references": [
+       {
+        "index": 3,
+        "kind": "inline",
+        "occurrences": 1,
+        "scope": "inline",
+        "url": null
+       }
+      ],
+      "sha256": "13ac6b72f3587b5200c34554213e2cb42f050aa1b2e21c0bd92aed9e297b101b",
+      "size_bytes": 149,
+      "sources_with_findings": [
+       "local_network",
+       "ast",
+       "obfuscation",
+       "yara"
+      ],
+      "yara_ruleset_sha256": "df6497c15d0e5e93805e9e67f8d3e8ae947afcc99e0a67787d47697604c142af"
+     }
+    ],
+    "scripts_with_findings": 1,
+    "scripts_with_only_observations": 0,
+    "scripts_with_rule_matches": 1,
+    "source_counts": {
+     "ast": 4,
+     "local_network": 1,
+     "obfuscation": 1,
+     "yara": 1
+    },
+    "status": "partial",
+    "uncollected_references": 2,
+    "unique_scripts": 1
+   },
+   "truncated": false,
+   "yara": {
+    "distinct_rules_matched": 1,
+    "evidence_limited": false,
+    "rule_matches": 1,
+    "ruleset": {
+     "engine": "YARA-X",
+     "engine_version": "1.25.0",
+     "rules": [
+      {
+       "author": "Site/Check",
+       "category": "obfuscation",
+       "classification": "heuristic",
+       "confidence": "medium",
+       "description": "Dynamic code evaluation directly references a decoder. Review the surrounding source; packed legitimate scripts can also match.",
+       "license": null,
+       "license_url": null,
+       "namespace": "javascript_web_hunting",
+       "priority": "medium",
+       "reference": null,
+       "rule": "JS_Dynamic_Code_Decoding",
+       "tags": [
+        "javascript",
+        "obfuscation",
+        "heuristic"
+       ],
+       "title": "Immediate decoded dynamic code",
+       "version": "2.0"
+      },
+      {
+       "author": "Site/Check",
+       "category": "credential_harvesting",
+       "classification": "heuristic",
+       "confidence": "low",
+       "description": "A password selector, submit listener, cancellation, value access and absolute network destination coexist. Review whether this is the intended authentication flow.",
+       "license": null,
+       "license_url": null,
+       "namespace": "javascript_web_hunting",
+       "priority": "medium",
+       "reference": null,
+       "rule": "JS_Form_Input_Network",
+       "tags": [
+        "javascript",
+        "credential_harvesting",
+        "heuristic"
+       ],
+       "title": "Password form interception with network submission",
+       "version": "2.0"
+      },
+      {
+       "author": "Site/Check",
+       "category": "skimming",
+       "classification": "heuristic",
+       "confidence": "low",
+       "description": "Card and verification-code selectors or names occur with form submission, value access and an absolute network destination. Compare with expected payment integration.",
+       "license": null,
+       "license_url": null,
+       "namespace": "javascript_web_hunting",
+       "priority": "high",
+       "reference": null,
+       "rule": "JS_Payment_Fields_Network",
+       "tags": [
+        "javascript",
+        "skimming",
+        "heuristic"
+       ],
+       "title": "Payment field collection with network submission",
+       "version": "2.0"
+      },
+      {
+       "author": "Site/Check",
+       "category": "loader",
+       "classification": "heuristic",
+       "confidence": "medium",
+       "description": "A script element is created, its source assigned from a decoder and a DOM attachment API is referenced. Verify resource provenance.",
+       "license": null,
+       "license_url": null,
+       "namespace": "javascript_web_hunting",
+       "priority": "high",
+       "reference": null,
+       "rule": "JS_Dynamic_Script_Decoding",
+       "tags": [
+        "javascript",
+        "loader",
+        "heuristic"
+       ],
+       "title": "Decoded dynamic script source",
+       "version": "2.0"
+      },
+      {
+       "author": "Site/Check",
+       "category": "download_delivery",
+       "classification": "heuristic",
+       "confidence": "low",
+       "description": "Command and encoded-command markers coincide with a browser-generated download. This may be documentation or an authorized download utility; execution is not established.",
+       "license": null,
+       "license_url": null,
+       "namespace": "javascript_web_hunting",
+       "priority": "medium",
+       "reference": null,
+       "rule": "JS_Windows_Command_References",
+       "tags": [
+        "javascript",
+        "download_delivery",
+        "heuristic"
+       ],
+       "title": "Windows command references in browser download context",
+       "version": "2.0"
+      },
+      {
+       "author": "Site/Check",
+       "category": "session_exposure",
+       "classification": "heuristic",
+       "confidence": "low",
+       "description": "Client-readable cookie access, encoding and an absolute network destination coexist. HttpOnly cookies are not readable through this API.",
+       "license": null,
+       "license_url": null,
+       "namespace": "javascript_web_hunting",
+       "priority": "medium",
+       "reference": null,
+       "rule": "JS_Cookie_Collection_Network",
+       "tags": [
+        "javascript",
+        "session_exposure",
+        "heuristic"
+       ],
+       "title": "Cookie access with encoded outbound data",
+       "version": "2.0"
+      },
+      {
+       "author": "Site/Check",
+       "category": "session_exposure",
+       "classification": "heuristic",
+       "confidence": "low",
+       "description": "Access to a named authentication token in browser storage coincides with serialization and an absolute request destination. Legitimate authentication code can match.",
+       "license": null,
+       "license_url": null,
+       "namespace": "javascript_web_hunting",
+       "priority": "medium",
+       "reference": null,
+       "rule": "JS_Storage_Token_Network",
+       "tags": [
+        "javascript",
+        "session_exposure",
+        "heuristic"
+       ],
+       "title": "Named authentication token storage and outbound data",
+       "version": "2.0"
+      },
+      {
+       "author": "Site/Check",
+       "category": "input_collection",
+       "classification": "heuristic",
+       "confidence": "low",
+       "description": "A keyboard event listener, event-key property access, buffering and absolute remote transport references coexist. Accessibility and diagnostic tools can match.",
+       "license": null,
+       "license_url": null,
+       "namespace": "javascript_web_hunting",
+       "priority": "medium",
+       "reference": null,
+       "rule": "JS_Keyboard_Event_Collection_Network",
+       "tags": [
+        "javascript",
+        "input_collection",
+        "heuristic"
+       ],
+       "title": "Keyboard event collection with outbound transfer references",
+       "version": "2.0"
+      },
+      {
+       "author": "Site/Check",
+       "category": "formjacking",
+       "classification": "heuristic",
+       "confidence": "low",
+       "description": "A submit listener, submit cancellation and absolute form-action rewrite coexist. Verify the destination against the expected form workflow.",
+       "license": null,
+       "license_url": null,
+       "namespace": "javascript_web_hunting",
+       "priority": "high",
+       "reference": null,
+       "rule": "JS_Form_Action_Rewrite",
+       "tags": [
+        "javascript",
+        "formjacking",
+        "heuristic"
+       ],
+       "title": "Form action rewrite during submission",
+       "version": "2.0"
+      },
+      {
+       "author": "Site/Check",
+       "category": "clipboard",
+       "classification": "heuristic",
+       "confidence": "low",
+       "description": "Clipboard text reading, serialization and an absolute network destination coexist. Review expected clipboard-sharing or paste functionality.",
+       "license": null,
+       "license_url": null,
+       "namespace": "javascript_web_hunting",
+       "priority": "medium",
+       "reference": null,
+       "rule": "JS_Clipboard_Read_Network",
+       "tags": [
+        "javascript",
+        "clipboard",
+        "heuristic"
+       ],
+       "title": "Clipboard reading with outbound serialization",
+       "version": "2.0"
+      },
+      {
+       "author": "Site/Check",
+       "category": "wallet",
+       "classification": "heuristic",
+       "confidence": "medium",
+       "description": "Assignment to an Ethereum provider request API coincides with transaction methods and address replacement. Review wallet SDKs and any unexpected modification.",
+       "license": null,
+       "license_url": null,
+       "namespace": "javascript_web_hunting",
+       "priority": "high",
+       "reference": null,
+       "rule": "JS_Wallet_Provider_Request_Override",
+       "tags": [
+        "javascript",
+        "supply_chain",
+        "wallet",
+        "heuristic"
+       ],
+       "title": "Wallet provider request override with transaction references",
+       "version": "2.0"
+      },
+      {
+       "author": "Site/Check",
+       "category": "browser_hooking",
+       "classification": "heuristic",
+       "confidence": "low",
+       "description": "Explicit fetch and XMLHttpRequest prototype assignments coexist with sensitive-form field markers. Monitoring, instrumentation and security software may match.",
+       "license": null,
+       "license_url": null,
+       "namespace": "javascript_web_hunting",
+       "priority": "medium",
+       "reference": null,
+       "rule": "JS_Network_API_Hooks_Sensitive_Data",
+       "tags": [
+        "javascript",
+        "browser_hooking",
+        "heuristic"
+       ],
+       "title": "Browser network API overrides with sensitive field names",
+       "version": "2.0"
+      },
+      {
+       "author": "Site/Check",
+       "category": "loader",
+       "classification": "heuristic",
+       "confidence": "low",
+       "description": "Iframe creation, absolute source assignment, hiding and DOM attachment coexist. Tracking, authentication and embedding services can match.",
+       "license": null,
+       "license_url": null,
+       "namespace": "javascript_web_hunting",
+       "priority": "low",
+       "reference": null,
+       "rule": "JS_Hidden_Remote_Iframe",
+       "tags": [
+        "javascript",
+        "loader",
+        "heuristic"
+       ],
+       "title": "Hidden dynamically referenced iframe",
+       "version": "2.0"
+      },
+      {
+       "author": "Site/Check",
+       "category": "redirect",
+       "classification": "heuristic",
+       "confidence": "medium",
+       "description": "A location redirection sink directly references encoded target decoding. Inspect the intended destination; no redirect was followed.",
+       "license": null,
+       "license_url": null,
+       "namespace": "javascript_web_hunting",
+       "priority": "medium",
+       "reference": null,
+       "rule": "JS_Decoded_Location_Redirect",
+       "tags": [
+        "javascript",
+        "redirect",
+        "heuristic"
+       ],
+       "title": "Direct redirect through decoded target",
+       "version": "2.0"
+      },
+      {
+       "author": "Site/Check",
+       "category": "download_delivery",
+       "classification": "heuristic",
+       "confidence": "low",
+       "description": "Decoding, Blob creation, object URL generation, a download attribute and a programmatic click coexist. Inspect file provenance; ordinary export functions can match.",
+       "license": null,
+       "license_url": null,
+       "namespace": "javascript_web_hunting",
+       "priority": "medium",
+       "reference": null,
+       "rule": "JS_Decoded_Blob_Download",
+       "tags": [
+        "javascript",
+        "download_delivery",
+        "heuristic"
+       ],
+       "title": "Decoded content and generated download",
+       "version": "2.0"
+      },
+      {
+       "author": "Site/Check",
+       "category": "loader",
+       "classification": "heuristic",
+       "confidence": "low",
+       "description": "An absolute fetch reference, response text extraction and direct dynamic evaluation coexist. Textual evidence does not show the response actually reaches evaluation.",
+       "license": null,
+       "license_url": null,
+       "namespace": "javascript_web_hunting",
+       "priority": "high",
+       "reference": null,
+       "rule": "JS_Remote_Text_Dynamic_Code",
+       "tags": [
+        "javascript",
+        "loader",
+        "heuristic"
+       ],
+       "title": "Remote text retrieval and dynamic evaluation",
+       "version": "2.0"
+      },
+      {
+       "author": "Site/Check",
+       "category": "browser_hooking",
+       "classification": "heuristic",
+       "confidence": "medium",
+       "description": "A WebSocket constructor and message handler coincide with direct evaluation of a data property. Review message origin and control; runtime association is not proven.",
+       "license": null,
+       "license_url": null,
+       "namespace": "javascript_web_hunting",
+       "priority": "high",
+       "reference": null,
+       "rule": "JS_WebSocket_Message_Dynamic_Code",
+       "tags": [
+        "javascript",
+        "browser_hooking",
+        "heuristic"
+       ],
+       "title": "WebSocket message data and dynamic code evaluation",
+       "version": "2.0"
+      },
+      {
+       "author": "Site/Check",
+       "category": "message_handling",
+       "classification": "heuristic",
+       "confidence": "medium",
+       "description": "A window message listener and dynamic evaluation of message-shaped data coexist. Review origin validation and data flow; no execution is observed.",
+       "license": null,
+       "license_url": null,
+       "namespace": "javascript_web_hunting",
+       "priority": "high",
+       "reference": null,
+       "rule": "JS_PostMessage_Dynamic_Code",
+       "tags": [
+        "javascript",
+        "message_handling",
+        "heuristic"
+       ],
+       "title": "Window message handling and dynamic code evaluation",
+       "version": "2.0"
+      },
+      {
+       "author": "Site/Check",
+       "category": "loader",
+       "classification": "heuristic",
+       "confidence": "low",
+       "description": "A decoded direct HTML insertion and password-input or payment-field markers coexist. Review injected content and origin; this is not proof of phishing.",
+       "license": null,
+       "license_url": null,
+       "namespace": "javascript_web_hunting",
+       "priority": "medium",
+       "reference": null,
+       "rule": "JS_Decoded_HTML_Insertion",
+       "tags": [
+        "javascript",
+        "loader",
+        "heuristic"
+       ],
+       "title": "Decoded HTML insertion with sensitive input references",
+       "version": "2.0"
+      },
+      {
+       "author": "Site/Check",
+       "category": "credential_harvesting",
+       "classification": "heuristic",
+       "confidence": "medium",
+       "description": "Sensitive form-field access and a messaging or webhook endpoint marker coexist with a request API. Review the legitimacy of the recipient and any actual data submission.",
+       "license": null,
+       "license_url": null,
+       "namespace": "javascript_web_hunting",
+       "priority": "high",
+       "reference": null,
+       "rule": "JS_Sensitive_Input_ThirdParty_Collection",
+       "tags": [
+        "javascript",
+        "credential_harvesting",
+        "skimming",
+        "heuristic"
+       ],
+       "title": "Sensitive fields and messaging/webhook receiver references",
+       "version": "2.0"
+      },
+      {
+       "author": "Site/Check",
+       "category": "anti_analysis",
+       "classification": "heuristic",
+       "confidence": "low",
+       "description": "A browser automation indicator and anti-analysis marker occur with dynamically sourced script creation. Testing and fraud-prevention libraries can match.",
+       "license": null,
+       "license_url": null,
+       "namespace": "javascript_web_hunting",
+       "priority": "low",
+       "reference": null,
+       "rule": "JS_Automation_Check_Conditional_Loader",
+       "tags": [
+        "javascript",
+        "anti_analysis",
+        "heuristic"
+       ],
+       "title": "Automation checks with dynamic script loading",
+       "version": "2.0"
+      },
+      {
+       "author": "Florian Roth",
+       "category": "supply_chain",
+       "classification": "signature",
+       "confidence": "medium",
+       "description": "Exact published JavaScript marker associated with September 2025 compromised npm packages. Check package provenance and hash; marker matches alone do not confirm compromise.",
+       "license": "DRL 1.1",
+       "license_url": "https://github.com/Neo23x0/signature-base/blob/master/LICENSE",
+       "namespace": "javascript_web_hunting",
+       "priority": "high",
+       "reference": "https://github.com/Neo23x0/signature-base/blob/master/yara/mal_npm_supply_chain_sep25.yar",
+       "rule": "MAL_JS_NPM_SupplyChain_Attack_Sep25",
+       "tags": [
+        "javascript",
+        "supply_chain",
+        "signature"
+       ],
+       "title": "September 2025 npm crypto-stealer artifact marker",
+       "version": "2.0"
+      }
+     ],
+     "rules_loaded": 22,
+     "ruleset_sha256": "df6497c15d0e5e93805e9e67f8d3e8ae947afcc99e0a67787d47697604c142af"
+    },
+    "scanned_scripts": 1,
+    "scripts_with_matches": 1,
+    "status": "partial",
+    "unavailable_scripts": 0
+   }
+  },
+  "error": null,
+  "source": "Crawlee / Static JavaScript inventory",
+  "status": "partial",
+  "target": "https://sitecheck-fixture.com/",
+  "warnings": [
+   "Some script bodies were not collected; review the per-script status.",
+   "Indicator extraction coverage is incomplete; review collection and scan status.",
+   "YARA scan coverage is incomplete; review collection and per-script scan status.",
+   "JavaScript AST analysis is incomplete; review per-script parse status."
+  ]
+ }
+}

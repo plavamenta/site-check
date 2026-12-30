@@ -36,7 +36,7 @@ function ServerSideDashboard({ domain }) {
   } = useServerSecurity(domain)
 
   const batch = useCheckAll()
-  useCheckAllStep('headers', () => checkSecurity(), { busy: loading })
+  useCheckAllStep('headers', () => checkSecurity(), { retry: () => checkSecurity(true), busy: loading })
   const [supplemental, setSupplemental] = useState({})
   useReportHydration([
     targetRequest('/api/server-side/cors/', domain, targetURL),

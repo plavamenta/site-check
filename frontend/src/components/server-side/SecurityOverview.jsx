@@ -1,3 +1,4 @@
+import RetryNotice from '../shared/RetryNotice'
 import { STATUS_LABELS } from '../../utils/analysisStatus'
 import StatusMark from '../shared/StatusMark'
 import { useState } from 'react'
@@ -78,6 +79,7 @@ export default function SecurityOverview({ domain, result, supplemental, loading
           </button>
         })}
       </div>
+      <RetryNotice tab="server-side" rows={analysis.coverage} />
       <ExportButtons name={domain + '-server-side'} data={exportData.json} rows={exportData.csv} disabled={!available} action={<CheckAllButton disabled={checkDisabled} />} />
       <CheckAllStatus />
       <p className="data-source">Severity reflects observed configuration, not proven exploitability. Unchecked and incomplete analyses are not counted as secure. Extra checks are run on demand.</p>

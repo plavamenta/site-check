@@ -1,19 +1,18 @@
-import { summaryChecks, reportSummaryMetrics } from '../utils/investigationSummary'
-import { reportFindings } from '../utils/reportExport'
+import { summaryChecks, reportSummaryMetrics, mergeFindings } from '../utils/investigationSummary'
 import { useLocation, useParams } from 'react-router'
 import { useAllAnalysisStatuses } from '../hooks/useAnalysisStatus'
 import { useNetworkInventory } from '../hooks/useNetworkInventory'
 import { useReportRun } from '../hooks/useReportRun'
 import { ANALYSIS_TABS } from '../utils/workspaceSections'
-import { summarizeChecks, tabCoverage, lastAnalysisTime } from '../utils/analysisStatus'
+import { summarizeChecks, startedLabel, tabCoverage, lastAnalysisTime } from '../utils/analysisStatus'
 import { TAB_ACCENTS } from '../utils/overviewAccents'
 import { getInitialTargetURL, omittedURLNotice } from '../utils/analysisTarget'
 import { formatDateTime } from '../utils/formatters'
 import WorkspaceWindow from '../components/shared/WorkspaceWindow'
 import { AllAnalysisStatus, AnalysisLink } from '../components/shared/AnalysisStatus'
 import StatusMark from '../components/shared/StatusMark'
+import QuickScan from '../components/shared/QuickScan'
 
-const rank = { critical: 0, high: 1, warning: 2, review: 3, medium: 3, informational: 4, info: 4, low: 5 }
 export default function InvestigationSummary() {
   const { domain } = useParams()
   const { state } = useLocation()
@@ -32,12 +31,9 @@ export default function InvestigationSummary() {
   // Scope-specific observations must not appear under another selected scope.
   for (const tab of ['discovery', 'network']) if (evidence[tab]?.target !== scope) evidence[tab] = null
   const metric = (tab, label) => evidence[tab]?.metrics?.find(m => m.label === label)?.value ?? null
-  const findings = [...sections.flatMap(s => (evidence[s.to]?.findings || []).map(f => ({ ...f, tab: s.to, section: s.label, target: evidence[s.to]?.target }))),
-    ...(report?.target === domain ? reportFindings(report).filter(f => {
-      const row = report.results.find(r => r.key === f.key)
-      return row && (!['discovery', 'network'].includes(row.tab) || report.investigation_scope === scope) && !evidence[row.tab]?.checkedAt
-    }).map(f => ({ ...f, tab: 'report', panel: 'report-' + f.key, detail: f.evidence, target: report.target_url })) : [])]
-    .sort((a, b) => (rank[String(a.severity).toLowerCase()] ?? 9) - (rank[String(b.severity).toLowerCase()] ?? 9))
+  const labels = Object.fromEntries(sections.map(section => [section.to, section.label]))
+  const findings = mergeFindings({ checks, overview: evidence, report, domain, scope })
+    .map(finding => ({ ...finding, section: finding.tab === 'report' ? finding.section : labels[finding.tab] }))
   const certs = metric('general', 'Certificate endpoints')
   const verified = metric('general', 'Verified TLS endpoints')
   const reputation = metric('reputation', 'Provider results')
@@ -51,9 +47,10 @@ export default function InvestigationSummary() {
   return <div className="investigation-summary">
     <WorkspaceWindow label="INVESTIGATION_SUMMARY">
       <div className="workspace-heading-row summary-heading"><div><h1>{domain}</h1><p className="summary-target">{getInitialTargetURL(domain, state?.initialTargetURL)}</p></div>
-        <StatusMark status={coverage.status}/></div>
+        <StatusMark status={coverage.status} label={startedLabel(coverage)}/></div>
       <div className="summary-target-meta"><span>Registered domain <strong>{registeredDomain || '—'}</strong></span><span>Investigation scope <strong>{scope}</strong></span><span>Last analysis <strong>{formatDateTime(latest, { utc: true, compact: true, fallback: '—' })}</strong></span></div>
       {omittedURLNotice(state || {}) && <p className="target-normalization-notice" role="status">{omittedURLNotice(state || {})}</p>}
+      <QuickScan key={domain + ' ' + scope} domain={domain} scope={scope} />
       {!coverage.attempted ? <div className="summary-start">
         <h2>Start your investigation</h2>
         <p>Choose where to begin. Opening this workspace does not run all analyses automatically.</p>
@@ -74,7 +71,7 @@ export default function InvestigationSummary() {
       <div className="summary-coverage">
         <div className="workspace-heading-row"><h3>Analysis coverage</h3><span>{coverage.observed} / {coverage.total} sections completed</span></div>
         <progress max={coverage.total || 1} value={coverage.observed} aria-label="Analysis coverage"/>
-        <div className="summary-report-statuses"><span>{coverage.pending} running</span><span>{coverage.incomplete} incomplete / failed</span><span>{coverage.unchecked} not started</span></div>
+        <div className="summary-report-statuses"><span>{coverage.pending} running</span><span>{coverage.incomplete} incomplete / failed</span>{coverage.started > 0 && <span>{coverage.started} partly run</span>}<span>{coverage.unchecked} not started</span></div>
         <AllAnalysisStatus domain={domain} registered={merged}/>
         <p className="data-source">Sections can share a single API request. Optional checks may remain unstarted. Cached is an additional label; partial or failed checks are not completed. Coverage is not a security verdict.</p>
       </div>
