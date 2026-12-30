@@ -157,6 +157,18 @@ curl -sS http://127.0.0.1:8000/api/status
 
 If port 8000 or 5173 is already in use, stop the previous development server before launching another one. Keep the backend and frontend proxy ports consistent.
 
+## Security settings
+
+These protect SiteCheck itself and need no setup for local use.
+
+- **Host names:** the API answers only to `localhost`, `127.0.0.1` and `[::1]`, which blocks DNS rebinding. To serve it under another name, set `SITECHECK_ALLOWED_HOSTS` in `backend/.env` (comma separated, without ports) and include `localhost` if you still need it.
+- **Other sites:** API requests that a browser marks as `cross-site` are refused, so another web page cannot spend your provider quota.
+- **Access log:** full request URLs, including query strings, are logged by default. Set `SITECHECK_LOG_REDACT=1` to log them as `?REDACTED`. This affects only the log, not results or reports.
+- **Analysis workers:** subprocesses do not receive API keys in their environment. They still run as the same user and could read `backend/.env`, so this is not process isolation.
+- **Headers:** the API, the production build (CSP meta tag) and `npm run preview` set security headers. A real host must also send `frame-ancestors 'none'` or `X-Frame-Options: DENY` for the frontend.
+
+None of this is authentication. Do not expose the API publicly without it.
+
 ## Development
 
 ### Frontend checks
@@ -184,4 +196,4 @@ python -c "from main import app; print('Backend OK')"
 
 Regression tests exercise network validation, error handling, redirect handling, header analysis, discovery, client-side analysis, and related logic. External network operations are mocked where appropriate.
 
-The GitHub Actions CI workflow runs backend dependency checks and pytest, and frontend unit tests, lint and production build checks. These checks complement, but do not replace, security review.
+The GitHub Actions CI workflow runs backend dependency checks and pytest, and frontend unit tests, lint and production build checks. A separate Security workflow runs `pip-audit`, `npm audit` and a gitleaks scan of the whole history on pushes, pull requests and once a week, and Dependabot proposes dependency updates. These checks complement, but do not replace, security review.

@@ -9,6 +9,7 @@ from threading import BoundedSemaphore
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from services.common.worker_env import worker_env
 from services.common.ttl_cache import TTLCache
 from services.common.domains import DOMAIN_PATTERN
 from services.common.investigation_scope import describe_scope, is_in_scope
@@ -96,7 +97,8 @@ def run_subfinder(domain):
             capture_output=True,
             text=True,
             timeout=200,
-            shell=False
+            shell=False,
+            env=worker_env()
         )
 
     finally:

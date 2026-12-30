@@ -11,6 +11,7 @@ from threading import BoundedSemaphore
 from time import sleep
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
+from services.common.worker_env import worker_env
 from services.common.domains import DOMAIN_PATTERN
 from services.discovery.cloud_storage import identify_storage, REGION
 from services.server_side.http_client import (
@@ -471,6 +472,7 @@ def get_content_discovery(hostname):
             errors="replace",
             timeout=WORKER_TIMEOUT,
             check=False,
+            env=worker_env(),
         )
 
         if result.returncode == 0:

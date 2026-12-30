@@ -12,6 +12,7 @@ from pathlib import Path
 from threading import BoundedSemaphore
 from urllib.parse import urlsplit
 
+from services.common.worker_env import worker_env
 from services.client_side.html_analysis import analyze_html
 from services.common.domains import DOMAIN_PATTERN
 from services.common.ttl_cache import TTLCache
@@ -246,6 +247,7 @@ def run_worker(hostname, path="/", scheme="https"):
             errors="replace",
             timeout=WORKER_TIMEOUT,
             check=False,
+            env=worker_env(),
         )
 
         if result.returncode == 0:

@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
 
+from services.common.worker_env import worker_env
 from services.client_side import advisory_lookup
 from services.client_side.document_client import normalize_target
 from services.client_side.html_analysis import display_reference, origin_key, parse_http_url
@@ -225,7 +226,8 @@ def run_worker(hostname, target, include):
         proc = subprocess.run([sys.executable, "-m", "services.client_side.resource_analysis",
                                hostname, target, "1" if include else "0"],
                               cwd=Path(__file__).resolve().parents[2], capture_output=True,
-                              text=True, encoding="utf-8", errors="replace", timeout=WORKER_TIMEOUT, check=False)
+                              text=True, encoding="utf-8", errors="replace", timeout=WORKER_TIMEOUT, check=False,
+                              env=worker_env())
         if proc.returncode == 0:
             for line in reversed(proc.stdout.splitlines()):
                 if line.startswith(RESULT_PREFIX):
