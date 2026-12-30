@@ -8,6 +8,7 @@ import NetworkInventoryProvider from '../context/NetworkInventoryProvider'
 import ReportRunProvider from '../context/ReportRunProvider'
 import InvestigationProvider from '../context/InvestigationProvider'
 import InvestigationBar from '../components/shared/InvestigationBar'
+import SiteWarning from '../components/shared/SiteWarning'
 
 import { ANALYSIS_TABS, WORKSPACE_TABS, URL_TABS } from '../utils/workspaceSections'
 import StatusMark from '../components/shared/StatusMark'
@@ -170,6 +171,7 @@ function DashboardWorkspace({ domain }) {
           </div>
           <div className="editorial-domain-body"><h1>{domain}</h1></div>
         </header>}
+        <SiteWarning domain={domain} />
         <InvestigationBar domain={domain} tab={activeTab?.to} />
             <PersistentOutlet activeTab={activeTab?.to} />
       </main>

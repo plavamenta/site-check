@@ -1,0 +1,57 @@
+// "Is the page there?" taken from responses the app already receives, so no
+// extra request is sent. Kept in memory for the current browser session.
+const SOURCES = [['headers', /^\/api\/server-side\/headers\/([^/]+)$/], ['html', /^\/api\/client-side\/([^/]+)$/]]
+
+export function classifyPage(url, report) {
+  const { pathname, searchParams } = new URL(url, 'http://sitecheck.local')
+  const match = SOURCES.map(([source, pattern]) => [source, pattern.exec(pathname)]).find(([, found]) => found)
+  if (!match || !report) return null
+  const [source, found] = match
+  const host = decodeURIComponent(found[1])
+  const scheme = searchParams.get('scheme') || 'https'
+  const observation = (state, status = null) => ({ host, source, state, status, url: scheme + '://' + host + (searchParams.get('path') || '/'), checkedAt: report.api?.checked_at || null })
+  const status = report.http_status
+  if (Number.isInteger(status)) {
+    if (status < 400) return observation('up', status)
+    if (status === 429) return null
+    if (status === 404 || status === 410) return observation('missing', status)
+    // A bot challenge can arrive as 503; the site is up, it just does not serve us.
+    if (report.access_status === 'Challenge detected') return observation('refused', status)
+    return observation(status >= 500 ? 'server_error' : 'refused', status)
+  }
+  if (source === 'html') {
+    if (/^TLS connection or certificate/.test(report.error || '')) return observation('certificate')
+    return /^Unable to connect to the /.test(report.error || '') ? observation('unreachable') : null
+  }
+  const redirects = report.https_redirects
+  // Another entry point answering, or a destination we refuse to contact, is not an outage.
+  const otherAnswers = scheme === 'https' ? redirects?.http_available : redirects?.https_available
+  return report.access_status === 'Unavailable' && !redirects?.blocked && !otherAnswers ? observation('unreachable') : null
+}
+
+const hosts = new Map()
+const listeners = new Set()
+let sequence = 0
+
+export function subscribeAvailability(listener) {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+export function noteAvailability(url, report) {
+  const observation = classifyPage(url, report)
+  if (!observation) return
+  hosts.set(observation.host, { ...hosts.get(observation.host), [observation.source]: { ...observation, sequence: ++sequence } })
+  for (const listener of listeners) listener()
+}
+
+// The newest answer wins: a later successful response removes the warning.
+export function siteWarning(host) {
+  const problems = []
+  for (const row of Object.values(hosts.get(host) || {}).sort((a, b) => b.sequence - a.sequence)) {
+    if (row.state === 'up') break
+    problems.push(row)
+  }
+  // A certificate failure explains an HTTPS connection that otherwise looks dead.
+  return problems.find(row => row.state === 'certificate') || problems[0] || null
+}
