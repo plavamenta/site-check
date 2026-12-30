@@ -6,22 +6,33 @@
 
 The React dashboard communicates with the FastAPI backend through a JSON API. During local development, Vite proxies requests under `/api` to the backend.
 
-```text
-Browser
-  |
-  v
-React + Vite (localhost:5173)
-  |  /api
-  v
-FastAPI + Uvicorn (127.0.0.1:8000)
-  |
-  +-- Domain and DNS services
-  +-- Infrastructure discovery (Subfinder, Crawlee)
-  +-- Network intelligence and routing information
-  +-- Reputation provider integrations
-  +-- Server-side HTTP/TLS analysis
-  +-- Client-side static HTML analysis
+```mermaid
+flowchart TB
+    UI["Browser: React + Vite dashboard"] -->|"/api"| G["FastAPI + Uvicorn<br/>host check, cross-site block, security headers"]
+    G --> D["Domain and DNS"]
+    G --> I["Infrastructure discovery"]
+    G --> N["Network intelligence"]
+    G --> R["Reputation"]
+    G --> S["Server-side HTTP/TLS"]
+    G --> C["Client-side and threat hunting"]
+
+    I --> SF["Subfinder process"]
+    I --> W
+    C --> W["Analysis worker processes<br/>static parsing, AST, YARA, IOC"]
+
+    D --> P["External providers<br/>shared connection pool"]
+    I --> P
+    N --> P
+    R --> P
+    C --> P
+    SF --> Q["Passive subdomain sources"]
+
+    D --> T["Analyzed website"]
+    S --> T
+    W --> T
 ```
+
+Connections to the analyzed website are made only to DNS-validated public addresses. Subfinder and the analysis workers run as subprocesses that do not receive provider API keys in their environment.
 
 ### API response contract
 
@@ -138,10 +149,13 @@ provider pool.
 ```text
 site-check/
 ├── .github/
-│   └── workflows/
-│       └── ci.yml
+│   ├── workflows/
+│   │   ├── ci.yml
+│   │   └── security.yml
+│   └── dependabot.yml
 ├── backend/
 │   ├── main.py
+│   ├── security.py
 │   ├── validators.py
 │   ├── error_handlers.py
 │   ├── routers/
@@ -154,7 +168,8 @@ site-check/
 │   │   ├── domain/
 │   │   ├── network/
 │   │   ├── reputation/
-│   │   └── server_side/
+│   │   ├── server_side/
+│   │   └── threat_hunting/
 │   ├── tests/
 │   ├── .env.example
 │   ├── requirements.txt
@@ -173,5 +188,6 @@ site-check/
 │   └── vite.config.js
 ├── docs/
 ├── LICENSE
-└── README.md
+├── README.md
+└── SECURITY.md
 ```
