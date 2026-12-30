@@ -5,16 +5,23 @@ from unittest.mock import Mock, patch
 import pytest
 import requests
 from pydantic import ValidationError
-
-from schemas.api import APIStatus as S, ReportResponse
-from services.common.api_result import response, respond
+from routers import network
+from schemas.api import APIStatus as S
+from schemas.api import ReportResponse
+from services.common import ipinfo
+from services.common.api_result import respond, response
 from services.common.outcomes import mark_failure
-from services.domain import hosting_info, ip_privacy
 from services.dns import doh_client
-from services.reputation import abuseipdb, urlhaus, urlscan, virustotal_reputation, threatfox
+from services.domain import hosting_summary, ip_privacy
+from services.reputation import (
+    abuseipdb,
+    threatfox,
+    urlhaus,
+    urlscan,
+    virustotal_reputation,
+)
 from services.reputation.outcomes import reputation_outcome
 from test_api_contract import request
-from routers import network
 
 
 def answer(payload, status=200):
@@ -89,8 +96,8 @@ def test_malformed_dns_rows_do_not_become_no_records(payload):
 
 def test_invalid_ipinfo_fields_do_not_crash_domain_aggregation(monkeypatch):
     monkeypatch.setenv("IPINFO_TOKEN", "synthetic")
-    with patch.object(hosting_info.provider_http, "get", return_value=answer({"as_name": ["bad"]})):
-        result = hosting_info.get_hosting_info(["8.8.8.8"])
+    with patch.object(ipinfo.provider_http, "get", return_value=answer({"as_name": ["bad"]})):
+        result = hosting_summary.get_hosting_info(["8.8.8.8"])
     assert result["providers"] == []
     assert result["ip_details"][0]["error"]
     assert "_failure" not in result["ip_details"][0]
@@ -99,7 +106,7 @@ def test_invalid_ipinfo_fields_do_not_crash_domain_aggregation(monkeypatch):
 def test_malformed_privacy_detection_is_not_a_negative_finding():
     with patch.object(ip_privacy.provider_http, "get", return_value=answer({"status": "ok", "8.8.8.8": {"detections": {"vpn": "false"}}})):
         result = ip_privacy._fetch_ip_privacy("8.8.8.8")
-    assert result["_failure"]["status"] == "error"
+    assert result.failure.status == S.ERROR
 
 
 @pytest.mark.parametrize("change", [
@@ -114,7 +121,6 @@ def test_envelope_rejects_invalid_field_types(change):
 
 def test_request_id_correlates_success_and_failure_without_target_or_exception_text(caplog):
     import logging
-    from test_api_contract import request
     with caplog.at_level(logging.INFO, logger="uvicorn.error"):
         code, _ = request("/api/status", return_headers=True)
         with patch.object(network, "get_bgp_info", side_effect=RuntimeError("sensitive upstream value")):

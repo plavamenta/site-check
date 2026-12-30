@@ -7,8 +7,8 @@ from unittest.mock import call, patch
 from urllib.parse import urlsplit
 
 from services.common import http_client
+from services.common.web_target import DEFAULT_PORTS
 from services.server_side import https_redirects
-
 
 HTTP = "http://example.com/"
 HTTPS = "https://example.com/"
@@ -19,7 +19,7 @@ def response(url, status=200, locations=None):
     return {
         "url": url,
         "protocol": parsed.scheme.upper(),
-        "port": parsed.port or http_client.DEFAULT_PORTS[parsed.scheme],
+        "port": parsed.port or DEFAULT_PORTS[parsed.scheme],
         "http_status": status,
         "connected_ip": "8.8.8.8",
         "headers": (

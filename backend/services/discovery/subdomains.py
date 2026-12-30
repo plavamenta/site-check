@@ -1,21 +1,20 @@
-from schemas.api import APIStatus as S
-from services.common.outcomes import mark_failure, ServiceFailure
-import subprocess
-import shutil
 import json
 import re
+import shutil
+import subprocess
 from collections import Counter
-
+from datetime import datetime, timezone
 from pathlib import Path
 from threading import BoundedSemaphore
-from datetime import datetime, timezone
 from uuid import uuid4
 
+from schemas.api import APIStatus as S
+
 from services.common import process_runner
-from services.common.ttl_cache import TTLCache
 from services.common.domains import DOMAIN_PATTERN
 from services.common.investigation_scope import describe_scope, is_in_scope
-
+from services.common.outcomes import ServiceFailure, mark_failure
+from services.common.ttl_cache import TTLCache
 
 # Bound retained snapshots, not individual table pages. Large results must
 # remain searchable; the cap is explicit and applies only above this limit.
@@ -237,22 +236,22 @@ def get_subdomains(
 
     except FileNotFoundError:
 
-        mark_failure(result, S.UNAVAILABLE, "NOT_INSTALLED", "Subfinder is not installed")
+        result = mark_failure(result, S.UNAVAILABLE, "NOT_INSTALLED", "Subfinder is not installed")
 
     except subprocess.TimeoutExpired:
 
-        mark_failure(result, S.UNAVAILABLE, "WORKER_TIMEOUT", "Subfinder discovery timed out")
+        result = mark_failure(result, S.UNAVAILABLE, "WORKER_TIMEOUT", "Subfinder discovery timed out")
 
     except OSError:
 
-        mark_failure(result, S.UNAVAILABLE, "WORKER_UNAVAILABLE", "Unable to execute Subfinder")
+        result = mark_failure(result, S.UNAVAILABLE, "WORKER_UNAVAILABLE", "Unable to execute Subfinder")
 
     except ServiceFailure as error:
 
-        mark_failure(result, error.status, error.code, str(error))
+        result = mark_failure(result, error.status, error.code, str(error))
 
     except ValueError:
 
-        mark_failure(result, S.ERROR, "INVALID_TARGET", "Invalid discovery target")
+        result = mark_failure(result, S.ERROR, "INVALID_TARGET", "Invalid discovery target")
 
     return result

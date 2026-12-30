@@ -4,11 +4,10 @@ import ssl
 import unittest
 from unittest.mock import call, patch
 
-from services.common import http_client, document_connection
+from services.common import document_connection, http_client
+from services.common.network import DestinationBlocked
 from services.common.ttl_cache import TTLCache
 from services.server_side import cors_analysis as cors
-from services.common.http_client import DestinationBlocked
-
 
 A, B = cors.TEST_ORIGINS
 TARGET = "https://example.com/"

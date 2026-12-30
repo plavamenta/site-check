@@ -5,7 +5,10 @@ import signal
 import subprocess
 from time import monotonic, sleep
 
+from schemas.api import APIStatus
+
 from services.common.cancellation import check_cancelled
+from services.common.outcomes import Failure, ServiceReport
 from services.common.worker_env import worker_env
 
 POLL_SECONDS = 0.1
@@ -67,11 +70,28 @@ def run_process(command, *, timeout, cwd=None):
             raise
 
 
+def encode_worker_result(report):
+    failure = getattr(report, "failure", None)
+    return json.dumps({
+        "data": dict(report),
+        "failure": {"status": failure.status.value, "code": failure.code} if failure else None,
+    }, ensure_ascii=True)
+
+
 def worker_result(process, prefix):
     """Read only the last framed result from a successful worker."""
     if process.returncode == 0:
         for line in reversed(process.stdout.splitlines()):
             if line.startswith(prefix):
                 data = json.loads(line[len(prefix):])
-                return data if isinstance(data, dict) else None
+                if not isinstance(data, dict) or set(data) != {"data", "failure"}:
+                    return None
+                if not isinstance(data["data"], dict):
+                    return None
+                failure = data["failure"]
+                if failure is None:
+                    return data["data"]
+                if not isinstance(failure, dict) or set(failure) != {"status", "code"}:
+                    return None
+                return ServiceReport(data["data"], failure=Failure(APIStatus(failure["status"]), failure["code"]))
     return None

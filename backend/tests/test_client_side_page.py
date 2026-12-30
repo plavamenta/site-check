@@ -1,18 +1,15 @@
 """Offline regression tests for page retrieval, worker, cache and API route."""
 
-import json
 import subprocess
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from fastapi import HTTPException
-
-from services.client_side import page_analysis as page
-from services.common.ttl_cache import TTLCache
-from services.common.http_client import DestinationBlocked
 from routers import client_side
-
+from services.client_side import page_analysis as page
+from services.common.network import DestinationBlocked
+from services.common.ttl_cache import TTLCache
 
 HOST = "example.com"
 HOME = "https://example.com/"
@@ -160,7 +157,7 @@ class WorkerTests(OfflineTests):
     def test_successful_result_and_timeout_configuration(self):
         data = {**page.new_report(HOST), **parsed_result(), "status": "ok"}
         self.run.return_value = SimpleNamespace(
-            returncode=0, stdout=page.RESULT_PREFIX + json.dumps(data)
+            returncode=0, stdout=page.RESULT_PREFIX + page.process_runner.encode_worker_result(data)
         )
         self.assertEqual(page.run_worker(HOST), data)
         self.assertEqual(self.run.call_args.kwargs["timeout"], page.WORKER_TIMEOUT)
@@ -181,7 +178,7 @@ class WorkerTests(OfflineTests):
     def test_worker_rejects_result_for_another_hostname(self):
         self.run.return_value = SimpleNamespace(
             returncode=0,
-            stdout=page.RESULT_PREFIX + json.dumps(page.new_report("example.net")),
+            stdout=page.RESULT_PREFIX + page.process_runner.encode_worker_result(page.new_report("example.net")),
         )
         with self.assertLogs("uvicorn.error", level="ERROR"):
             result = page.run_worker(HOST)
@@ -340,7 +337,7 @@ class TargetWorkerTests(OfflineTests):
         target = "http://example.com/about"
         data = {**page.new_report(HOST, target), **parsed_result(), "status": "ok"}
         self.run.return_value = SimpleNamespace(
-            returncode=0, stdout=page.RESULT_PREFIX + json.dumps(data)
+            returncode=0, stdout=page.RESULT_PREFIX + page.process_runner.encode_worker_result(data)
         )
         self.assertEqual(page.run_worker(HOST, path="/about", scheme="http"), data)
         self.assertEqual(self.run.call_args.args[0][-3:], [HOST, "/about", "http"])
@@ -348,7 +345,7 @@ class TargetWorkerTests(OfflineTests):
     def test_worker_rejects_result_for_wrong_target(self):
         data = {**page.new_report(HOST), **parsed_result(), "status": "ok"}
         self.run.return_value = SimpleNamespace(
-            returncode=0, stdout=page.RESULT_PREFIX + json.dumps(data)
+            returncode=0, stdout=page.RESULT_PREFIX + page.process_runner.encode_worker_result(data)
         )
         with self.assertLogs("uvicorn.error", level="ERROR"):
             result = page.run_worker(HOST, path="/about")

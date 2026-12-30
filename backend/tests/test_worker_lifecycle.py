@@ -10,18 +10,20 @@ from threading import Event
 from time import monotonic, sleep
 
 import pytest
-from fastapi import FastAPI
-
 import security
 from error_handlers import register_exception_handlers
+from fastapi import FastAPI
 from request_cancellation import RequestCancellationMiddleware
+from services.client_side import page_analysis
 from services.common import process_runner
 from services.common.cancellation import (
-    AnalysisCancelled, CancellationToken, SharedCancellation,
-    cancellation_scope, check_cancelled,
+    AnalysisCancelled,
+    CancellationToken,
+    SharedCancellation,
+    cancellation_scope,
+    check_cancelled,
 )
 from services.common.ttl_cache import TTLCache
-from services.client_side import page_analysis
 
 
 def wait_until(predicate, timeout=5):
@@ -108,11 +110,11 @@ def test_pre_cancelled_worker_does_not_spawn(monkeypatch):
 def test_worker_frames_are_validated_and_last_frame_is_authoritative():
     def result(stdout, exit_code=0):
         return process_runner.worker_result(subprocess.CompletedProcess([], exit_code, stdout, ""), "RESULT:")
-    assert result('noise\nRESULT:{"old": 1}\nRESULT:{"new": 2}') == {"new": 2}
+    assert result('noise\nRESULT:{"data":{"old":1},"failure":null}\nRESULT:{"data":{"new":2},"failure":null}') == {"new": 2}
     assert result('RESULT:[1]') is None
-    assert result('RESULT:{"ok": 1}', 1) is None
+    assert result('RESULT:{"data":{"ok":1},"failure":null}', 1) is None
     with pytest.raises(ValueError):
-        result('RESULT:{"old": 1}\nRESULT:not-json')
+        result('RESULT:{"data":{"old":1},"failure":null}\nRESULT:not-json')
 
 
 def test_cancellation_releases_analysis_slot(monkeypatch):

@@ -1,21 +1,28 @@
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
-from services.common.web_target import build_page_target
 
-from services.server_side.cookie_security import get_cookie_security
+from schemas.api import APIStatus as S
+
+from services.common.outcomes import Failure, ServiceReport
+from services.common.web_target import build_page_target
 from services.server_side.blocked_response import describe_blocked_response
-from services.server_side.response_insights import analyze_response_insights
-from services.server_side.response_policies import analyze_response_policies
 from services.server_side.cache import CACHE, CACHE_TTL
+from services.server_side.cookie_security import get_cookie_security
+from services.server_side.header_analysis import analyze_headers, summarize_headers
 from services.server_side.https_redirects import (
     REDIRECT_CODES,
+    display_url,
     get_https_redirects,
-    display_url
 )
-from services.server_side.header_analysis import (
-    analyze_headers,
-    summarize_headers
-)
+from services.server_side.response_insights import analyze_response_insights
+from services.server_side.response_policies import analyze_response_policies
+
+
+def is_challenge(response):
+    return response is not None and any(
+        value.strip().lower() == "challenge"
+        for value in response["headers"].get("cf-mitigated", [])
+    )
 
 
 def classify_response_access(response, scheme="https"):
@@ -27,12 +34,7 @@ def classify_response_access(response, scheme="https"):
         )
 
     status = response["http_status"]
-    headers = response["headers"]
-
-    if any(
-        value.strip().lower() == "challenge"
-        for value in headers.get("cf-mitigated", [])
-    ):
+    if is_challenge(response):
         return (
             "Challenge detected",
             "The response contains a Cloudflare challenge indicator. "
@@ -124,7 +126,11 @@ def _fetch_security_headers(domain, path="/", scheme="https"):
     })
 
     if access_warning is not None:
-        return {
+        http_status = result["http_status"]
+        failure = (S.RATE_LIMITED if http_status == 429 else
+                   S.BLOCKED if http_status in {401, 403, 407, 451} or is_challenge(response)
+                   else S.UNAVAILABLE)
+        return ServiceReport({
             **result,
             "status": "partial",
             "security_headers": None,
@@ -133,7 +139,7 @@ def _fetch_security_headers(domain, path="/", scheme="https"):
             "summary": None,
             "cookie_security": None,
             "analysis_warning": access_warning
-        }
+        }, failure=Failure(failure, failure.value.upper()))
 
     headers = response["headers"]
     parsed_url = urlsplit(response["url"])
@@ -196,4 +202,5 @@ def get_security_headers(
     result = CACHE.get_or_fetch(
         cache_key, lambda: _fetch_security_headers(domain, path, scheme=scheme), refresh=refresh
     )
-    return {**result, "cache_ttl": CACHE_TTL}
+    result["cache_ttl"] = CACHE_TTL
+    return result

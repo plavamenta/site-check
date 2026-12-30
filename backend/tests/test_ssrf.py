@@ -5,11 +5,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-
-from services.common.network import DestinationBlocked, classify_ip, connect_public
 from services.common.http_client import (
-    PublicHTTPConnection, PublicHTTPSConnection, resolve_public_addresses, validate_destination,
+    PublicHTTPConnection,
+    PublicHTTPSConnection,
+    resolve_public_addresses,
 )
+from services.common.network import DestinationBlocked, classify_ip, connect_public
+from services.common.web_target import validate_destination
 
 BACKEND = Path(__file__).resolve().parents[1]
 

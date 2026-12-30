@@ -3,13 +3,21 @@ import http.client
 import re
 import ssl
 from datetime import datetime, timezone
-from services.server_side.cache import CACHE, CACHE_TTL
-from services.server_side.cors_analysis import TEST_ORIGINS, analyze_probe, build_target, display_values
+
+from schemas.api import APIStatus as S
+
+from services.common.deadline import SERVER_ANALYSIS_SECONDS, within_deadline
 from services.common.http_client import open_response
 from services.common.network import DestinationBlocked
+from services.common.outcomes import Failure, ServiceReport
 from services.common.web_target import display_url
-from services.common.deadline import within_deadline, SERVER_ANALYSIS_SECONDS
-
+from services.server_side.cache import CACHE, CACHE_TTL
+from services.server_side.cors_analysis import (
+    TEST_ORIGINS,
+    analyze_probe,
+    build_target,
+    display_values,
+)
 
 ORIGIN = TEST_ORIGINS[0]
 METHOD = "PUT"  # advertised only; never sent
@@ -52,6 +60,8 @@ def analyze_options(response, preflight=False):
     }
     if any(v.lower() == "challenge" for v in headers.get("cf-mitigated", [])):
         result["error"] = "Challenge response received"
+        status = S.RATE_LIMITED if status == 429 else S.BLOCKED
+        return ServiceReport(result, failure=Failure(status, status.value.upper()))
     elif status in {405, 501}:
         result.update(status="ok", decision="options_not_supported")
     elif not 200 <= status < 300:
@@ -77,17 +87,22 @@ def analyze_options(response, preflight=False):
 
 
 def run_probe(url, preflight):
+    status = S.UNAVAILABLE
     try:
         return analyze_options(fetch_options(url, preflight), preflight)
     except DestinationBlocked:
         error = "Destination blocked by the public IP policy"
+        status = S.BLOCKED
     except ssl.SSLError:
         error = "TLS connection or certificate verification failed"
     except (OSError, http.client.HTTPException, ValueError, UnicodeError):
         error = "Unable to retrieve OPTIONS response"
-    return {"kind": "preflight" if preflight else "options", "http_status": None,
-            "status": "incomplete", "decision": "inconclusive",
-            "headers": {}, "credentials_sample_allowed": None, "error": error}
+    return ServiceReport(
+        {"kind": "preflight" if preflight else "options", "http_status": None,
+         "status": "incomplete", "decision": "inconclusive",
+         "headers": {}, "credentials_sample_allowed": None, "error": error},
+        failure=Failure(status, status.value.upper()),
+    )
 
 
 @within_deadline(SERVER_ANALYSIS_SECONDS)

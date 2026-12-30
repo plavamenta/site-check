@@ -1,8 +1,5 @@
 """Bounded client-side HTML analysis, using SiteCheck's pinned HTTP/HTTPS connections."""
-from schemas.api import APIStatus as S
-from services.common.outcomes import mark_failure, http_failure
 import http.client
-import json
 import logging
 import ssl
 import subprocess
@@ -12,23 +9,35 @@ from pathlib import Path
 from threading import BoundedSemaphore
 from urllib.parse import urlsplit
 
-from services.common import process_runner
-from services.common.worker_limits import limit_memory
-from services.client_side.html_analysis import analyze_html
-from services.common.domains import DOMAIN_PATTERN
-from services.common.ttl_cache import TTLCache
-from services.common.document_fetch import ContentUnavailable, HTML_LIMIT, check_robots
-from services.common.redirects import RedirectTrail, RedirectLimit, RedirectLoop, MAX_REDIRECTS, REDIRECT_CODES
-from services.common.web_target import build_page_target, display_url
-from services.common.deadline import within_deadline, DOCUMENT_ANALYSIS_SECONDS, DeadlineExceeded
+from schemas.api import APIStatus as S
+
 from services.client_side.document_client import (
     fetch_document,
     load_robots_policy,
     normalize_target,
     redirect_target,
 )
+from services.client_side.html_analysis import analyze_html
+from services.common import process_runner
+from services.common.deadline import (
+    DOCUMENT_ANALYSIS_SECONDS,
+    DeadlineExceeded,
+    within_deadline,
+)
+from services.common.document_fetch import HTML_LIMIT, ContentUnavailable, check_robots
+from services.common.domains import DOMAIN_PATTERN
 from services.common.network import DestinationBlocked
-
+from services.common.outcomes import http_failure, mark_failure
+from services.common.redirects import (
+    MAX_REDIRECTS,
+    REDIRECT_CODES,
+    RedirectLimit,
+    RedirectLoop,
+    RedirectTrail,
+)
+from services.common.ttl_cache import TTLCache
+from services.common.web_target import build_page_target, display_url
+from services.common.worker_limits import limit_memory
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -122,10 +131,10 @@ def _analyze_page(hostname, scheme, path):
                 try:
                     target = trail.advance(redirect_target(hostname, url, location))
                 except RedirectLimit:
-                    mark_failure(report, S.ERROR, "REDIRECT_LIMIT", "Page redirect limit reached")
+                    report = mark_failure(report, S.ERROR, "REDIRECT_LIMIT", "Page redirect limit reached")
                     return report, False
                 except RedirectLoop:
-                    mark_failure(report, S.ERROR, "REDIRECT_LOOP", "Page redirect loop detected")
+                    report = mark_failure(report, S.ERROR, "REDIRECT_LOOP", "Page redirect loop detected")
                     return report, False
 
                 if current_scheme == "https" and urlsplit(target).scheme == "http":
@@ -136,7 +145,7 @@ def _analyze_page(hostname, scheme, path):
 
             if status != 200 or body is None:
                 report["failure_stage"] = stage
-                mark_failure(report, http_failure(status) if status in {401, 403, 407, 429, 451} else S.UNAVAILABLE,
+                report = mark_failure(report, http_failure(status) if status in {401, 403, 407, 429, 451} else S.UNAVAILABLE,
                              "UPSTREAM_HTTP_ERROR", f"Page unavailable (HTTP {status})")
                 return report, False
 
@@ -159,14 +168,14 @@ def _analyze_page(hostname, scheme, path):
             return report, False
 
     except ContentUnavailable as error:
-        mark_failure(report, error.status, error.code, str(error))
+        report = mark_failure(report, error.status, error.code, str(error))
     except DestinationBlocked:
-        mark_failure(report, S.BLOCKED, "DESTINATION_BLOCKED", "Blocked non-public or unsupported destination")
+        report = mark_failure(report, S.BLOCKED, "DESTINATION_BLOCKED", "Blocked non-public or unsupported destination")
     except ssl.SSLError:
         # Never silently fall back because HTTPS certificate verification failed.
-        mark_failure(report, S.UNAVAILABLE, "TLS_FAILED", "TLS connection or certificate verification failed")
+        report = mark_failure(report, S.UNAVAILABLE, "TLS_FAILED", "TLS connection or certificate verification failed")
     except DeadlineExceeded:
-        mark_failure(report, S.UNAVAILABLE, "TIMEOUT", "Page analysis time budget reached")
+        report = mark_failure(report, S.UNAVAILABLE, "TIMEOUT", "Page analysis time budget reached")
     except OSError:
         report["error"] = f"Unable to connect to the {current_scheme.upper() if report['last_attempted_url'] else scheme.upper()} {'robots.txt' if stage == 'robots' else 'page'}"
         report["failure_stage"] = stage
@@ -186,7 +195,7 @@ def analyze_page(hostname, path="/", scheme="https"):
         target_url = validate_page_target(hostname, path, scheme)
     except (ValueError, ContentUnavailable):
         report = new_report(hostname)
-        mark_failure(report, S.ERROR, "INVALID_TARGET", "Invalid or unsupported page target")
+        report = mark_failure(report, S.ERROR, "INVALID_TARGET", "Invalid or unsupported page target")
         return report
 
     report, retry_http = _analyze_page(hostname, scheme, path)
@@ -209,7 +218,7 @@ def run_worker(hostname, path="/", scheme="https"):
     report["failure_stage"] = "worker"
 
     if not WORKERS.acquire(blocking=False):
-        mark_failure(report, S.UNAVAILABLE, "BUSY", "Client-side analysis is busy. Try again later.")
+        report = mark_failure(report, S.UNAVAILABLE, "BUSY", "Client-side analysis is busy. Try again later.")
         return report
 
     try:
@@ -248,13 +257,13 @@ def run_worker(hostname, path="/", scheme="https"):
             "Client-side analysis worker returned no valid result (exit=%s)",
             result.returncode,
         )
-        mark_failure(report, S.ERROR, "WORKER_FAILED", "Client-side analysis worker failed")
+        report = mark_failure(report, S.ERROR, "WORKER_FAILED", "Client-side analysis worker failed")
 
     except subprocess.TimeoutExpired:
-        mark_failure(report, S.UNAVAILABLE, "WORKER_TIMEOUT", "Client-side analysis timed out")
+        report = mark_failure(report, S.UNAVAILABLE, "WORKER_TIMEOUT", "Client-side analysis timed out")
 
     except (OSError, ValueError):
-        mark_failure(report, S.UNAVAILABLE, "WORKER_UNAVAILABLE", "Unable to run client-side analysis")
+        report = mark_failure(report, S.UNAVAILABLE, "WORKER_UNAVAILABLE", "Unable to run client-side analysis")
 
     finally:
         WORKERS.release()
@@ -290,4 +299,4 @@ if __name__ == "__main__":
         sys.exit(2)
 
     report = analyze_page(hostname, path=path, scheme=scheme)
-    print(RESULT_PREFIX + json.dumps(report, ensure_ascii=True))
+    print(RESULT_PREFIX + process_runner.encode_worker_result(report))

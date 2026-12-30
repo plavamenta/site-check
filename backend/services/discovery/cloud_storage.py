@@ -1,13 +1,12 @@
-from schemas.api import APIStatus as S
-from services.common.outcomes import mark_failure
 import re
 from time import monotonic
 
 import dns.exception
 import dns.resolver
+from schemas.api import APIStatus as S
 
+from services.common.outcomes import mark_failure
 from services.dns.resolver import create_named_resolver
-
 
 MAX_HOPS = 5
 DNS_BUDGET = 5.0
@@ -169,8 +168,7 @@ def get_cloud_storage(domain, hostname):
 
     def incomplete(message):
         report["status"] = "incomplete"
-        mark_failure(report, S.UNAVAILABLE, "DNS_INCOMPLETE", message)
-        return report
+        return mark_failure(report, S.UNAVAILABLE, "DNS_INCOMPLETE", message)
 
     current = hostname
     visited = set()

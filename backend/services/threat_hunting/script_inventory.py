@@ -2,7 +2,6 @@
 
 import hashlib
 import http.client
-import json
 import ssl
 import subprocess
 import sys
@@ -11,27 +10,52 @@ from threading import BoundedSemaphore
 from time import monotonic
 from urllib.parse import urlsplit
 
-from services.common import process_runner
-from services.common.worker_limits import limit_memory
+from schemas.api import APIStatus
+
 from services.client_side.document_client import (
-    fetch_document, load_robots_policy, normalize_target, redirect_target,
+    fetch_document,
+    load_robots_policy,
+    normalize_target,
+    redirect_target,
 )
-from services.client_side.html_analysis import parse_http_url, origin_key, display_reference
-from services.client_side.page_analysis import validate_page_target, HTML_MEDIA_TYPES
+from services.client_side.html_analysis import (
+    display_reference,
+    origin_key,
+    parse_http_url,
+)
+from services.client_side.page_analysis import HTML_MEDIA_TYPES, validate_page_target
+from services.common import process_runner
 from services.common.api_result import utc_now
-from services.common.ttl_cache import TTLCache
+from services.common.deadline import deadline_scope
 from services.common.document_fetch import (
-    ContentUnavailable, HTML_LIMIT, check_robots,
+    HTML_LIMIT,
+    ContentUnavailable,
+    check_robots,
 )
 from services.common.network import DestinationBlocked
-from services.common.deadline import deadline_scope
-from services.common.redirects import RedirectTrail, RedirectLimit, RedirectLoop, MAX_REDIRECTS, REDIRECT_CODES
-from services.threat_hunting.local_network import scan_local_network, summarize_local_network
+from services.common.redirects import (
+    MAX_REDIRECTS,
+    REDIRECT_CODES,
+    RedirectLimit,
+    RedirectLoop,
+    RedirectTrail,
+)
+from services.common.ttl_cache import TTLCache
+from services.common.worker_limits import limit_memory
 from services.threat_hunting.ast_analysis import scan_ast, summarize_ast
-from services.threat_hunting.obfuscation import summarize_obfuscation, unavailable as obfuscation_unavailable
-from services.threat_hunting.yara_detection import scan_yara, summarize_yara, rule_bundle_cache_key
-from services.threat_hunting.threat_findings import summarize_threat_findings
 from services.threat_hunting.ioc_extraction import scan_iocs, summarize_iocs
+from services.threat_hunting.local_network import (
+    scan_local_network,
+    summarize_local_network,
+)
+from services.threat_hunting.obfuscation import summarize_obfuscation
+from services.threat_hunting.obfuscation import unavailable as obfuscation_unavailable
+from services.threat_hunting.threat_findings import summarize_threat_findings
+from services.threat_hunting.yara_detection import (
+    rule_bundle_cache_key,
+    scan_yara,
+    summarize_yara,
+)
 
 SOURCE = "Static JavaScript inventory"
 SCRIPT_MEDIA_TYPES = (
@@ -193,7 +217,7 @@ class Collector:
         except ssl.SSLError:
             result = {"status": "unavailable", "reason": "TLS verification failed"}
         except ContentUnavailable as exc:
-            result = {"status": "blocked" if "disallow" in str(exc).lower() else "unavailable",
+            result = {"status": "blocked" if exc.status == APIStatus.BLOCKED else "unavailable",
                       "reason": str(exc)}
         except (OSError, http.client.HTTPException, ValueError):
             result = {"status": "unavailable", "reason": "Unable to retrieve script"}
@@ -353,4 +377,4 @@ if __name__ == "__main__":
     parsed = urlsplit(target)
     if include not in {"0", "1"} or validate_page_target(host, parsed.path or "/", parsed.scheme) != target:
         sys.exit(2)
-    print(RESULT_PREFIX + json.dumps(collect_page(host, target, include == "1"), ensure_ascii=True))
+    print(RESULT_PREFIX + process_runner.encode_worker_result(collect_page(host, target, include == "1")))

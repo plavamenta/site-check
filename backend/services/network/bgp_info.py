@@ -1,17 +1,16 @@
 """Read-only BGP network information from RIPEstat."""
-from schemas.api import APIStatus as S
-from services.common.outcomes import mark_failure, http_failure, json_object
 import ipaddress
 import re
 from datetime import datetime, timezone
 from threading import BoundedSemaphore
 
 import requests
+from schemas.api import APIStatus as S
 
 from services.common import provider_http
 from services.common.network import is_public_ip
+from services.common.outcomes import http_failure, json_object, mark_failure
 from services.common.ttl_cache import TTLCache
-
 
 RIPESTAT_URL = "https://stat.ripe.net/data/network-info/data.json"
 CACHE_TTL = 900
@@ -67,7 +66,7 @@ def parse_network_info(address, payload):
         raise ValueError("Invalid RIPEstat response")
 
     if payload.get("status") != "ok":
-        mark_failure(report, S.UNAVAILABLE, "PROVIDER_REJECTED", "RIPEstat could not complete the lookup")
+        report = mark_failure(report, S.UNAVAILABLE, "PROVIDER_REJECTED", "RIPEstat could not complete the lookup")
         return report
 
     data = payload.get("data")
@@ -104,7 +103,7 @@ def fetch_bgp_info(address):
     report = new_report(address)
 
     if not WORKERS.acquire(blocking=False):
-        mark_failure(report, S.UNAVAILABLE, "BUSY", "BGP lookups are busy. Try again later.")
+        report = mark_failure(report, S.UNAVAILABLE, "BUSY", "BGP lookups are busy. Try again later.")
         return report
 
     try:
@@ -117,18 +116,18 @@ def fetch_bgp_info(address):
         )
 
         if response.status_code == 429:
-            mark_failure(report, S.RATE_LIMITED, "PROVIDER_RATE_LIMIT", "RIPEstat rate limit exceeded")
+            report = mark_failure(report, S.RATE_LIMITED, "PROVIDER_RATE_LIMIT", "RIPEstat rate limit exceeded")
         elif response.status_code != 200:
-            mark_failure(report, http_failure(response.status_code), "PROVIDER_HTTP_ERROR", f"RIPEstat returned HTTP {response.status_code}")
+            report = mark_failure(report, http_failure(response.status_code), "PROVIDER_HTTP_ERROR", f"RIPEstat returned HTTP {response.status_code}")
         else:
             return parse_network_info(address, json_object(response))
 
     except requests.Timeout:
-        mark_failure(report, S.UNAVAILABLE, "PROVIDER_TIMEOUT", "RIPEstat lookup timed out")
+        report = mark_failure(report, S.UNAVAILABLE, "PROVIDER_TIMEOUT", "RIPEstat lookup timed out")
     except (ValueError, TypeError):
-        mark_failure(report, S.ERROR, "INVALID_PROVIDER_RESPONSE", "Invalid or incomplete RIPEstat response")
+        report = mark_failure(report, S.ERROR, "INVALID_PROVIDER_RESPONSE", "Invalid or incomplete RIPEstat response")
     except requests.RequestException:
-        mark_failure(report, S.UNAVAILABLE, "PROVIDER_CONNECTION", "Unable to connect to RIPEstat")
+        report = mark_failure(report, S.UNAVAILABLE, "PROVIDER_CONNECTION", "Unable to connect to RIPEstat")
     finally:
         WORKERS.release()
 

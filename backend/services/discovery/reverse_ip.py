@@ -1,6 +1,4 @@
 """Paged passive DNS evidence; verification is a separate, explicit DNS check."""
-from schemas.api import APIStatus as S
-from services.common.outcomes import mark_failure, http_failure, json_object, ServiceFailure
 import ipaddress
 import os
 import re
@@ -8,10 +6,17 @@ from datetime import datetime, timezone
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import requests
+from schemas.api import APIStatus as S
 
 from services.common import provider_http
 from services.common.domains import DOMAIN_PATTERN
 from services.common.network import is_public_ip
+from services.common.outcomes import (
+    ServiceFailure,
+    http_failure,
+    json_object,
+    mark_failure,
+)
 from services.common.ttl_cache import TTLCache
 
 VIRUSTOTAL_URL = "https://www.virustotal.com/api/v3"
@@ -145,13 +150,13 @@ def get_reverse_ip(address, cursor=None):
         result["total_found"] = len(lookup["domains"])
     except ServiceFailure as error:
         if error.status != S.NO_DATA:
-            mark_failure(result, error.status, error.code, str(error))
+            result = mark_failure(result, error.status, error.code, str(error))
     except requests.Timeout:
-        mark_failure(result, S.UNAVAILABLE, "PROVIDER_TIMEOUT", "VirusTotal request timed out")
+        result = mark_failure(result, S.UNAVAILABLE, "PROVIDER_TIMEOUT", "VirusTotal request timed out")
     except requests.RequestException:
-        mark_failure(result, S.UNAVAILABLE, "PROVIDER_CONNECTION", "VirusTotal connection failed")
+        result = mark_failure(result, S.UNAVAILABLE, "PROVIDER_CONNECTION", "VirusTotal connection failed")
     except ValueError:
-        mark_failure(result, S.ERROR, "INVALID_PROVIDER_RESPONSE", "Invalid VirusTotal resolution response")
+        result = mark_failure(result, S.ERROR, "INVALID_PROVIDER_RESPONSE", "Invalid VirusTotal resolution response")
     return result
 
 

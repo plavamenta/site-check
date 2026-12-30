@@ -135,6 +135,7 @@ cleanup waits and can start a fresh lookup.
 | Subfinder discovery | 1 hour | 8 snapshots (up to 50,000 names each) |
 | Reverse IP (VirusTotal) and RNIDS WHOIS (separate instances) | 1 hour | 256 each |
 | IANA RDAP service registry (internal bootstrap list) | 24 hours | 1 |
+| IPinfo Lite (shared by Domain and Network Intelligence) | 15 minutes | 512 |
 
 Other services already using TTLCache keep their existing expiration and
 cacheability policies. Transient provider failures are not stored as fresh

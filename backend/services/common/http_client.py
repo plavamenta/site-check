@@ -8,13 +8,15 @@ from contextlib import contextmanager
 from threading import BoundedSemaphore, Timer
 
 from services.common.deadline import (
-    CONNECT_SECONDS, DNS_SECONDS, HTTP_HOP_SECONDS, DeadlineExceeded,
-    deadline_scope, remaining,
+    CONNECT_SECONDS,
+    DNS_SECONDS,
+    HTTP_HOP_SECONDS,
+    DeadlineExceeded,
+    deadline_scope,
+    remaining,
 )
 from services.common.network import DestinationBlocked, classify_ip, connect_public
-from services.common.web_target import (  # re-export URL policy for HTTP callers
-    ALLOWED_PORTS, DEFAULT_PORTS, ALLOWED_QUERY_PARAMETERS, validate_destination, validate_query,
-)
+from services.common.web_target import validate_destination
 
 # getaddrinfo itself cannot be interrupted portably. Bound outstanding lookups,
 # release the slot only when the OS lookup actually returns, and never use

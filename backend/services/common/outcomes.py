@@ -1,28 +1,60 @@
 """Typed service failures, independent of diagnostic message wording."""
+
+from dataclasses import dataclass
+
 from schemas.api import APIStatus as S
 
 TERMINAL = {S.UNAVAILABLE, S.BLOCKED, S.RATE_LIMITED, S.ERROR}
 
 
+@dataclass(frozen=True)
+class Failure:
+    status: S
+    code: str
+
+    def __post_init__(self):
+        if (
+            self.status not in TERMINAL
+            or not isinstance(self.code, str)
+            or not self.code
+        ):
+            raise ValueError("Expected a terminal failure and code")
+
+
+class ServiceReport(dict):
+    """Report data with separately typed outcome metadata.
+
+    Mapping operations expose only public data. Use copy() when extending a
+    report and the worker protocol when transferring it between processes.
+    """
+
+    def __init__(self, data, *, failure: Failure | None = None):
+        super().__init__(data)
+        self.failure = failure
+
+    def copy(self):
+        return ServiceReport(self, failure=self.failure)
+
+
 def mark_failure(report, status, code, message):
-    status = S(status)
-    if status not in TERMINAL:
-        raise ValueError("Expected a terminal failure")
-    report.update(error=message, _failure={"status": status.value, "code": code})
-    return report
+    return ServiceReport(
+        {**report, "error": message},
+        failure=Failure(S(status), code),
+    )
 
 
 def failure_status(report, default=S.ERROR):
-    failure = report.get("_failure")
-    return S(failure["status"]) if failure else default
+    failure = getattr(report, "failure", None)
+    return failure.status if failure is not None else default
 
 
 def failure_code(report):
-    return (report.get("_failure") or {}).get("code")
+    failure = getattr(report, "failure", None)
+    return failure.code if failure is not None else None
 
 
 def public_report(report):
-    return {key: value for key, value in report.items() if key != "_failure"}
+    return dict(report)
 
 
 def http_failure(status):
@@ -76,6 +108,7 @@ def text_array(value):
     if not all(isinstance(item, str) for item in values):
         raise ProviderPayloadError("Invalid provider text array")
     return values
+
 
 def optional_integer(value, *, minimum=0):
     if value is not None and (type(value) is not int or value < minimum):

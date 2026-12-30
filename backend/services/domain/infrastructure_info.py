@@ -1,11 +1,10 @@
 import ipaddress
-from services.common.cancellation import AnalysisExecutor
 
+from services.common.cancellation import AnalysisExecutor
 from services.common.network import is_public_ip
 from services.dns.dns_comparison import compare_dns_resolvers
+from services.domain.hosting_summary import get_hosting_info
 from services.domain.ssl_info import get_ssl_info
-from services.domain.hosting_info import get_hosting_info
-
 
 MAX_ANALYZED_IPS = 8
 

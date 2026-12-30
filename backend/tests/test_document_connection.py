@@ -3,12 +3,11 @@ import ssl
 import unittest
 from unittest.mock import Mock, call, patch
 
-from services.common import http_client, document_connection
-from services.common.document_connection import connect_document
-from services.common.http_client import DestinationBlocked
 from services.client_side import document_client
+from services.common import http_client
+from services.common.document_connection import connect_document
+from services.common.network import DestinationBlocked
 from services.discovery import content_discovery
-
 
 HOST = "example.com"
 FIRST = "8.8.8.8"

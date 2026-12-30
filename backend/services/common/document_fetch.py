@@ -1,13 +1,23 @@
 """Shared document retrieval and robots handling without discovery dependencies."""
 from time import sleep
 
+from protego import Protego
 from schemas.api import APIStatus as S
+
 from services.common.deadline import remaining
 from services.common.http_client import open_response
 from services.common.outcomes import ServiceFailure, http_failure
-from services.common.redirects import RedirectTrail, REDIRECT_CODES, RedirectLimit, RedirectLoop
+from services.common.redirects import (
+    REDIRECT_CODES,
+    RedirectLimit,
+    RedirectLoop,
+    RedirectTrail,
+)
 from services.common.web_target import (
-    InvalidURLSyntax, ScopeBlocked, normalize_same_host, resolve_location,
+    InvalidURLSyntax,
+    ScopeBlocked,
+    normalize_same_host,
+    resolve_location,
 )
 
 HTML_LIMIT = 1024 * 1024
@@ -68,8 +78,6 @@ def fetch_document_bytes(url, limit, media_types):
 
 def robots_policy(hostname, url, fetch, redirect, *, client_error_is_missing=False):
     """Retain discovery's stricter policy and client's RFC 9309 handling."""
-    from protego import Protego
-
     trail = RedirectTrail(url)
     for _ in trail:
         try:

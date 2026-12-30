@@ -5,16 +5,25 @@ from unittest.mock import patch
 from urllib.parse import urlsplit
 
 import pytest
-from fastapi import FastAPI, HTTPException
-from pydantic import ValidationError
-
 from error_handlers import register_exception_handlers
+from fastapi import FastAPI, HTTPException
 from main import app
-from routers import discovery, dns, reputation, network, server_side, client_side, domain
+from pydantic import ValidationError
+from routers import (
+    client_side,
+    discovery,
+    dns,
+    domain,
+    network,
+    reputation,
+    server_side,
+)
+from schemas.api import APIStatus as S
 from schemas.api import ReportResponse
 from services.common.api_result import response
-from services.dns.outcomes import dns_comparison_outcome
+from services.common.outcomes import mark_failure
 from services.dns.dns_comparison import create_comparison_cache
+from services.dns.outcomes import dns_comparison_outcome
 
 KEYS = {"status", "target", "source", "checked_at", "cached", "data", "warnings", "error"}
 TIME = "2026-01-01T00:00:00+00:00"
@@ -118,7 +127,7 @@ def test_non_public_dns_addresses_do_not_become_public_targets():
 
 @pytest.mark.parametrize("router,service,path,report,expected", [
     (reputation, "get_virustotal_reputation", "/api/reputation/virustotal/example.com",
-     {"status": "error", "error": "VirusTotal API key not configured", "_failure": {"status": "unavailable", "code": "NOT_CONFIGURED"}}, "unavailable"),
+     mark_failure({"status": "error"}, S.UNAVAILABLE, "NOT_CONFIGURED", "VirusTotal API key not configured"), "unavailable"),
     (reputation, "get_virustotal_reputation", "/api/reputation/virustotal/example.com",
      {"status": "rate_limited", "error": "VirusTotal API quota reached"}, "rate_limited"),
     (reputation, "get_urlscan_reputation", "/api/reputation/urlscan/example.com",
@@ -126,11 +135,11 @@ def test_non_public_dns_addresses_do_not_become_public_targets():
     (reputation, "get_urlhaus_reputation", "/api/reputation/urlhaus/example.com",
      {"status": "ok", "urls": [{"status": "online"}]}, "ok"),
     (reputation, "get_abuseipdb_reputation", "/api/reputation/abuseipdb/8.8.8.8",
-     {"status": "error", "error": "AbuseIPDB API access denied", "_failure": {"status": "blocked", "code": "PROVIDER_ACCESS_DENIED"}}, "blocked"),
+     mark_failure({"status": "error"}, S.BLOCKED, "PROVIDER_ACCESS_DENIED", "AbuseIPDB API access denied"), "blocked"),
     (network, "get_bgp_info", "/api/network/bgp/8.8.8.8",
      {"status": "not_observed", "error": None}, "no_data"),
     (network, "get_network_hosting_info", "/api/network/hosting/8.8.8.8",
-     {"error": "IPinfo rate limit exceeded", "_failure": {"status": "rate_limited", "code": "PROVIDER_RATE_LIMIT"}}, "rate_limited"),
+     mark_failure({}, S.RATE_LIMITED, "PROVIDER_RATE_LIMIT", "IPinfo rate limit exceeded"), "rate_limited"),
     (domain, "get_ip_privacy", "/api/ip-privacy/8.8.8.8",
      {"is_anonymous": False, "error": None}, "ok"),
     (discovery, "get_reverse_ip", "/api/reverse-ip/8.8.8.8",

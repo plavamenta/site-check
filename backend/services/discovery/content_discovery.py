@@ -1,7 +1,4 @@
-from schemas.api import APIStatus as S
-from services.common.outcomes import mark_failure, http_failure
 import http.client
-import json
 import logging
 import re
 import subprocess
@@ -10,20 +7,38 @@ from pathlib import Path
 from threading import BoundedSemaphore
 from urllib.parse import urljoin, urlsplit
 
+from schemas.api import APIStatus as S
+
 from services.common import process_runner
-from services.common.worker_limits import limit_memory
-from services.common.domains import DOMAIN_PATTERN
-from services.common.network import MAX_REDIRECTS
-from services.discovery.cloud_storage import identify_storage, S3_PATH_HOST, is_storage_endpoint
-from services.common.network import DestinationBlocked
-from services.common.deadline import within_deadline, CONTENT_ANALYSIS_SECONDS, DeadlineExceeded
-from services.common.document_fetch import (
-    ContentUnavailable, HTML_LIMIT, ROBOTS_LIMIT, check_robots,
-    normalize_document_target, document_redirect, fetch_document_bytes, robots_policy,
+from services.common.deadline import (
+    CONTENT_ANALYSIS_SECONDS,
+    DeadlineExceeded,
+    within_deadline,
 )
-from services.common.redirects import RedirectTrail, RedirectLimit, RedirectLoop, REDIRECT_CODES
-
-
+from services.common.document_fetch import (
+    HTML_LIMIT,
+    ContentUnavailable,
+    check_robots,
+    document_redirect,
+    fetch_document_bytes,
+    normalize_document_target,
+    robots_policy,
+)
+from services.common.domains import DOMAIN_PATTERN
+from services.common.network import MAX_REDIRECTS, DestinationBlocked
+from services.common.outcomes import http_failure, mark_failure
+from services.common.redirects import (
+    REDIRECT_CODES,
+    RedirectLimit,
+    RedirectLoop,
+    RedirectTrail,
+)
+from services.common.worker_limits import limit_memory
+from services.discovery.cloud_storage import (
+    S3_PATH_HOST,
+    identify_storage,
+    is_storage_endpoint,
+)
 
 MAX_REFERENCES = 30
 WORKER_TIMEOUT = 20
@@ -206,16 +221,16 @@ def analyze_page(hostname):
                 try:
                     url = trail.advance(redirect_target(hostname, url, location))
                 except RedirectLimit:
-                    mark_failure(report, S.ERROR, "REDIRECT_LIMIT", "Page redirect limit reached")
+                    report = mark_failure(report, S.ERROR, "REDIRECT_LIMIT", "Page redirect limit reached")
                     return report
                 except RedirectLoop:
-                    mark_failure(report, S.ERROR, "REDIRECT_LOOP", "Page redirect loop detected")
+                    report = mark_failure(report, S.ERROR, "REDIRECT_LOOP", "Page redirect loop detected")
                     return report
                 # Recheck robots policy for the new path before requesting it.
                 continue
 
             if status != 200 or body is None:
-                mark_failure(report, http_failure(status) if status in {401, 403, 407, 429, 451} else S.UNAVAILABLE,
+                report = mark_failure(report, http_failure(status) if status in {401, 403, 407, 429, 451} else S.UNAVAILABLE,
                              "UPSTREAM_HTTP_ERROR", f"Page unavailable (HTTP {status})")
                 return report
 
@@ -240,13 +255,13 @@ def analyze_page(hostname):
             return report
 
     except ContentUnavailable as err:
-        mark_failure(report, err.status, err.code, str(err))
+        report = mark_failure(report, err.status, err.code, str(err))
     except DestinationBlocked:
-        mark_failure(report, S.BLOCKED, "DESTINATION_BLOCKED", "Blocked non-public or unsupported destination")
+        report = mark_failure(report, S.BLOCKED, "DESTINATION_BLOCKED", "Blocked non-public or unsupported destination")
     except DeadlineExceeded:
-        mark_failure(report, S.UNAVAILABLE, "TIMEOUT", "Content discovery time budget reached")
+        report = mark_failure(report, S.UNAVAILABLE, "TIMEOUT", "Content discovery time budget reached")
     except (OSError, http.client.HTTPException, ValueError):
-        mark_failure(report, S.UNAVAILABLE, "LOOKUP_UNAVAILABLE", "Unable to inspect the HTTPS page")
+        report = mark_failure(report, S.UNAVAILABLE, "LOOKUP_UNAVAILABLE", "Unable to inspect the HTTPS page")
 
     return report
 
@@ -256,11 +271,11 @@ def get_content_discovery(hostname):
     report = new_report(hostname)
 
     if not is_valid_hostname(hostname):
-        mark_failure(report, S.ERROR, "INVALID_TARGET", "Invalid hostname")
+        report = mark_failure(report, S.ERROR, "INVALID_TARGET", "Invalid hostname")
         return report
 
     if not WORKERS.acquire(blocking=False):
-        mark_failure(report, S.UNAVAILABLE, "BUSY", "Content discovery is busy. Try again later.")
+        report = mark_failure(report, S.UNAVAILABLE, "BUSY", "Content discovery is busy. Try again later.")
         return report
 
     try:
@@ -282,12 +297,12 @@ def get_content_discovery(hostname):
         ):
             return data
 
-        mark_failure(report, S.ERROR, "WORKER_FAILED", "Content discovery worker failed")
+        report = mark_failure(report, S.ERROR, "WORKER_FAILED", "Content discovery worker failed")
 
     except subprocess.TimeoutExpired:
-        mark_failure(report, S.UNAVAILABLE, "WORKER_TIMEOUT", "Content discovery timed out")
+        report = mark_failure(report, S.UNAVAILABLE, "WORKER_TIMEOUT", "Content discovery timed out")
     except (OSError, ValueError):
-        mark_failure(report, S.UNAVAILABLE, "WORKER_UNAVAILABLE", "Unable to run content discovery")
+        report = mark_failure(report, S.UNAVAILABLE, "WORKER_UNAVAILABLE", "Unable to run content discovery")
 
     finally:
         WORKERS.release()
@@ -304,4 +319,4 @@ if __name__ == "__main__":
 
     result = analyze_page(sys.argv[1])
 
-    print(RESULT_PREFIX + json.dumps(result, ensure_ascii=True))
+    print(RESULT_PREFIX + process_runner.encode_worker_result(result))

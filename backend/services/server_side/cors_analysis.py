@@ -6,14 +6,30 @@ import ssl
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
-from services.common.web_target import build_page_target, normalize_same_host, resolve_location, display_url
-from services.server_side.cache import CACHE, CACHE_TTL
+from schemas.api import APIStatus as S
+
+from services.common.deadline import (
+    SERVER_ANALYSIS_SECONDS,
+    DeadlineExceeded,
+    within_deadline,
+)
 from services.common.http_client import open_response
 from services.common.network import DestinationBlocked
-from services.common.redirects import RedirectTrail, RedirectLimit, RedirectLoop, MAX_REDIRECTS, REDIRECT_CODES
-from services.common.deadline import within_deadline, SERVER_ANALYSIS_SECONDS, DeadlineExceeded
-
-
+from services.common.outcomes import Failure, ServiceReport
+from services.common.redirects import (
+    MAX_REDIRECTS,
+    REDIRECT_CODES,
+    RedirectLimit,
+    RedirectLoop,
+    RedirectTrail,
+)
+from services.common.web_target import (
+    build_page_target,
+    display_url,
+    normalize_same_host,
+    resolve_location,
+)
+from services.server_side.cache import CACHE, CACHE_TTL
 
 TEST_ORIGINS = (
     "https://sitecheck-a.invalid",
@@ -78,20 +94,13 @@ def analyze_probe(origin, response):
         for value in headers.get("cf-mitigated", [])
     )
     if challenge or not 200 <= status < 300:
-        return {
-            "origin": origin,
-            "http_status": status,
-            "status": "incomplete",
-            "origin_policy": None,
-            "credentials_advertised": None,
-            "vary_origin": None,
-            "allow_origin": [],
-            "allow_credentials": [],
-            "error": (
-                "Challenge response received" if challenge
-                else f"HTTP {status}; non-success responses are not assessed"
-            ),
-        }
+        failure = (S.RATE_LIMITED if status == 429 else
+                   S.BLOCKED if challenge or status in {401, 403, 407, 451} else
+                   S.UNAVAILABLE)
+        message = ("Challenge response received" if challenge
+                   else f"HTTP {status}; non-success responses are not assessed")
+        return incomplete_probe(origin, status, message, failure)
+
 
     if not allow_origins:
         policy = "not_observed"
@@ -234,8 +243,8 @@ def build_findings(probes, same_final_url=False):
     return findings
 
 
-def incomplete_probe(origin, http_status, error):
-    return {
+def incomplete_probe(origin, http_status, error, status=S.UNAVAILABLE):
+    return ServiceReport({
         "origin": origin,
         "http_status": http_status,
         "status": "incomplete",
@@ -245,7 +254,7 @@ def incomplete_probe(origin, http_status, error):
         "allow_origin": [],
         "allow_credentials": [],
         "error": error,
-    }
+    }, failure=Failure(status, status.value.upper()))
 
 
 @within_deadline(SERVER_ANALYSIS_SECONDS)
@@ -260,13 +269,15 @@ def trace_probe(url, origin):
     last_status = None
     probe = None
     error = "Unable to retrieve CORS response"
+    failure = S.UNAVAILABLE
 
-    for index in trail:
+    for _ in trail:
 
         try:
             # Resolves and validates all DNS answers at each hop.
             response = fetch_cors_response(current, origin)
         except DestinationBlocked:
+            failure = S.BLOCKED
             error = "Destination blocked by the public IP policy"
             break
         except DeadlineExceeded:
@@ -307,6 +318,7 @@ def trace_probe(url, origin):
         try:
             next_url = redirect_target(hostname, current, locations[0])
         except DestinationBlocked as exc:
+            failure = S.BLOCKED
             error = f"Redirect blocked: {exc.reason}"
             break
         except (ValueError, TypeError):
@@ -329,7 +341,7 @@ def trace_probe(url, origin):
         error = "Maximum redirect limit reached"
 
     if probe is None:
-        probe = incomplete_probe(origin, last_status, error)
+        probe = incomplete_probe(origin, last_status, error, failure)
 
     probe.update({
         "final_url": display_url(terminal_url) if terminal_url else None,

@@ -1,15 +1,22 @@
 """Small, same-host HTTPS observations of standard public web documents."""
-from services.common.cancellation import AnalysisExecutor
-from datetime import datetime, timezone
 import http.client
 import re
-from urllib.parse import urlsplit, urlunsplit
 import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
+from urllib.parse import urlsplit, urlunsplit
 
+from schemas.api import APIStatus as S
+
+from services.common.cancellation import AnalysisExecutor
+from services.common.deadline import (
+    PUBLIC_DOCUMENT_SECONDS,
+    DeadlineExceeded,
+    within_deadline,
+)
 from services.common.http_client import open_response
+from services.common.outcomes import Failure, ServiceReport
+from services.common.redirects import MAX_REDIRECTS, REDIRECT_CODES, RedirectTrail
 from services.common.web_target import normalize_same_host
-from services.common.redirects import RedirectTrail, MAX_REDIRECTS, REDIRECT_CODES
-from services.common.deadline import within_deadline, PUBLIC_DOCUMENT_SECONDS, DeadlineExceeded
 from services.server_side.cache import CACHE
 
 MAX_BYTES = 256 * 1024
@@ -34,6 +41,13 @@ def visible_reference(value):
         return None
 
 
+def unavailable_document(reason, chain, status):
+    return ServiceReport(
+        {"status": "unavailable", "reason": reason, "chain": chain},
+        failure=Failure(status, status.value.upper()),
+    )
+
+
 @within_deadline(PUBLIC_DOCUMENT_SECONDS)
 def fetch_document(hostname, path):
     url = f"https://{hostname}{path}"
@@ -50,7 +64,7 @@ def fetch_document(hostname, path):
                 status = response.status
                 chain.append({"url": visible_reference(url), "http_status": status})
                 if response.getheader("cf-mitigated", "").lower() == "challenge":
-                    return {"status": "unavailable", "reason": "Challenge response", "chain": chain}
+                    return unavailable_document("Challenge response", chain, S.BLOCKED)
                 if status in REDIRECTS:
                     locations = [v for k, v in response.getheaders() if k.lower() == "location"]
                     if len(locations) != 1:
@@ -60,7 +74,9 @@ def fetch_document(hostname, path):
                 if status in {404, 410}:
                     return {"status": "missing", "chain": chain}
                 if status != 200:
-                    return {"status": "unavailable", "reason": f"HTTP {status}", "chain": chain}
+                    failure = (S.RATE_LIMITED if status == 429 else
+                               S.BLOCKED if status in {401, 403, 407, 451} else S.UNAVAILABLE)
+                    return unavailable_document(f"HTTP {status}", chain, failure)
                 if response.getheader("Content-Encoding", "identity").lower() != "identity":
                     return {"status": "unavailable", "reason": "Unsupported content encoding", "chain": chain}
                 body = response.read(MAX_BYTES + 1)
@@ -166,7 +182,8 @@ def inspect_document(hostname, kind):
         path = "/security.txt"
         report = fetch_document(hostname, path)
         report["chain"] = first_chain + report["chain"]
-    result = {"document": kind, "path": path, **report}
+    result = report.copy()
+    result.update(document=kind, path=path)
     if result["status"] != "received":
         return result
     body = result.pop("body")

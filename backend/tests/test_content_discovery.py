@@ -6,10 +6,9 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from services.common import http_client, document_connection
+from services.common import http_client
+from services.common.network import DestinationBlocked
 from services.discovery import content_discovery as content
-from services.common.http_client import DestinationBlocked
-
 
 HOST = "example.com"
 HOME = "https://example.com/"
@@ -387,7 +386,7 @@ class WorkerTests(OfflineTestCase):
     def test_worker_result_must_match_requested_hostname(self):
         bad_result = content.new_report("other.example.com")
         self.run.return_value = SimpleNamespace(
-            returncode=0, stdout=content.RESULT_PREFIX + json.dumps(bad_result)
+            returncode=0, stdout=content.RESULT_PREFIX + content.process_runner.encode_worker_result(bad_result)
         )
         report = content.get_content_discovery(HOST)
         self.assertEqual(report["error"], "Content discovery worker failed")

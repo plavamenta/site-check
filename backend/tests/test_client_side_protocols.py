@@ -3,10 +3,10 @@ import ssl
 import unittest
 from unittest.mock import Mock, patch
 
-from services.common import http_client, document_connection
 from services.client_side import document_client as document
 from services.client_side import page_analysis as page
-from services.common.http_client import DestinationBlocked
+from services.common import http_client
+from services.common.network import DestinationBlocked
 
 HOST = "example.com"
 HTTPS = f"https://{HOST}/"

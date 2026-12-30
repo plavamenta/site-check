@@ -1,9 +1,12 @@
 """Client-side document policy on the common pinned HTTP transport."""
-from services.common.domains import DOMAIN_PATTERN
 from services.common.document_fetch import (
-    ContentUnavailable, UnexpectedContentType, normalize_document_target,
-    document_redirect, fetch_document_bytes, robots_policy,
+    ContentUnavailable,
+    document_redirect,
+    fetch_document_bytes,
+    normalize_document_target,
+    robots_policy,
 )
+from services.common.domains import DOMAIN_PATTERN
 from services.discovery.cloud_storage import is_storage_endpoint
 
 

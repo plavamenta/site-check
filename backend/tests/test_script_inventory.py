@@ -3,13 +3,12 @@ from unittest.mock import patch
 
 import pytest
 from fastapi import HTTPException
-
 from routers import threat_hunting
 from schemas.api import APIResponse
 from schemas.script_inventory import ScriptInventoryData
-from services.threat_hunting import script_inventory as si
+from services.common.network import DestinationBlocked
 from services.discovery.content_discovery import ContentUnavailable
-from services.common.http_client import DestinationBlocked
+from services.threat_hunting import script_inventory as si
 
 HOST = "example.com"
 TARGET = "https://example.com/products/"
@@ -95,7 +94,7 @@ def test_public_ip_rejection_and_robots_policy_prevent_script_fetch():
 
     def robots(host, scheme):
         if host != HOST:
-            raise ContentUnavailable("Robots policy disallows this page")
+            raise ContentUnavailable("Policy refused this script", si.APIStatus.BLOCKED, "POLICY_BLOCKED")
     with patch.object(si, "load_robots_policy", side_effect=robots), patch.object(si, "fetch_document", side_effect=fetch) as request:
         report = si.collect_page(HOST, TARGET, True)
     assert request.call_count == 1

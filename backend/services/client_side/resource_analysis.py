@@ -6,7 +6,6 @@ Only digests, redacted references and fixed evidence leave the worker.
 """
 import hashlib
 import http.client
-import json
 import ssl
 import subprocess
 import sys
@@ -16,18 +15,31 @@ from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
 
-from services.common import process_runner
-from services.common.worker_limits import limit_memory
 from services.client_side import advisory_lookup
 from services.client_side.document_client import normalize_target
-from services.client_side.html_analysis import display_reference, origin_key, parse_http_url
-from services.client_side.page_analysis import validate_page_target, HTML_MEDIA_TYPES
-from services.client_side.resource_integrity import byte_digests, verify_integrity, service_worker_references
+from services.client_side.html_analysis import (
+    display_reference,
+    origin_key,
+    parse_http_url,
+)
+from services.client_side.page_analysis import HTML_MEDIA_TYPES, validate_page_target
+from services.client_side.resource_integrity import (
+    byte_digests,
+    service_worker_references,
+    verify_integrity,
+)
+from services.common import process_runner
 from services.common.api_result import utc_now
-from services.common.ttl_cache import TTLCache
-from services.common.document_fetch import ContentUnavailable, HTML_LIMIT
+from services.common.document_fetch import HTML_LIMIT, ContentUnavailable
 from services.common.network import DestinationBlocked
-from services.threat_hunting.script_inventory import Collector, script_type, MAX_DOWNLOADS, MAX_ROWS, SCRIPT_LIMIT
+from services.common.ttl_cache import TTLCache
+from services.common.worker_limits import limit_memory
+from services.threat_hunting.script_inventory import (
+    MAX_DOWNLOADS,
+    MAX_ROWS,
+    Collector,
+    script_type,
+)
 
 SOURCE = "Static resource intelligence"
 RESULT_PREFIX = "SITECHECK_RESOURCE_RESULT:"
@@ -266,4 +278,4 @@ if __name__ == "__main__":
     parsed = urlsplit(target)
     if include not in {"0", "1"} or validate_page_target(host, parsed.path or "/", parsed.scheme) != target:
         sys.exit(2)
-    print(RESULT_PREFIX + json.dumps(collect_page(host, target, include == "1"), ensure_ascii=True))
+    print(RESULT_PREFIX + process_runner.encode_worker_result(collect_page(host, target, include == "1")))

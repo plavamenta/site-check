@@ -1,19 +1,23 @@
-from services.dns.outcomes import dns_address_statuses
-from services.domain.outcomes import domain_outcome, privacy_outcome
-from schemas.api import API_ERROR_RESPONSES, APIResponse, DomainData, PrivacyData, ReportResponse
-from schemas.domain_history import CertificateHistoryData, DNSHistoryData
-from services.common.api_result import respond
-from fastapi import APIRouter, HTTPException
-
 from concurrent.futures import ThreadPoolExecutor
 
-from services.domain.domain_info import get_domain_info
+from fastapi import APIRouter, HTTPException
+from schemas.api import (
+    API_ERROR_RESPONSES,
+    APIResponse,
+    DomainData,
+    PrivacyData,
+)
+from schemas.domain_history import CertificateHistoryData, DNSHistoryData
+from services.common.api_result import respond
+from services.common.investigation_scope import describe_scope
+from services.dns.dns_info import get_dns_info
+from services.dns.outcomes import dns_address_statuses
 from services.domain.certificate_history import get_certificate_history
 from services.domain.dns_history import get_dns_history
-from services.common.investigation_scope import describe_scope
+from services.domain.domain_info import get_domain_info
 from services.domain.infrastructure_info import get_infrastructure_info
 from services.domain.ip_privacy import get_ip_privacy
-from services.dns.dns_info import get_dns_info
+from services.domain.outcomes import domain_outcome, privacy_outcome
 from validators import validate_domain, validate_public_ip
 
 router = APIRouter(responses=API_ERROR_RESPONSES, prefix="/api")
