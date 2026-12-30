@@ -91,8 +91,15 @@ monotonic budget checks; individual Requests/OS calls may still block until
 they return or reach their own timeout. WHOIS, DNS query lifetimes, TLS-only
 probes and subprocesses have protocol-specific limits.
 
-Frontend timeouts surface as `TIMEOUT` / `unavailable`, distinct from user
-cancellation. Late results cannot populate the report cache. The backend
+The frontend combines caller cancellation and a clearable deadline with
+`AbortSignal.any()`. A guard races the complete fetch/parse operation against
+cancellation so even a transport that ignores abort cannot keep the request
+pending. A local deadline surfaces as `TIMEOUT` / `unavailable`, distinct
+from caller cancellation. Publication of a returned report to the cache,
+journal and availability store occurs only after the guard succeeds; late
+transport results cannot publish observations. A failed GET invalidates
+short-lived report reuse, and an explicit refresh invalidates it before
+fetching. Neither removes historical evidence from the journal. The backend
 observes ASGI disconnects, abandons queued work and terminates active analysis
 subprocesses; cache lookups share work while an interested caller remains.
 See [request lifecycle](architecture.md#backend-structure-and-lifecycle).
