@@ -102,5 +102,12 @@ short-lived report reuse, and an explicit refresh invalidates it before
 fetching. Neither removes historical evidence from the journal. The backend
 observes ASGI disconnects, abandons queued work and terminates active analysis
 subprocesses; cache lookups share work while an interested caller remains.
+Server-header checks and reputation lookups have one active request per
+panel/provider. Unmounting a panel or changing its domain cancels pending
+work; switching between persistent tabs does not. Changing the server target
+cancels the header check, and withdrawing reputation consent
+cancels its pending lookups. A retired request cannot publish panel state or
+clear a newer request's loading indicator. AbuseIPDB cancellation also stops
+waiting for address discovery, without cancelling a shared DNS lookup.
 See [request lifecycle](architecture.md#backend-structure-and-lifecycle).
 There is no universal end-to-end backend hard deadline or rate limiter.
