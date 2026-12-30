@@ -147,3 +147,9 @@
   padding-top: 13px;
   margin: 16px 0 0;
 }
+
+.eh-topbar a.eh-wordmark { text-decoration: none; color: inherit; }
+.eh-links { display: flex; flex-wrap: wrap; gap: 18px; margin: 16px 0 0; }
+.editorial-home .eh-links a { color: #66d9c7; font-weight: 700; }
+.not-found-title { margin: 0 0 10px; }
+.eh-links .eh-hint { margin: 0; align-self: center; }

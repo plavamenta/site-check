@@ -8,7 +8,8 @@ function ServerSidePanel({
   children,
   defaultExpanded = false,
   expanded,
-  onToggle
+  onToggle,
+  outcome
 }) {
 
   const [localExpanded, setLocalExpanded] = useState(
@@ -44,7 +45,7 @@ function ServerSidePanel({
         onClick={togglePanel}
       >
 
-        <span>{title}<PanelCheckStatus anchor={`web-panel-${accent}`}/></span>
+        <span>{title}<PanelCheckStatus anchor={`web-panel-${accent}`}/>{outcome && <span className="panel-outcome">{outcome}</span>}</span>
 
         <span>{isExpanded ? '−' : '+'}</span>
 

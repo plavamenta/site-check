@@ -170,23 +170,23 @@
 .report-evidence-table th, .report-evidence-table td { border: 1px solid var(--ed-inner); padding: 9px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .report-evidence-table th { font-weight: 500; width: 26%; text-transform: capitalize; }
 
-/* Persistent workspace navigation accents and chapter-specific documentation. */
+/* Persistent workspace navigation accents and chapter-specific documentation.
+   These three keep their colour as an outline; a filled background marks the active item. */
 .editorial-dashboard .editorial-sidebar nav.summary-navigation a,
 .editorial-dashboard .editorial-sidebar nav.report-navigation a,
 .editorial-dashboard .editorial-sidebar nav.documentation-navigation a {
-  background: var(--tab-accent); color: #17191f; border-color: var(--tab-accent);
+  background: transparent; color: var(--tab-accent); border-color: var(--tab-accent);
   font-weight: 700; box-shadow: none;
 }
 .editorial-dashboard .editorial-sidebar nav.summary-navigation a.active,
 .editorial-dashboard .editorial-sidebar nav.report-navigation a.active,
 .editorial-dashboard .editorial-sidebar nav.documentation-navigation a.active {
-  outline: 1px solid var(--tab-accent); outline-offset: 3px;
-  box-shadow: 3px 3px 0 #101117;
+  background: var(--tab-accent); color: #17191f; box-shadow: 3px 3px 0 #101117;
 }
-.editorial-dashboard .editorial-sidebar nav.summary-navigation a:hover,
-.editorial-dashboard .editorial-sidebar nav.report-navigation a:hover,
-.editorial-dashboard .editorial-sidebar nav.documentation-navigation a:hover {
-  background: var(--tab-accent); color: #17191f; filter: brightness(1.1);
+.editorial-dashboard .editorial-sidebar nav.summary-navigation a:not(.active):hover,
+.editorial-dashboard .editorial-sidebar nav.report-navigation a:not(.active):hover,
+.editorial-dashboard .editorial-sidebar nav.documentation-navigation a:not(.active):hover {
+  background: color-mix(in srgb, var(--tab-accent) 16%, transparent); color: var(--tab-accent);
 }
 .editorial-dashboard .editorial-sidebar .editorial-new { border-top: 0; padding: 15px 10px; }
 .documentation-sheet { border-top: 2px solid var(--doc-accent); }
@@ -284,3 +284,21 @@
 .site-warning { border: 1px solid #f08a94; border-left-width: 4px; background: var(--ed-panel); padding: 12px 16px; margin: 0 0 18px; overflow-wrap: anywhere; }
 .site-warning strong { color: #f08a94; font-size: 16px; }
 .site-warning p { margin: 6px 0 0; }
+
+.panel-outcome { margin-left: 10px; font-size: 12px; font-weight: 400; color: var(--ed-muted); }
+
+.dashboard.editorial-dashboard.sample-page { display: block; }
+.sample-page .editorial-content { max-width: 1100px; margin: 0 auto; }
+.sample-banner { border: 2px dashed #f9d66d; background: var(--ed-panel); padding: 14px 16px; margin: 0 0 18px; overflow-wrap: anywhere; }
+.sample-banner strong { color: #f9d66d; font-size: 16px; }
+.sample-banner p { margin: 6px 0 0; }
+
+/* Lower screens: tighter rows so Generate Report is not cut off above Documentation. */
+@media (min-width: 721px) and (max-height: 880px) {
+  .editorial-dashboard .editorial-sidebar { padding-top: 16px; }
+  .editorial-dashboard .editorial-sidebar nav a { padding-top: 8px; padding-bottom: 8px; }
+  .editorial-dashboard .editorial-sidebar nav a.editorial-subtab { padding-top: 7px; padding-bottom: 7px; }
+  .editorial-dashboard .editorial-sidebar nav.summary-navigation { margin-bottom: 10px; padding-bottom: 10px; }
+  .editorial-dashboard .editorial-sidebar nav[aria-label="Analysis sections"] { margin: 6px 0 10px; gap: 2px; }
+  .editorial-dashboard .editorial-sidebar .editorial-new { padding-top: 9px; padding-bottom: 6px; }
+}

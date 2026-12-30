@@ -55,6 +55,15 @@ export function omittedURLNotice({ omittedQuery, omittedFragment } = {}) {
   return removed + ' removed for privacy and safety. Only the scheme, hostname and path will be analyzed.'
 }
 
+export function stripQueryAndFragment(value) {
+  const url = value.split(/[?#]/, 1)[0]
+  return {
+    url,
+    omittedQuery: value.split('#', 1)[0].includes('?'),
+    omittedFragment: value.includes('#')
+  }
+}
+
 export function getInitialTargetURL(domain, candidate) {
   if (!domain) return ''
   const hostname = domain.toLowerCase().replace(/\.$/, '')

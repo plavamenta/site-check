@@ -1,7 +1,7 @@
 # SiteCheck frontend
 
 React/Vite interface for SiteCheck. The canonical setup guide, API/provider
-configuration, features, and limitations are in the [root README](../README.md).
+configuration, features, and limitations are in the [root README](../README.md) and [docs/](../docs/setup.md).
 
 ## Development
 
@@ -27,8 +27,22 @@ backend environment and Subfinder provider configuration, never in the browser.
 - `tests/` — offline frontend regression tests.
 
 The interface includes Domain Intelligence, Infrastructure Discovery, Network
-Intelligence, Reputation, Server-Side Analysis and Client-Side Analysis.
-Script Threat Hunting is reserved for future development.
+Intelligence, Reputation, Server-Side Analysis, Client-Side Analysis and Script
+Threat Hunting (static script collection and analysis; ML classification is not
+implemented yet), plus the Investigation Summary and Report Builder.
+
+## Sample report
+
+`/sample` renders `src/data/sampleReport.json` without the backend. To record it
+again, start the backend and run from `frontend/`:
+
+```bash
+node scripts/record-sample.mjs github.com
+```
+
+Check the diff before committing: the file holds what was observed from your
+network. DNS history (from VirusTotal) is always left out; `SKIP=general:dns,...`
+leaves out further sections by key.
 
 ## Checks
 

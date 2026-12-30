@@ -1,7 +1,8 @@
 import DocLink from './DocLink'
 import { ANALYSIS_TABS } from '../../utils/workspaceSections'
 import ErrorNotice from './ErrorNotice'
-import { switchTargetScheme } from '../../utils/analysisTarget'
+import { useState } from 'react'
+import { omittedURLNotice, stripQueryAndFragment, switchTargetScheme } from '../../utils/analysisTarget'
 function TargetURLPanel({
   domain,
   tab,
@@ -14,6 +15,16 @@ function TargetURLPanel({
   children
 }) {
   const scheme = /^https?:\/\//i.exec(targetURL.trim())?.[0].slice(0, -3).toLowerCase()
+  const [removed, setRemoved] = useState(null)
+
+  // Nothing is sent until the user has seen what is left of the URL.
+  function submit(refresh) {
+    const { url, ...omitted } = stripQueryAndFragment(targetURL)
+    if (url === targetURL) return onCheck(refresh)
+    onTargetChange(url)
+    setRemoved({ url, notice: omittedURLNotice(omitted) })
+  }
+
   return (
     <section className="web-target-panel">
       <div className="web-target-bar">
@@ -43,7 +54,7 @@ function TargetURLPanel({
           className="web-target-actions"
           onSubmit={e => {
             e.preventDefault()
-            onCheck()
+            submit()
           }}
         >
           <input
@@ -71,7 +82,7 @@ function TargetURLPanel({
             title="Refresh analysis"
             aria-label="Refresh analysis"
             disabled={loading || !targetURL.trim()}
-            onClick={() => onCheck(true)}
+            onClick={() => submit(true)}
           >
             ↻
           </button>
@@ -82,6 +93,8 @@ function TargetURLPanel({
         </p>
 
 
+
+        {removed?.url === targetURL && <p className="target-normalization-notice" role="status">{removed.notice} Press CHECK to continue.</p>}
 
         {error && <ErrorNotice message={error} />}
         {children}

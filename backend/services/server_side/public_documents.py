@@ -102,7 +102,8 @@ def parse_security(body):
     expiry = "missing" if not expires else "invalid"
     if len(expires) == 1:
         try:
-            date = datetime.fromisoformat(expires[0].replace("Z", "+00:00"))
+            # RFC 3339 also allows a lowercase "t" and "z".
+            date = datetime.fromisoformat(expires[0].upper().replace("Z", "+00:00"))
             if date.tzinfo is not None:
                 expiry = "expired" if date <= datetime.now(timezone.utc) else "current"
         except ValueError:
