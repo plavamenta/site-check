@@ -1,23 +1,31 @@
-from services.reputation.outcomes import reputation_outcome
-from schemas.api import API_ERROR_RESPONSES, APIResponse, ReportResponse, ThreatFoxData, VirusTotalData, AbuseIPDBData, URLhausData, URLScanData
-from services.common.api_result import respond, response
-from services.common.web_target import validate_provider_page_url
 import ipaddress
 import os
 
 from fastapi import APIRouter, HTTPException
-
-from services.reputation.virustotal_reputation import get_virustotal_reputation
+from schemas.api import (
+    API_ERROR_RESPONSES,
+    AbuseIPDBData,
+    APIResponse,
+    ThreatFoxData,
+    URLhausData,
+    URLScanData,
+    VirusTotalData,
+)
+from schemas.report import ProviderHealthData
+from services.common.api_result import respond, response
+from services.common.web_target import validate_provider_page_url
 from services.reputation.abuseipdb import get_abuseipdb_reputation
+from services.reputation.outcomes import reputation_outcome
+from services.reputation.threatfox import get_threatfox_reputation
 from services.reputation.urlhaus import get_urlhaus_reputation
 from services.reputation.urlscan import get_urlscan_reputation
-from services.reputation.threatfox import get_threatfox_reputation
+from services.reputation.virustotal_reputation import get_virustotal_reputation
 from validators import validate_domain, validate_public_ip
 
 router = APIRouter(responses=API_ERROR_RESPONSES, prefix="/api/reputation")
 
 
-@router.get("/provider-health", response_model=ReportResponse)
+@router.get("/provider-health", response_model=APIResponse[ProviderHealthData], response_model_exclude_unset=True)
 def provider_health():
     """Configuration only: never expose credentials or contact external providers."""
     providers = {
@@ -49,7 +57,7 @@ def virustotal_reputation(
     try:
         validate_provider_page_url(domain, url)
 
-    except ValueError:
+    except ValueError as error:
         raise HTTPException(
             status_code=400,
             detail=(
@@ -57,7 +65,7 @@ def virustotal_reputation(
                 "to the selected hostname, without "
                 "credentials, query parameters or fragments."
             )
-        )
+        ) from error
 
     return respond(url, "VirusTotal", get_virustotal_reputation(url, "url", refresh=refresh), reputation_outcome)
 
@@ -68,7 +76,7 @@ def abuseipdb_reputation(ip: str, refresh: bool = False):
         ip = validate_public_ip(ip)
         return respond(ip, "AbuseIPDB", get_abuseipdb_reputation(ip, refresh=refresh), reputation_outcome)
     except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error))
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 @router.get("/urlhaus/{domain}", response_model=APIResponse[URLhausData], response_model_exclude_unset=True)

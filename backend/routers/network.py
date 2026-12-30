@@ -1,12 +1,10 @@
-from services.network.outcomes import bgp_outcome, hosting_outcome
+from fastapi import APIRouter
 from schemas.api import API_ERROR_RESPONSES, APIResponse, BGPData, HostingData
 from services.common.api_result import respond
-from fastapi import APIRouter
-
 from services.network.bgp_info import get_bgp_info
 from services.network.hosting_info import get_network_hosting_info
+from services.network.outcomes import bgp_outcome, hosting_outcome
 from validators import validate_public_ip
-
 
 router = APIRouter(responses=API_ERROR_RESPONSES, prefix="/api/network", tags=["Network Intelligence"])
 

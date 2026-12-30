@@ -1,6 +1,8 @@
 """Offline HTTP-level contract checks, with no provider/network calls."""
 import asyncio
 import json
+from copy import deepcopy
+from pathlib import Path
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
@@ -20,13 +22,35 @@ from routers import (
 )
 from schemas.api import APIStatus as S
 from schemas.api import ReportResponse
+from services.client_side.page_analysis import new_report as new_html_report
 from services.common.api_result import response
 from services.common.outcomes import mark_failure
+from services.discovery.content_discovery import new_report as new_content_report
+from services.discovery.dangling_dns import new_report as new_dangling_report
+from services.discovery.wildcard_dns import new_report as new_wildcard_report
 from services.dns.dns_comparison import create_comparison_cache
 from services.dns.outcomes import dns_comparison_outcome
 
 KEYS = {"status", "target", "source", "checked_at", "cached", "data", "warnings", "error"}
 TIME = "2026-01-01T00:00:00+00:00"
+FIXTURE_DATA = json.loads(
+    (Path(__file__).resolve().parents[2] / "frontend/tests/fixtures/reportResponses.json").read_text()
+)
+
+
+def fixture_data(key, **changes):
+    return {**deepcopy(FIXTURE_DATA[key]["data"]), **changes}
+
+
+def cors_failure_data(http_status):
+    probe = deepcopy(FIXTURE_DATA["server-side:cors"]["data"]["probes"][0])
+    probe.update(
+        status="incomplete", http_status=http_status, origin_policy=None,
+        credentials_advertised=None, vary_origin=None,
+        allow_origin=[], allow_credentials=[], error=f"HTTP {http_status}",
+        final_url=None,
+    )
+    return probe
 
 
 def request(path, *, method="GET", body=None, application=app, return_headers=False):
@@ -147,27 +171,39 @@ def test_non_public_dns_addresses_do_not_become_public_targets():
       "total_found": 0, "total_records": None, "domains": [], "resolutions": [],
       "potentially_truncated": False, "next_cursor": None, "skipped_records": 0}, "no_data"),
     (discovery, "get_cloud_storage", "/api/cloud-storage/example.com",
-     {"status": "incomplete", "cname_chain": [{"target": "storage.example.net"}], "error": None}, "partial"),
+     fixture_data("discovery:storage-dns", domain="example.com", hostname="example.com",
+                  status="incomplete", cname_chain=[{"hostname": "example.com", "target": "storage.example.net"}],
+                  error=None), "partial"),
     (discovery, "get_content_discovery", "/api/cloud-storage/example.com/content",
-     {"status": "incomplete", "references": [], "truncated": True}, "partial"),
+     {**new_content_report("example.com"), "truncated": True}, "partial"),
     (discovery, "get_wildcard_dns", "/api/wildcard-dns/example.com",
-     {"status": "not_observed", "resolvers": []}, "ok"),
+     {**new_wildcard_report("example.com"), "status": "not_observed"}, "ok"),
     (discovery, "get_dangling_dns", "/api/dangling-dns/example.com?hostname=api.example.com",
-     {"status": "potential_dangling"}, "ok"),
+     {**new_dangling_report("example.com", "api.example.com"), "status": "potential_dangling"}, "ok"),
     (server_side, "get_hsts_preload", "/api/server-side/hsts-preload/example.com",
-     {"status": "unknown", "error": None}, "ok"),
+     fixture_data("server-side:preload", domain="example.com", status="unknown", error=None,
+                  preloaded_domain=None), "ok"),
     (server_side, "get_security_headers", "/api/server-side/headers/example.com?path=/products",
-     {"status": "partial", "http_status": 403, "security_headers": None}, "blocked"),
+     fixture_data("server-side:headers", status="partial", http_status=403, security_headers=None,
+                  response_policies=None, summary=None, cookie_security=None,
+                  access_status="Access forbidden", analysis_warning="HTTP 403"), "blocked"),
     (server_side, "get_cors_analysis", "/api/server-side/cors/example.com",
-     {"status": "partial", "probes": [{"status": "ok"}, {"status": "incomplete"}]}, "partial"),
+     fixture_data("server-side:cors", status="partial",
+                  probes=[deepcopy(FIXTURE_DATA["server-side:cors"]["data"]["probes"][0]), cors_failure_data(503)],
+                  same_final_url=None), "partial"),
     (server_side, "get_cors_analysis", "/api/server-side/cors/example.com",
-     {"status": "partial", "probes": [{"status": "incomplete", "http_status": 429}]}, "rate_limited"),
+     fixture_data("server-side:cors", status="partial", probes=[cors_failure_data(429)],
+                  same_final_url=None), "rate_limited"),
     (server_side, "get_tls_capabilities", "/api/server-side/tls-capabilities/example.com",
-     {"status": "ok", "versions": [{"status": "not_supported"}]}, "ok"),
+     fixture_data("server-side:tls", status="ok", versions=[
+         {"status": "rejected", "version": "TLS 1.0", "cipher": None, "bits": None,
+          "reason": "Peer rejected the offered protocol version"}]), "ok"),
     (server_side, "get_public_documents", "/api/server-side/public-documents/example.com",
-     {"status": "ok", "documents": [{"status": "missing"}]}, "no_data"),
+     fixture_data("server-side:documents", status="ok", documents=[
+         {"document": "robots.txt", "path": "/robots.txt", "chain": [], "status": "missing"}]), "no_data"),
     (client_side, "get_page_analysis", "/api/client-side/example.com?scheme=http&path=/products",
-     {"status": "partial", "summary": None, "error": "Page unavailable (HTTP 429)", "http_status": 429}, "rate_limited"),
+     {**new_html_report("example.com", "http://example.com/products"),
+      "error": "Page unavailable (HTTP 429)", "http_status": 429}, "rate_limited"),
 ])
 def test_analysis_outcomes(router, service, path, report, expected):
     with patch.object(router, service, return_value=report):
@@ -292,7 +328,8 @@ def test_provider_health_reports_configuration_without_credentials():
 def test_resource_analysis_api_route_preserves_requested_scope_and_envelope():
     from services.client_side.resource_analysis import new_report
     report = new_report("example.com", "https://example.com/app", True)
-    report.update(status="ok", summary={}, inventory_complete=True)
+    report.update(status="ok", summary={}, inventory_complete=True,
+                  advisories={"source": "OSV", "status": "not_checked", "results": []})
     with patch.object(client_side, "get_resource_analysis", return_value=report) as lookup:
         http, result = request("/api/client-side/resources/example.com?path=/app&scheme=https&include_third_party=true&lookup_advisories=true&refresh=true")
     assert http == 200

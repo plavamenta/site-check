@@ -1,21 +1,19 @@
 from fastapi import APIRouter, HTTPException
-
 from schemas.api import API_ERROR_RESPONSES, APIResponse
-from schemas.script_inventory import ScriptInventoryData
 from schemas.ioc_reputation import IOCReputationData, IOCReputationRequest
-from services.threat_hunting import ioc_reputation
+from schemas.script_inventory import ScriptInventoryData
 from services.client_side.page_analysis import validate_page_target
 from services.common.api_result import response
 from services.common.document_fetch import ContentUnavailable
+from services.threat_hunting import ioc_reputation
 from services.threat_hunting.script_inventory import SOURCE, get_script_inventory
-from validators import validate_domain
-
+from validators import WebScheme, validate_domain
 
 router = APIRouter(prefix="/api/threat-hunting", responses=API_ERROR_RESPONSES)
 
 
 @router.get("/scripts/{domain}", response_model=APIResponse[ScriptInventoryData])
-def script_inventory(domain: str, path: str = "/", scheme: str = "https",
+def script_inventory(domain: str, path: str = "/", scheme: WebScheme = "https",
                      include_third_party: bool = False, refresh: bool = False):
     hostname = validate_domain(domain)
     try:

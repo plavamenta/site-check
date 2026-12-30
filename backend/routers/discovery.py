@@ -1,27 +1,56 @@
-from services.discovery.outcomes import cloud_outcome, content_outcome, dangling_outcome, reverse_ip_outcome, subdomains_outcome, wildcard_outcome
-from services.dns.outcomes import dns_comparison_outcome, verification_outcome
-from schemas.api import (API_ERROR_RESPONSES, APIResponse, APIStatus, ReportResponse,
-                         ScopeData, DiscoveryData, DNSVerificationData, SubdomainsData,
-                         ReverseIPData, ReverseIPVerificationData)
-from services.common.api_result import response, respond
 import ipaddress
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
-
-from services.discovery.subdomains import get_subdomains, SnapshotExpired, PAGE_SIZE, MAX_PAGE_SIZE
-from services.discovery.dns_verify import verify_subdomains
-from services.discovery.reverse_ip import (get_reverse_ip, cached_page, association_for,
-                                            CURSOR_PATTERN)
-from services.dns.dns_comparison import compare_dns_resolvers
-from services.common.network import is_public_ip
+from schemas.api import (
+    API_ERROR_RESPONSES,
+    APIResponse,
+    APIStatus,
+    DiscoveryData,
+    DNSVerificationData,
+    ReverseIPData,
+    ReverseIPVerificationData,
+    ScopeData,
+    SubdomainsData,
+)
+from schemas.discovery import (
+    CloudStorageData,
+    ContentDiscoveryData,
+    DanglingDNSData,
+    WildcardDNSData,
+)
+from services.common.api_result import respond, response
 from services.common.investigation_scope import describe_scope, is_in_scope
-from validators import validate_domain, validate_public_ip
+from services.common.network import is_public_ip
 from services.discovery.cloud_storage import get_cloud_storage
 from services.discovery.content_discovery import get_content_discovery
 from services.discovery.dangling_dns import get_dangling_dns
+from services.discovery.dns_verify import verify_subdomains
+from services.discovery.outcomes import (
+    cloud_outcome,
+    content_outcome,
+    dangling_outcome,
+    reverse_ip_outcome,
+    subdomains_outcome,
+    wildcard_outcome,
+)
+from services.discovery.reverse_ip import (
+    CURSOR_PATTERN,
+    association_for,
+    cached_page,
+    get_reverse_ip,
+)
+from services.discovery.subdomains import (
+    MAX_PAGE_SIZE,
+    PAGE_SIZE,
+    SnapshotExpired,
+    get_subdomains,
+)
 from services.discovery.wildcard_dns import get_wildcard_dns
+from services.dns.dns_comparison import compare_dns_resolvers
+from services.dns.outcomes import dns_comparison_outcome, verification_outcome
+from validators import validate_domain, validate_public_ip
 
 router = APIRouter(responses=API_ERROR_RESPONSES, prefix="/api")
 
@@ -154,7 +183,7 @@ def verify_reverse_ip(ip: str, request: ReverseIPVerificationRequest):
     return respond(ip, "Cloudflare / Google DNS", report, verification_outcome, cached=False)
 
 
-@router.get("/cloud-storage/{domain}", response_model=ReportResponse)
+@router.get("/cloud-storage/{domain}", response_model=APIResponse[CloudStorageData], response_model_exclude_unset=True)
 def cloud_storage_lookup(domain: str, hostname: str | None = None):
     domain = require_scope(domain)["target_hostname"]
     hostname = validate_domain(hostname or domain)
@@ -167,7 +196,7 @@ def cloud_storage_lookup(domain: str, hostname: str | None = None):
 
     return respond(hostname, "DNS CNAME", get_cloud_storage(domain, hostname), cloud_outcome, cached=False)
 
-@router.get("/cloud-storage/{domain}/content", response_model=ReportResponse)
+@router.get("/cloud-storage/{domain}/content", response_model=APIResponse[ContentDiscoveryData], response_model_exclude_unset=True)
 def cloud_content_lookup(
     domain: str,
     hostname: str | None = None
@@ -183,7 +212,7 @@ def cloud_content_lookup(
 
     return respond(hostname, "HTTPS content discovery", get_content_discovery(hostname), content_outcome, cached=False)
 
-@router.get("/dangling-dns/{domain}", response_model=ReportResponse)
+@router.get("/dangling-dns/{domain}", response_model=APIResponse[DanglingDNSData], response_model_exclude_unset=True)
 def dangling_dns_lookup(domain: str, hostname: str):
     domain = require_scope(domain)["target_hostname"]
     hostname = validate_domain(hostname)
@@ -196,7 +225,7 @@ def dangling_dns_lookup(domain: str, hostname: str):
 
     return respond(hostname, "DNS CNAME", get_dangling_dns(domain, hostname), dangling_outcome)
 
-@router.get("/wildcard-dns/{domain}", response_model=ReportResponse)
+@router.get("/wildcard-dns/{domain}", response_model=APIResponse[WildcardDNSData], response_model_exclude_unset=True)
 def wildcard_dns_lookup(domain: str):
     domain = require_scope(domain)["target_hostname"]
     return respond(domain, "Multi-resolver DNS", get_wildcard_dns(domain), wildcard_outcome)

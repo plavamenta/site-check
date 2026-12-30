@@ -1,7 +1,9 @@
-from schemas.ioc_reputation import IOCReputationSnapshot
 from typing import Literal
+
 from pydantic import BaseModel
+
 from schemas.api import APIStatus
+from schemas.ioc_reputation import IOCReputationSnapshot
 
 
 class LocalReference(BaseModel):
