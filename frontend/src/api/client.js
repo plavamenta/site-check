@@ -1,3 +1,4 @@
+import { noteAvailability } from '../utils/siteAvailability.js'
 import { collectedEpoch, rememberCollectedResponse, rememberCollectedFailure } from '../utils/collectedEvidence.js'
 import { rememberReportRequest, reportCacheGeneration, forgetReportRequest } from '../utils/reportRequestCache.js'
 export class ApiError extends Error {
@@ -147,7 +148,10 @@ export async function apiRequest(
     if (!options.signal?.aborted) rememberCollectedFailure(url, error, evidenceEpoch)
     throw error
   }
-  if (!options.signal?.aborted) rememberCollectedResponse(url, report, evidenceEpoch)
+  if (!options.signal?.aborted) {
+    rememberCollectedResponse(url, report, evidenceEpoch)
+    noteAvailability(url, report)
+  }
   if (FAILED.has(report.api.status) && !keepReport) {
     if (cacheable && generation === reportCacheGeneration()) forgetReportRequest(url)
     throw new ApiError(report.api.error.message, { code: report.api.error.code, apiStatus: report.api.status })
