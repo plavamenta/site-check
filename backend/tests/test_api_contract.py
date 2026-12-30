@@ -12,14 +12,15 @@ from error_handlers import register_exception_handlers
 from main import app
 from routers import discovery, dns, reputation, network, server_side, client_side, domain
 from schemas.api import ReportResponse
-from services.common.api_result import response, dns_comparison_outcome
+from services.common.api_result import response
+from services.dns.outcomes import dns_comparison_outcome
 from services.dns.dns_comparison import create_comparison_cache
 
 KEYS = {"status", "target", "source", "checked_at", "cached", "data", "warnings", "error"}
 TIME = "2026-01-01T00:00:00+00:00"
 
 
-def request(path, *, method="GET", body=None, application=app):
+def request(path, *, method="GET", body=None, application=app, return_headers=False):
     """Small ASGI harness, so tests need no optional HTTP client dependency."""
     parsed = urlsplit(path)
     data = json.dumps(body).encode() if body is not None else b""
@@ -58,6 +59,9 @@ def request(path, *, method="GET", body=None, application=app):
                                  if event["type"] == "http.response.body"))
     assert set(payload) == KEYS
     ReportResponse.model_validate(payload)
+    if return_headers:
+        headers = {key.decode(): value.decode() for key, value in start["headers"]}
+        return (start["status"], headers), payload
     return start["status"], payload
 
 
@@ -110,7 +114,7 @@ def test_non_public_dns_addresses_do_not_become_public_targets():
 
 @pytest.mark.parametrize("router,service,path,report,expected", [
     (reputation, "get_virustotal_reputation", "/api/reputation/virustotal/example.com",
-     {"status": "error", "error": "VirusTotal API key not configured"}, "unavailable"),
+     {"status": "error", "error": "VirusTotal API key not configured", "_failure": {"status": "unavailable", "code": "NOT_CONFIGURED"}}, "unavailable"),
     (reputation, "get_virustotal_reputation", "/api/reputation/virustotal/example.com",
      {"status": "rate_limited", "error": "VirusTotal API quota reached"}, "rate_limited"),
     (reputation, "get_urlscan_reputation", "/api/reputation/urlscan/example.com",
@@ -118,15 +122,15 @@ def test_non_public_dns_addresses_do_not_become_public_targets():
     (reputation, "get_urlhaus_reputation", "/api/reputation/urlhaus/example.com",
      {"status": "ok", "urls": [{"status": "online"}]}, "ok"),
     (reputation, "get_abuseipdb_reputation", "/api/reputation/abuseipdb/8.8.8.8",
-     {"status": "error", "error": "AbuseIPDB API access denied"}, "blocked"),
+     {"status": "error", "error": "AbuseIPDB API access denied", "_failure": {"status": "blocked", "code": "PROVIDER_ACCESS_DENIED"}}, "blocked"),
     (network, "get_bgp_info", "/api/network/bgp/8.8.8.8",
      {"status": "not_observed", "error": None}, "no_data"),
     (network, "get_network_hosting_info", "/api/network/hosting/8.8.8.8",
-     {"error": "IPinfo rate limit exceeded"}, "rate_limited"),
+     {"error": "IPinfo rate limit exceeded", "_failure": {"status": "rate_limited", "code": "PROVIDER_RATE_LIMIT"}}, "rate_limited"),
     (domain, "get_ip_privacy", "/api/ip-privacy/8.8.8.8",
      {"is_anonymous": False, "error": None}, "ok"),
     (discovery, "get_reverse_ip", "/api/reverse-ip/8.8.8.8",
-     {"error": "IP address not found in VirusTotal", "ip": "8.8.8.8",
+     {"error": None, "ip": "8.8.8.8",
       "total_found": 0, "total_records": None, "domains": [], "resolutions": [],
       "potentially_truncated": False, "next_cursor": None, "skipped_records": 0}, "no_data"),
     (discovery, "get_cloud_storage", "/api/cloud-storage/example.com",

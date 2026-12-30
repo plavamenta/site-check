@@ -23,7 +23,7 @@ from services.client_side.document_client import normalize_target
 from services.client_side.html_analysis import display_reference, origin_key, parse_http_url
 from services.client_side.page_analysis import validate_page_target, HTML_MEDIA_TYPES
 from services.client_side.resource_integrity import byte_digests, verify_integrity, service_worker_references
-from services.common.api_result import utc_now, legacy_failure
+from services.common.api_result import utc_now
 from services.common.ttl_cache import TTLCache
 from services.discovery.content_discovery import ContentUnavailable, HTML_LIMIT
 from services.server_side.http_client import DestinationBlocked
@@ -213,7 +213,7 @@ def collect_page(hostname, target, include):
     except ssl.SSLError:
         report["error"] = "TLS verification failed"
     except ContentUnavailable as exc:
-        report.update(status="blocked" if "disallow" in str(exc).lower() else legacy_failure(str(exc)).value, error=str(exc))
+        report.update(status=exc.status.value, error=str(exc))
     except (OSError, http.client.HTTPException, ValueError):
         report["error"] = "Unable to inspect selected page"
     return report

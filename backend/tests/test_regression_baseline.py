@@ -14,7 +14,6 @@ from services.dns import doh_client
 from services.domain import domain_info
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason="R09 / Phase 2: RDAP non-object payload")
 def test_rdap_non_object_payload_returns_a_structured_error():
     response = Mock(status_code=200)
     response.json.return_value = []
@@ -31,7 +30,6 @@ def test_rdap_non_object_payload_returns_a_structured_error():
     assert result["registrar"] is None
 
 
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason="R10 / Phase 2: DoH non-object payload")
 def test_doh_non_object_payload_returns_a_structured_error():
     response = Mock(status_code=200)
     response.json.return_value = []

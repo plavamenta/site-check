@@ -1,3 +1,5 @@
+from schemas.api import APIStatus as S
+from services.common.outcomes import mark_failure, ServiceFailure
 import subprocess
 import shutil
 import json
@@ -86,9 +88,7 @@ def run_subfinder(domain):
         command.append("-recursive")
 
     if not scan_slots.acquire(blocking=False):
-        raise ValueError(
-            "Discovery service is busy. Try again later."
-        )
+        raise ServiceFailure("Discovery service is busy. Try again later.", S.UNAVAILABLE, "BUSY")
 
     try:
 
@@ -106,9 +106,7 @@ def run_subfinder(domain):
         scan_slots.release()
 
     if process.returncode != 0:
-        raise ValueError(
-            "Subfinder execution failed"
-        )
+        raise ServiceFailure("Subfinder execution failed", S.ERROR, "WORKER_FAILED")
 
     return {
         **parse_subfinder_output(process.stdout, domain),
@@ -243,24 +241,22 @@ def get_subdomains(
 
     except FileNotFoundError:
 
-        result["error"] = (
-            "Subfinder is not installed"
-        )
+        mark_failure(result, S.UNAVAILABLE, "NOT_INSTALLED", "Subfinder is not installed")
 
     except subprocess.TimeoutExpired:
 
-        result["error"] = (
-            "Subfinder discovery timed out"
-        )
+        mark_failure(result, S.UNAVAILABLE, "WORKER_TIMEOUT", "Subfinder discovery timed out")
 
     except OSError:
 
-        result["error"] = (
-            "Unable to execute Subfinder"
-        )
+        mark_failure(result, S.UNAVAILABLE, "WORKER_UNAVAILABLE", "Unable to execute Subfinder")
 
-    except ValueError as error:
+    except ServiceFailure as error:
 
-        result["error"] = str(error)
+        mark_failure(result, error.status, error.code, str(error))
+
+    except ValueError:
+
+        mark_failure(result, S.ERROR, "INVALID_TARGET", "Invalid discovery target")
 
     return result

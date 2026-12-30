@@ -26,20 +26,20 @@ def make_request(with_route=True):
 
 
 class ErrorHandlerTests(unittest.IsolatedAsyncioTestCase):
-    async def test_traceback_is_logged_but_response_is_generic(self):
+    async def test_safe_stack_locations_are_logged_but_response_is_generic(self):
         try:
             raise RuntimeError("synthetic internal error")
         except RuntimeError as error:
             with self.assertLogs("uvicorn.error", level="ERROR") as captured:
                 response = await handle_unexpected_error(make_request(), error)
 
-            record = captured.records[0]
-            self.assertEqual(record.exc_info[0], RuntimeError)
-            self.assertIs(record.exc_info[1], error)
-            self.assertIsNotNone(record.exc_info[2])
+            record = json.loads(captured.records[0].getMessage())
+            self.assertEqual(record["exception_type"], "RuntimeError")
+            self.assertTrue(record["frames"])
+            self.assertEqual(record["event"], "request_failed")
 
         logged = "\n".join(captured.output)
-        self.assertIn("Traceback (most recent call last)", logged)
+        self.assertNotIn("synthetic internal error", logged)
         self.assertIn("/api/domain/{domain}", logged)
         self.assertNotIn("/api/domain/example.com", logged)
         self.assertNotIn("synthetic-query-value", logged)

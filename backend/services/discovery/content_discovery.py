@@ -1,3 +1,5 @@
+from schemas.api import APIStatus as S
+from services.common.outcomes import ServiceFailure, mark_failure, http_failure
 import asyncio
 import http.client
 import json
@@ -51,7 +53,7 @@ RESOURCE_ATTRIBUTES = {
 }
 
 
-class ContentUnavailable(Exception):
+class ContentUnavailable(ServiceFailure):
     pass
 
 
@@ -179,7 +181,7 @@ def normalize_target(hostname, url):
         raise ContentUnavailable("Invalid content discovery hostname")
 
     if identify_storage(hostname) or S3_PATH_HOST.fullmatch(hostname):
-        raise ContentUnavailable("Direct storage endpoints are not fetched")
+        raise ContentUnavailable("Direct storage endpoints are not fetched", S.BLOCKED, "POLICY_BLOCKED")
 
     parsed, port = validate_destination(url)
 
@@ -189,7 +191,7 @@ def normalize_target(hostname, url):
         or port != 443
     ):
         raise ContentUnavailable(
-            "Redirect outside the requested HTTPS hostname was not followed"
+            "Redirect outside the requested HTTPS hostname was not followed", S.BLOCKED, "POLICY_BLOCKED"
         )
 
     path = parsed.path or "/"
@@ -254,7 +256,7 @@ def fetch_document(hostname, url, limit, media_types):
             response.getheader("CF-Mitigated", "").strip().lower()
             == "challenge"
         ):
-            raise ContentUnavailable("Bot challenge detected")
+            raise ContentUnavailable("Bot challenge detected", S.BLOCKED, "POLICY_BLOCKED")
 
         if status in REDIRECT_CODES:
             locations = [
@@ -315,7 +317,8 @@ def load_robots_policy(hostname):
 
         if status != 200 or body is None or truncated:
             raise ContentUnavailable(
-                f"Robots policy unavailable (HTTP {status})"
+                f"Robots policy unavailable (HTTP {status})",
+                http_failure(status) if status != 200 else S.UNAVAILABLE, "ROBOTS_UNAVAILABLE"
             )
 
         return Protego.parse(body.decode("utf-8", errors="replace"))
@@ -328,7 +331,7 @@ def check_robots(robots, url):
         return
 
     if not robots.can_fetch(url, "SiteCheck"):
-        raise ContentUnavailable("Robots policy disallows this page")
+        raise ContentUnavailable("Robots policy disallows this page", S.BLOCKED, "POLICY_BLOCKED")
 
     delay = robots.crawl_delay("SiteCheck") or 0
     rate = robots.request_rate("SiteCheck")
@@ -360,13 +363,13 @@ def analyze_page(hostname):
 
             if status in REDIRECT_CODES:
                 if hop == MAX_REDIRECTS:
-                    report["error"] = "Page redirect limit reached"
+                    mark_failure(report, S.ERROR, "REDIRECT_LIMIT", "Page redirect limit reached")
                     return report
 
                 target = redirect_target(hostname, url, location)
 
                 if target in visited:
-                    report["error"] = "Page redirect loop detected"
+                    mark_failure(report, S.ERROR, "REDIRECT_LOOP", "Page redirect loop detected")
                     return report
 
                 # Recheck robots policy for the new path before requesting it.
@@ -375,7 +378,8 @@ def analyze_page(hostname):
                 continue
 
             if status != 200 or body is None:
-                report["error"] = f"Page unavailable (HTTP {status})"
+                mark_failure(report, http_failure(status) if status in {401, 403, 407, 429, 451} else S.UNAVAILABLE,
+                             "UPSTREAM_HTTP_ERROR", f"Page unavailable (HTTP {status})")
                 return report
 
             references, limited = extract_references(body, url)
@@ -399,11 +403,11 @@ def analyze_page(hostname):
             return report
 
     except ContentUnavailable as err:
-        report["error"] = str(err)
+        mark_failure(report, err.status, err.code, str(err))
     except DestinationBlocked:
-        report["error"] = "Blocked non-public or unsupported destination"
+        mark_failure(report, S.BLOCKED, "DESTINATION_BLOCKED", "Blocked non-public or unsupported destination")
     except (OSError, http.client.HTTPException, ValueError):
-        report["error"] = "Unable to inspect the HTTPS page"
+        mark_failure(report, S.UNAVAILABLE, "LOOKUP_UNAVAILABLE", "Unable to inspect the HTTPS page")
 
     return report
 
@@ -433,7 +437,7 @@ async def crawl_one_page(hostname):
         nonlocal report
 
         if context.request.url != f"https://{hostname}/":
-            report["error"] = "Unexpected crawler request"
+            mark_failure(report, S.ERROR, "WORKER_FAILED", "Unexpected crawler request")
             return
 
         report = await asyncio.to_thread(analyze_page, hostname)
@@ -443,7 +447,7 @@ async def crawl_one_page(hostname):
     if report["status"] == "incomplete" and not (
         report["error"] or report["note"]
     ):
-        report["error"] = "Crawler did not complete page analysis"
+        mark_failure(report, S.ERROR, "WORKER_FAILED", "Crawler did not complete page analysis")
 
     return report
 
@@ -453,11 +457,11 @@ def get_content_discovery(hostname):
     report = new_report(hostname)
 
     if not is_valid_hostname(hostname):
-        report["error"] = "Invalid hostname"
+        mark_failure(report, S.ERROR, "INVALID_TARGET", "Invalid hostname")
         return report
 
     if not WORKERS.acquire(blocking=False):
-        report["error"] = "Content discovery is busy. Try again later."
+        mark_failure(report, S.UNAVAILABLE, "BUSY", "Content discovery is busy. Try again later.")
         return report
 
     try:
@@ -491,12 +495,12 @@ def get_content_discovery(hostname):
                         return data
                     break
 
-        report["error"] = "Content discovery worker failed"
+        mark_failure(report, S.ERROR, "WORKER_FAILED", "Content discovery worker failed")
 
     except subprocess.TimeoutExpired:
-        report["error"] = "Content discovery timed out"
+        mark_failure(report, S.UNAVAILABLE, "WORKER_TIMEOUT", "Content discovery timed out")
     except (OSError, ValueError):
-        report["error"] = "Unable to run content discovery"
+        mark_failure(report, S.UNAVAILABLE, "WORKER_UNAVAILABLE", "Unable to run content discovery")
 
     finally:
         WORKERS.release()

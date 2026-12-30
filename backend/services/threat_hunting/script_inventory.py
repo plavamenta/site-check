@@ -20,7 +20,7 @@ from services.client_side.document_client import (
 )
 from services.client_side.html_analysis import parse_http_url, origin_key, display_reference
 from services.client_side.page_analysis import validate_page_target, HTML_MEDIA_TYPES
-from services.common.api_result import legacy_failure, utc_now
+from services.common.api_result import utc_now
 from services.common.ttl_cache import TTLCache
 from services.discovery.content_discovery import (
     ContentUnavailable, HTML_LIMIT, MAX_REDIRECTS, REDIRECT_CODES, check_robots,
@@ -303,7 +303,7 @@ def collect_page(hostname, target, third_party=False):
         report["error"] = "TLS verification failed"
     except ContentUnavailable as exc:
         report["error"] = str(exc)
-        report["status"] = "blocked" if "disallow" in str(exc).lower() else legacy_failure(str(exc)).value
+        report["status"] = exc.status.value
     except (OSError, http.client.HTTPException, ValueError):
         report["error"] = "Unable to retrieve selected page"
     return report

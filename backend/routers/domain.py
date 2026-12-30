@@ -1,6 +1,8 @@
-from schemas.api import API_ERROR_RESPONSES, APIResponse, DomainData, ReportResponse
+from services.dns.outcomes import dns_address_statuses
+from services.domain.outcomes import domain_outcome, privacy_outcome
+from schemas.api import API_ERROR_RESPONSES, APIResponse, DomainData, PrivacyData, ReportResponse
 from schemas.domain_history import CertificateHistoryData, DNSHistoryData
-from services.common.api_result import wrap, dns_address_statuses
+from services.common.api_result import respond
 from fastapi import APIRouter, HTTPException
 
 from concurrent.futures import ThreadPoolExecutor
@@ -21,41 +23,38 @@ router = APIRouter(responses=API_ERROR_RESPONSES, prefix="/api")
 def domain_info(domain: str):
     domain = validate_domain(domain)
 
-    try:
-        with ThreadPoolExecutor(max_workers=3) as executor:
-            registration_future = executor.submit(
-                get_domain_info, domain
-            )
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        registration_future = executor.submit(
+            get_domain_info, domain
+        )
 
-            dns_future = executor.submit(
-                get_dns_info, domain, "cloudflare"
-            )
+        dns_future = executor.submit(
+            get_dns_info, domain, "cloudflare"
+        )
 
-            infrastructure_future = executor.submit(
-                get_infrastructure_info, domain
-            )
+        infrastructure_future = executor.submit(
+            get_infrastructure_info, domain
+        )
 
-            registration_data = registration_future.result()
-            dns_data = dns_future.result()
-            infrastructure = infrastructure_future.result()
+        registration_data = registration_future.result()
+        dns_data = dns_future.result()
+        infrastructure = infrastructure_future.result()
 
-        data = {
-            **dns_data,
-            **infrastructure,
-            "registration": registration_data,
-            "resolution_source": "Multi-resolver",
-            "dns_records_source": "Cloudflare",
-            "dns_address_status": dns_address_statuses(infrastructure["dns_comparison"])
-        }
-        return wrap(domain, "DNS / RDAP / WHOIS / TLS / IPinfo", data, "domain", cached=False)
-    except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error))
+    data = {
+        **dns_data,
+        **infrastructure,
+        "registration": registration_data,
+        "resolution_source": "Multi-resolver",
+        "dns_records_source": "Cloudflare",
+        "dns_address_status": dns_address_statuses(infrastructure["dns_comparison"])
+    }
+    return respond(domain, "DNS / RDAP / WHOIS / TLS / IPinfo", data, domain_outcome, cached=False)
 
 
-@router.get("/ip-privacy/{ip}", response_model=ReportResponse)
+@router.get("/ip-privacy/{ip}", response_model=APIResponse[PrivacyData], response_model_exclude_unset=True)
 def ip_privacy(ip: str):
     ip = validate_public_ip(ip)
-    return wrap(ip, "ProxyCheck.io", get_ip_privacy(ip), "privacy")
+    return respond(ip, "ProxyCheck.io", get_ip_privacy(ip), privacy_outcome)
 
 
 def validate_history_hostname(domain):

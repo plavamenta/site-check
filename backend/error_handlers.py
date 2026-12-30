@@ -1,4 +1,7 @@
 import logging
+import json
+import traceback
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -15,16 +18,16 @@ async def handle_unexpected_error(request: Request, exc: Exception):
     route = request.scope.get("route")
     route_pattern = getattr(route, "path", "unknown route")
 
-    # Log the route template rather than the raw request URL.
-    # Exception tracebacks are for internal logs only; exception messages
-    # may contain sensitive details, so avoid exposing or sharing raw logs.
-    logger.error(
-        "Unhandled backend error: %s %s (%s)",
-        request.method,
-        route_pattern,
-        type(exc).__name__,
-        exc_info=exc,
-    )
+    # Keep stack locations, but never log exception arguments, raw URLs or input.
+    logger.error(json.dumps({
+        "event": "request_failed",
+        "request_id": getattr(request.state, "request_id", None),
+        "method": request.method,
+        "route": route_pattern,
+        "exception_type": type(exc).__name__,
+        "frames": [{"file": Path(frame.filename).name, "line": frame.lineno,
+                    "function": frame.name} for frame in traceback.extract_tb(exc.__traceback__)],
+    }))
 
     return JSONResponse(
         status_code=500,

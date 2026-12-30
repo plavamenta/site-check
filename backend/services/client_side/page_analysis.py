@@ -1,5 +1,6 @@
 """Bounded client-side HTML analysis, using SiteCheck's pinned HTTP/HTTPS connections."""
-
+from schemas.api import APIStatus as S
+from services.common.outcomes import mark_failure, http_failure
 import http.client
 import json
 import logging
@@ -142,12 +143,12 @@ def _analyze_page(hostname, scheme, path):
                 stage = "redirect"
                 report["failure_stage"] = stage
                 if hop == MAX_REDIRECTS:
-                    report["error"] = "Page redirect limit reached"
+                    mark_failure(report, S.ERROR, "REDIRECT_LIMIT", "Page redirect limit reached")
                     return report, False
 
                 target = redirect_target(hostname, url, location)
                 if target in visited:
-                    report["error"] = "Page redirect loop detected"
+                    mark_failure(report, S.ERROR, "REDIRECT_LOOP", "Page redirect loop detected")
                     return report, False
 
                 if current_scheme == "https" and urlsplit(target).scheme == "http":
@@ -159,7 +160,8 @@ def _analyze_page(hostname, scheme, path):
 
             if status != 200 or body is None:
                 report["failure_stage"] = stage
-                report["error"] = f"Page unavailable (HTTP {status})"
+                mark_failure(report, http_failure(status) if status in {401, 403, 407, 429, 451} else S.UNAVAILABLE,
+                             "UPSTREAM_HTTP_ERROR", f"Page unavailable (HTTP {status})")
                 return report, False
 
             stage = "html"
@@ -181,12 +183,12 @@ def _analyze_page(hostname, scheme, path):
             return report, False
 
     except ContentUnavailable as error:
-        report["error"] = str(error)
+        mark_failure(report, error.status, error.code, str(error))
     except DestinationBlocked:
-        report["error"] = "Blocked non-public or unsupported destination"
+        mark_failure(report, S.BLOCKED, "DESTINATION_BLOCKED", "Blocked non-public or unsupported destination")
     except ssl.SSLError:
         # Never silently fall back because HTTPS certificate verification failed.
-        report["error"] = "TLS connection or certificate verification failed"
+        mark_failure(report, S.UNAVAILABLE, "TLS_FAILED", "TLS connection or certificate verification failed")
     except OSError:
         report["error"] = f"Unable to connect to the {current_scheme.upper() if report['last_attempted_url'] else scheme.upper()} {'robots.txt' if stage == 'robots' else 'page'}"
         report["failure_stage"] = stage
@@ -205,7 +207,7 @@ def analyze_page(hostname, path="/", scheme="https"):
         target_url = validate_page_target(hostname, path, scheme)
     except (ValueError, ContentUnavailable):
         report = new_report(hostname)
-        report["error"] = "Invalid or unsupported page target"
+        mark_failure(report, S.ERROR, "INVALID_TARGET", "Invalid or unsupported page target")
         return report
 
     report, retry_http = _analyze_page(hostname, scheme, path)
@@ -228,7 +230,7 @@ def run_worker(hostname, path="/", scheme="https"):
     report["failure_stage"] = "worker"
 
     if not WORKERS.acquire(blocking=False):
-        report["error"] = "Client-side analysis is busy. Try again later."
+        mark_failure(report, S.UNAVAILABLE, "BUSY", "Client-side analysis is busy. Try again later.")
         return report
 
     try:
@@ -281,13 +283,13 @@ def run_worker(hostname, path="/", scheme="https"):
             "Client-side analysis worker returned no valid result (exit=%s)",
             result.returncode,
         )
-        report["error"] = "Client-side analysis worker failed"
+        mark_failure(report, S.ERROR, "WORKER_FAILED", "Client-side analysis worker failed")
 
     except subprocess.TimeoutExpired:
-        report["error"] = "Client-side analysis timed out"
+        mark_failure(report, S.UNAVAILABLE, "WORKER_TIMEOUT", "Client-side analysis timed out")
 
     except (OSError, ValueError):
-        report["error"] = "Unable to run client-side analysis"
+        mark_failure(report, S.UNAVAILABLE, "WORKER_UNAVAILABLE", "Unable to run client-side analysis")
 
     finally:
         WORKERS.release()

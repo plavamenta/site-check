@@ -1,3 +1,5 @@
+from schemas.api import APIStatus as S
+from services.common.outcomes import mark_failure, http_failure, json_object, object_value, optional_text, text_array, ProviderPayloadError
 import os
 import base64
 import requests
@@ -19,8 +21,7 @@ def _fetch_virustotal_reputation(target: str, kind: str = "domain"):
     }
 
     if not token:
-        return {**result, "status": "error",
-                "error": "VirusTotal API key not configured"}
+        return mark_failure({**result, "status": "error"}, S.UNAVAILABLE, "NOT_CONFIGURED", "VirusTotal API key not configured")
 
     if kind == "url":
         identifier = base64.urlsafe_b64encode(
@@ -44,22 +45,26 @@ def _fetch_virustotal_reputation(target: str, kind: str = "domain"):
         if response.status_code == 404:
             return {**result, "status": "no_data"}
         if response.status_code == 429:
-            return {**result, "status": "rate_limited",
-                    "error": "VirusTotal API quota reached. Try again later."}
+            return mark_failure({**result, "status": "rate_limited"}, S.RATE_LIMITED, "PROVIDER_RATE_LIMIT", "VirusTotal API quota reached. Try again later.")
         if response.status_code in (401, 403):
-            return {**result, "status": "error",
-                    "error": "VirusTotal API access denied"}
+            return mark_failure({**result, "status": "error"}, S.BLOCKED, "PROVIDER_ACCESS_DENIED", "VirusTotal API access denied")
         if response.status_code != 200:
-            return {**result, "status": "error",
-                    "error": f"VirusTotal returned HTTP {response.status_code}"}
+            return mark_failure({**result, "status": "error"}, http_failure(response.status_code), "PROVIDER_HTTP_ERROR", f"VirusTotal returned HTTP {response.status_code}")
 
-        attrs = response.json()["data"]["attributes"]
+        attrs = object_value(object_value(json_object(response)["data"])["attributes"])
         stats = attrs.get("last_analysis_stats")
-        if not isinstance(stats, dict) or not stats:
+        if stats is not None:
+            object_value(stats)
+            if any(type(value) is not int or value < 0 for value in stats.values()):
+                raise ProviderPayloadError("Invalid engine counts")
+        if not stats:
             return {**result, "status": "no_data"}
 
         engines = []
-        for name, item in (attrs.get("last_analysis_results") or {}).items():
+        for name, item in object_value(attrs.get("last_analysis_results") if attrs.get("last_analysis_results") is not None else {}).items():
+            object_value(item)
+            for key in ("engine_name", "category", "result"):
+                optional_text(item.get(key))
             engines.append({
                 "engine": item.get("engine_name") or name,
                 "category": item.get("category"),
@@ -85,16 +90,18 @@ def _fetch_virustotal_reputation(target: str, kind: str = "domain"):
             "engines": engines,
             "reputation": attrs.get("reputation"),
             "votes": attrs.get("total_votes"),
-            "categories": attrs.get("categories") or {},
-            "tags": attrs.get("tags") or [],
+            "categories": object_value(attrs.get("categories", {}) if attrs.get("categories") is not None else {}),
+            "tags": text_array(attrs.get("tags", []) if attrs.get("tags") is not None else []),
             "last_analysis_date": attrs.get("last_analysis_date"),
             "final_url": attrs.get("last_final_url") if kind == "url" else None,
         }
 
     except requests.Timeout:
-        return {**result, "status": "error", "error": "VirusTotal lookup timed out"}
-    except (requests.RequestException, ValueError, KeyError, TypeError, AttributeError):
-        return {**result, "status": "error", "error": "VirusTotal lookup failed"}
+        return mark_failure({**result, "status": "error"}, S.UNAVAILABLE, "PROVIDER_TIMEOUT", "VirusTotal lookup timed out")
+    except requests.RequestException:
+        return mark_failure({**result, "status": "error"}, S.UNAVAILABLE, "PROVIDER_CONNECTION", "VirusTotal lookup failed")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return mark_failure({**result, "status": "error"}, S.ERROR, "INVALID_PROVIDER_RESPONSE", "VirusTotal returned an invalid response")
 
 _cache = create_reputation_cache()
 

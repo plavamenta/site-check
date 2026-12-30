@@ -1,5 +1,6 @@
+from services.client_side.outcomes import client_outcome
 from schemas.api import API_ERROR_RESPONSES, ReportResponse
-from services.common.api_result import wrap, response
+from services.common.api_result import respond, response
 from fastapi import APIRouter, HTTPException
 
 from services.client_side.page_analysis import (
@@ -47,4 +48,4 @@ def client_side_analysis(
     data = get_page_analysis(
         hostname, path=path, scheme=scheme, refresh=refresh
     )
-    return wrap(f"{scheme}://{hostname}{path}", "Static HTML analysis", data, "client")
+    return respond(f"{scheme}://{hostname}{path}", "Static HTML analysis", data, client_outcome)

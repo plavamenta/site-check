@@ -1,3 +1,5 @@
+from schemas.api import APIStatus as S
+from services.common.outcomes import mark_failure
 import re
 from time import monotonic
 
@@ -166,7 +168,7 @@ def get_cloud_storage(domain, hostname):
 
     def incomplete(message):
         report["status"] = "incomplete"
-        report["error"] = message
+        mark_failure(report, S.UNAVAILABLE, "DNS_INCOMPLETE", message)
         return report
 
     current = hostname

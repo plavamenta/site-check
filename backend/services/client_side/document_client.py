@@ -2,6 +2,8 @@
 
 Cloud Storage Discovery retains its more restrictive HTTPS-only policy.
 """
+from schemas.api import APIStatus as S
+from services.common.outcomes import http_failure
 from urllib.parse import urljoin, urlunsplit
 
 from services.discovery.cloud_storage import identify_storage
@@ -28,7 +30,7 @@ def normalize_target(hostname, url):
         raise ContentUnavailable("Invalid client-side hostname")
 
     if identify_storage(hostname) or S3_PATH_HOST.fullmatch(hostname):
-        raise ContentUnavailable("Direct storage endpoints are not fetched")
+        raise ContentUnavailable("Direct storage endpoints are not fetched", S.BLOCKED, "POLICY_BLOCKED")
 
     parsed, port = validate_destination(url)
 
@@ -38,7 +40,7 @@ def normalize_target(hostname, url):
         or port != DEFAULT_PORTS[parsed.scheme]
     ):
         raise ContentUnavailable(
-            "Redirect outside the requested hostname or default port was not followed"
+            "Redirect outside the requested hostname or default port was not followed", S.BLOCKED, "POLICY_BLOCKED"
         )
 
     path = parsed.path or "/"
@@ -109,7 +111,7 @@ def fetch_document(hostname, url, limit, media_types):
             response.getheader("CF-Mitigated", "").strip().lower()
             == "challenge"
         ):
-            raise ContentUnavailable("Bot challenge detected")
+            raise ContentUnavailable("Bot challenge detected", S.BLOCKED, "POLICY_BLOCKED")
 
         if status in REDIRECT_CODES:
             locations = [
@@ -178,7 +180,8 @@ def load_robots_policy(hostname, scheme):
 
         if status != 200 or body is None or truncated:
             raise ContentUnavailable(
-                f"Robots policy unavailable (HTTP {status})"
+                f"Robots policy unavailable (HTTP {status})",
+                http_failure(status) if status != 200 else S.UNAVAILABLE, "ROBOTS_UNAVAILABLE"
             )
 
         return Protego.parse(body.decode("utf-8", errors="replace"))

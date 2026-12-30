@@ -1,7 +1,9 @@
+from services.discovery.outcomes import cloud_outcome, content_outcome, dangling_outcome, reverse_ip_outcome, subdomains_outcome, wildcard_outcome
+from services.dns.outcomes import dns_comparison_outcome, verification_outcome
 from schemas.api import (API_ERROR_RESPONSES, APIResponse, APIStatus, ReportResponse,
                          ScopeData, DiscoveryData, DNSVerificationData, SubdomainsData,
                          ReverseIPData, ReverseIPVerificationData)
-from services.common.api_result import response, wrap, dns_comparison_outcome
+from services.common.api_result import response, respond
 import ipaddress
 from typing import Annotated
 
@@ -67,7 +69,7 @@ def subdomain_info(
         raise HTTPException(
             status_code=409, detail="Discovery snapshot expired or changed. Refresh discovery to continue."
         ) from error
-    return wrap(domain, "Subfinder", data, "subdomains")
+    return respond(domain, "Subfinder", data, subdomains_outcome)
 
 
 @router.post("/subdomains/{domain}/verify", response_model=APIResponse[DNSVerificationData])
@@ -87,8 +89,7 @@ def verify_subdomain_dns(domain: str, request: DNSVerificationRequest):
 
         validated_hostnames.append(hostname)
 
-    return wrap(domain, "Cloudflare / Google DNS", verify_subdomains(validated_hostnames),
-                "dns_verify", cached=False)
+    return respond(domain, "Cloudflare / Google DNS", verify_subdomains(validated_hostnames), verification_outcome, cached=False)
 
 
 @router.get("/discovery/{domain}", response_model=APIResponse[DiscoveryData])
@@ -134,9 +135,7 @@ def reverse_ip_lookup(
 ):
     ip = validate_public_ip(ip)
     report = get_reverse_ip(ip, cursor=cursor)
-    if cursor is None and report.get("error") == "IP address not found in VirusTotal":
-        report = {**report, "error": None}
-    return wrap(ip, "VirusTotal", report, "reverse_ip")
+    return respond(ip, "VirusTotal", report, reverse_ip_outcome)
 
 
 @router.post("/reverse-ip/{ip}/verify", response_model=APIResponse[ReverseIPVerificationData])
@@ -152,7 +151,7 @@ def verify_reverse_ip(ip: str, request: ReverseIPVerificationRequest):
     report = {**report, "ip": ip, "results": [
         {**row, "association": association_for(ip, row)} for row in report["results"]
     ]}
-    return wrap(ip, "Cloudflare / Google DNS", report, "dns_verify", cached=False)
+    return respond(ip, "Cloudflare / Google DNS", report, verification_outcome, cached=False)
 
 
 @router.get("/cloud-storage/{domain}", response_model=ReportResponse)
@@ -166,7 +165,7 @@ def cloud_storage_lookup(domain: str, hostname: str | None = None):
             detail="Hostname does not belong to the target domain"
         )
 
-    return wrap(hostname, "DNS CNAME", get_cloud_storage(domain, hostname), "cloud", cached=False)
+    return respond(hostname, "DNS CNAME", get_cloud_storage(domain, hostname), cloud_outcome, cached=False)
 
 @router.get("/cloud-storage/{domain}/content", response_model=ReportResponse)
 def cloud_content_lookup(
@@ -182,7 +181,7 @@ def cloud_content_lookup(
             detail="Hostname does not belong to the target domain"
         )
 
-    return wrap(hostname, "HTTPS content discovery", get_content_discovery(hostname), "content", cached=False)
+    return respond(hostname, "HTTPS content discovery", get_content_discovery(hostname), content_outcome, cached=False)
 
 @router.get("/dangling-dns/{domain}", response_model=ReportResponse)
 def dangling_dns_lookup(domain: str, hostname: str):
@@ -195,9 +194,9 @@ def dangling_dns_lookup(domain: str, hostname: str):
             detail="Hostname must belong to the selected domain"
         )
 
-    return wrap(hostname, "DNS CNAME", get_dangling_dns(domain, hostname), "dangling")
+    return respond(hostname, "DNS CNAME", get_dangling_dns(domain, hostname), dangling_outcome)
 
 @router.get("/wildcard-dns/{domain}", response_model=ReportResponse)
 def wildcard_dns_lookup(domain: str):
     domain = require_scope(domain)["target_hostname"]
-    return wrap(domain, "Multi-resolver DNS", get_wildcard_dns(domain), "wildcard")
+    return respond(domain, "Multi-resolver DNS", get_wildcard_dns(domain), wildcard_outcome)

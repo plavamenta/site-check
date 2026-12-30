@@ -1,5 +1,6 @@
+from services.server_side.outcomes import cors_outcome, documents_outcome, headers_outcome, hsts_outcome, tls_outcome
 from schemas.api import API_ERROR_RESPONSES, ReportResponse
-from services.common.api_result import wrap
+from services.common.api_result import respond
 import re
 
 from fastapi import APIRouter, HTTPException
@@ -43,8 +44,8 @@ def security_headers(
             detail="Invalid or unsupported URL path"
         )
 
-    return wrap(f"{scheme}://{domain}{path}", "HTTP response",
-                get_security_headers(domain, refresh=refresh, path=path, scheme=scheme), "headers")
+    return respond(f"{scheme}://{domain}{path}", "HTTP response",
+                get_security_headers(domain, refresh=refresh, path=path, scheme=scheme), headers_outcome)
 
 
 @router.get("/cors/{domain}", response_model=ReportResponse)
@@ -63,7 +64,7 @@ def cors_analysis(
             scheme=scheme,
             refresh=refresh
         )
-        return wrap(f"{scheme}://{domain}{path}", "CORS probes", data, "cors")
+        return respond(f"{scheme}://{domain}{path}", "CORS probes", data, cors_outcome)
 
     except ValueError as error:
         raise HTTPException(
@@ -78,7 +79,7 @@ def cors_preflight(domain: str, path: str = "/", scheme: str = "https",
     domain = validate_domain(domain)
     try:
         data = get_cors_preflight(domain, path=path, scheme=scheme, refresh=refresh)
-        return wrap(f"{scheme}://{domain}{path}", "OPTIONS / CORS preflight", data, "cors")
+        return respond(f"{scheme}://{domain}{path}", "OPTIONS / CORS preflight", data, cors_outcome)
     except ValueError as error:
         raise HTTPException(status_code=400,
                             detail="Invalid or unsupported CORS target URL") from error
@@ -88,7 +89,7 @@ def cors_preflight(domain: str, path: str = "/", scheme: str = "https",
 def hsts_preload(domain: str, refresh: bool = False):
     domain = validate_domain(domain)
     try:
-        return wrap(domain, "hstspreload.org", get_hsts_preload(domain, refresh=refresh), "hsts")
+        return respond(domain, "hstspreload.org", get_hsts_preload(domain, refresh=refresh), hsts_outcome)
     except ValueError as error:
         raise HTTPException(status_code=400, detail="Invalid domain") from error
 
@@ -96,10 +97,10 @@ def hsts_preload(domain: str, refresh: bool = False):
 @router.get("/public-documents/{domain}", response_model=ReportResponse)
 def public_documents(domain: str, refresh: bool = False):
     domain = validate_domain(domain)
-    return wrap(domain, "HTTPS public documents", get_public_documents(domain, refresh=refresh), "documents")
+    return respond(domain, "HTTPS public documents", get_public_documents(domain, refresh=refresh), documents_outcome)
 
 
 @router.get("/tls-capabilities/{domain}", response_model=ReportResponse)
 def tls_capabilities(domain: str, refresh: bool = False):
     domain = validate_domain(domain)
-    return wrap(domain, "TLS handshake", get_tls_capabilities(domain, refresh=refresh), "tls")
+    return respond(domain, "TLS handshake", get_tls_capabilities(domain, refresh=refresh), tls_outcome)

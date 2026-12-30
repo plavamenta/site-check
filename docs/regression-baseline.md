@@ -179,3 +179,47 @@ For every subsequent phase:
 3. Run lint and build; compare entry sizes with Section 1.
 4. Verify affected flows manually or with appropriate integration tests.
 5. Keep each fix independently reviewable and revertible.
+
+## 6. Phase 1 — Report Builder and Analysis Status
+
+Phase 1 resolves frontend guards R01–R08, which now run as normal tests
+without TODO markers. Thirteen additional lifecycle regression cases cover
+exclusive report-run ownership, cancellation with existing evidence intact,
+empty partial discovery, definitive CNAME absence, retry freshness and native
+transfer quality, exact resource/CORS target restoration, scope/page identity,
+export bounds and typed failures.
+
+The report and native transfer are published together. Quick Scan, selected
+report generation, collected-report generation and retry share a single
+run gate, so a late completion cannot replace another active run. Report
+retry refreshes required discovery/address lookups, preserves stronger
+earlier observations, and updates the dependency rows it actually reran.
+A shared raw response is retained as a whole if replacing it would degrade
+another section: the report can record a newer section result without
+manufacturing combined raw provider evidence. Full per-section ownership
+of results is reserved for the central-state refactor.
+
+These changes retain existing analyses and export formats. The section
+warning marks export size limits, not a provider failure and not a change
+to the observation's original status. Backend worker cancellation, request
+deadlines, wider provider failure classification, cache design and full
+result-state consolidation remain in their planned phases.
+
+Verified results in this review workspace:
+
+| Check | Phase 1 |
+| --- | --- |
+| Frontend tests | 229 passed; 0 TODOs; 0 failures |
+| Backend tests | 785 passed; 5 expected failures; 396 passing subtests |
+| ESLint | Passed |
+| Vite build | Passed |
+| Main JS entry | 407.01 kB; 132.14 kB gzip |
+| Main CSS entry | 98.68 kB; 17.00 kB gzip |
+
+The five expected backend failures are R09–R11, deliberately unchanged.
+The backend verification uses the same available Python 3.12.16 environment
+described above. A live browser smoke test could not be completed because
+the local Chromium/Playwright browser executable was unavailable. Before
+merging, manually verify Quick Scan/Report Builder mutual exclusion,
+cancellation, retry, CORS-only and resource-only transfer in a connected
+browser and re-run CI in its pinned environment.
