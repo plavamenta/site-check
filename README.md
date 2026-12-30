@@ -6,11 +6,19 @@ SiteCheck brings domain intelligence, infrastructure discovery, reputation data 
 
 ![SiteCheck: entering a domain, running checks and reading the findings](docs/images/demo.gif)
 
-| Findings with risk and fix | Server-side analysis |
+| Investigation Summary: findings with risk and fix | Domain Intelligence |
 | --- | --- |
-| ![Investigation Summary](docs/images/summary.png) | ![Server-Side Analysis](docs/images/server-side.png) |
+| ![Investigation Summary](docs/images/summary.png) | ![Domain Intelligence](docs/images/domain-intelligence.png) |
+| **Infrastructure Discovery** | **Network Intelligence** |
+| ![Infrastructure Discovery](docs/images/infrastructure-discovery.png) | ![Network Intelligence](docs/images/network-intelligence.png) |
+| **Reputation** | **Server-Side Analysis** |
+| ![Reputation](docs/images/reputation.png) | ![Server-Side Analysis](docs/images/server-side.png) |
+| **Client-Side Analysis** | **Script Threat Hunting** |
+| ![Client-Side Analysis](docs/images/client-side.png) | ![Script Threat Hunting](docs/images/threat-hunting.png) |
 | **Report Builder** | **Sample report** |
 | ![Report Builder](docs/images/report-builder.png) | ![Sample report](docs/images/sample-report.png) |
+
+Screenshots marked **DEMO DATA** show invented results for `example.com`, produced with stand-in providers. They say nothing about that domain.
 
 The **sample report** (`/sample`, linked from the home page) shows recorded data and works with the frontend alone: no backend and no API keys.
 
@@ -27,6 +35,19 @@ The **sample report** (`/sample`, linked from the home page) shows recorded data
 | **Script Threat Hunting** | Static script inventory, AST and obfuscation features, YARA rules, IOC extraction |
 
 Findings are observations to review, not proof that a site is safe or compromised. [Full feature description](docs/features.md).
+
+## How it works
+
+```mermaid
+flowchart LR
+    UI["React dashboard"] -->|"/api"| API["FastAPI backend"]
+    API --> P["External intelligence providers"]
+    API -->|"validated public IPs"| T["Analyzed website"]
+    API --> W["Analysis workers<br/>(no API keys)"]
+    W -->|"validated public IPs"| T
+```
+
+The browser never talks to providers or to the analyzed site, and API keys stay in the backend. [Detailed architecture](docs/architecture.md).
 
 ## Quick start
 
@@ -59,6 +80,7 @@ Open http://localhost:5173/. API keys, Subfinder and checks are described in [Se
 - [Architecture and API](docs/architecture.md)
 - [Scope, limitations and roadmap](docs/limitations.md)
 - [Frontend](frontend/README.md)
+- [Security policy](SECURITY.md)
 
 ## Responsible use
 

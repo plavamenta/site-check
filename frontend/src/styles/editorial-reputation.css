@@ -66,6 +66,8 @@
   text-decoration: underline;
   text-underline-offset: 3px;
   transition: opacity 0.15s ease;
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 
 .editorial-dashboard .reputation-page button.rep-summary-link:hover:not(:disabled) {
@@ -273,4 +275,9 @@
   overflow-wrap: anywhere;
   min-width: 150px;
   max-width: 440px;
+}
+
+/* Keep an IP address or hostname whole instead of splitting its last character. */
+.editorial-dashboard .reputation-page .rep-intelligence-table td:nth-child(2) {
+  overflow-wrap: break-word;
 }

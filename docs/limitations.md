@@ -21,6 +21,21 @@
 
 ## Roadmap
 
-- Extend regression-test coverage as modules evolve.
-- Extend Script Threat Hunting with validated YARA signatures and ML classification.
-- Add centralized rate limiting and operational safeguards before any public deployment.
+### Testing and setup
+
+- [ ] Cover the cookie, CSP and CORS sections of the server-side export with tests.
+- [ ] Add a browser end-to-end test: start an analysis, run a tab, export the report.
+- [ ] Add Docker Compose to start the backend and frontend with one command.
+
+### Script Threat Hunting
+
+- [ ] Add a harmless local test page that exercises the client-side and threat hunting analyzers.
+- [ ] Add more validated YARA rules and measure them with `backend/tools/evaluate_yara.py`.
+- [ ] Classify benign and malicious JavaScript with machine learning, starting with dataset choice and evaluation.
+
+### Before any public deployment
+
+- [ ] Add centralized rate limiting.
+- [ ] Add authentication.
+- [ ] Restrict outgoing traffic with egress firewall rules and set container memory limits.
+- [ ] Describe a production setup that serves the built frontend with its security headers and proxies `/api`.
