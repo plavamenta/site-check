@@ -43,7 +43,7 @@ def request(path, *, method="GET", body=None, application=app):
                 "http_version": "1.1", "scheme": "http",
                 "method": method, "path": parsed.path,
                 "raw_path": parsed.path.encode(), "query_string": parsed.query.encode(),
-                "headers": [(b"host", b"test"), (b"content-type", b"application/json")],
+                "headers": [(b"host", b"localhost"), (b"content-type", b"application/json")],
                 "client": ("127.0.0.1", 10000), "server": ("test", 80),
                 "root_path": "",
             }, receive, send)

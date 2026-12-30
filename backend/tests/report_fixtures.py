@@ -335,8 +335,8 @@ def call(app, path, method="GET", body=None):
     asyncio.run(app({"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "scheme": "http",
                      "method": method, "path": parsed.path, "raw_path": parsed.path.encode(),
                      "query_string": parsed.query.encode(), "root_path": "",
-                     "headers": [(b"host", b"test"), (b"content-type", b"application/json")],
-                     "client": ("127.0.0.1", 1), "server": ("test", 80)}, receive, send))
+                     "headers": [(b"host", b"localhost"), (b"content-type", b"application/json")],
+                     "client": ("127.0.0.1", 1), "server": ("localhost", 80)}, receive, send))
     status = next(e for e in events if e["type"] == "http.response.start")["status"]
     payload = json.loads(b"".join(e.get("body", b"") for e in events if e["type"] == "http.response.body"))
     assert status == 200, (path, status, payload)

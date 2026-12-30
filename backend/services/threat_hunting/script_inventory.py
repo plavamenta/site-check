@@ -13,6 +13,7 @@ from threading import BoundedSemaphore
 from time import monotonic
 from urllib.parse import urlsplit
 
+from services.common.worker_env import worker_env
 from services.client_side.document_client import (
     fetch_document, load_robots_policy, normalize_target, redirect_target,
 )
@@ -345,6 +346,7 @@ def run_worker(hostname, target, third_party):
             cwd=Path(__file__).resolve().parents[2], capture_output=True,
             text=True, encoding="utf-8", errors="replace", timeout=WORKER_TIMEOUT,
             check=False,
+            env=worker_env(),
         )
         if proc.returncode == 0:
             for line in reversed(proc.stdout.splitlines()):

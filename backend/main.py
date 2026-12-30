@@ -10,12 +10,14 @@ load_dotenv(
 from routers import domain, dns, discovery, reputation, server_side, client_side, network, threat_hunting
 
 from error_handlers import register_exception_handlers
+from security import protect
 from schemas.api import APIResponse, HealthData, API_ERROR_RESPONSES
 from services.common.api_result import response
 
 app = FastAPI()
 
 register_exception_handlers(app)
+protect(app)
 
 
 @app.get("/api/status", response_model=APIResponse[HealthData], responses=API_ERROR_RESPONSES)
