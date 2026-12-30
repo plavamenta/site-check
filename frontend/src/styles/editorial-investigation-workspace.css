@@ -35,6 +35,7 @@
 .status-mark svg { flex: 0 0 auto; }
 .status-mark-observed { --status-color: #66d9a5; }
 .status-mark-partial { --status-color: #f9d66d; }
+.status-mark-started { --status-color: #cfd3dd; }
 .status-mark-no_data, .status-mark-unavailable, .status-mark-not_checked, .status-mark-not_available { --status-color: #b2b5bf; }
 .status-mark-blocked, .status-mark-rate_limited { --status-color: #f2ad78; }
 .status-mark-error { --status-color: #f38c9b; }
@@ -250,3 +251,20 @@
 .summary-coverage .summary-report-statuses { margin: 0 0 14px; font-size: 12px; color: var(--ed-muted); }
 .target-normalization-notice { color: var(--ed-text); background: var(--ed-bg); border-left: 3px solid #F9D66D; padding: 10px 12px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .target-normalization-notice strong { display: block; margin-top: 4px; }
+
+/* Incomplete and failed checks: reason and retry. */
+.status-reason { display: block; margin-top: 3px; color: var(--ed-muted); font-size: 11px; font-weight: 400; }
+.retry-notice { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--ed-inner); border-left: 3px solid #f9d66d; }
+.retry-notice h4 { margin: 0; }
+.retry-notice ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.retry-notice li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--ed-inner); overflow-wrap: anywhere; }
+.retry-notice li span { min-width: 0; }
+.retry-notice li > span > strong { margin-right: 8px; }
+.retry-notice small { display: block; margin-top: 3px; color: var(--ed-muted); font-size: 12px; }
+.retry-notice button { flex: 0 0 auto; }
+@media (max-width: 600px) { .retry-notice li { flex-direction: column; align-items: flex-start; } }
+
+.quick-scan { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 14px 0; }
+.quick-scan > span { flex: 1 1 260px; min-width: 0; }
+.quick-scan p { flex-basis: 100%; margin: 0; }
+.quick-scan .quick-scan-start { background: #66d9c7; border-color: #66d9c7; color: #101418; font-weight: 700; }

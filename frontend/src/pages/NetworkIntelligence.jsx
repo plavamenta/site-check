@@ -24,8 +24,8 @@ import { ipDeliveryIndicators } from '../utils/deliveryIndicators'
 import { buildNetworkExport } from '../utils/resultExport'
 
 function NetworkWorkspace({ domain, originalTarget = null }) {
-  const { data, loading, error } = useDomainInfo()
-  useCheckAllStep('base', null, { busy: loading, skipReason: error || (!loading && !data ? 'No network data available' : null) })
+  const { data, loading, error, retry } = useDomainInfo()
+  useCheckAllStep('base', null, { retry, busy: loading, skipReason: error || (!loading && !data ? 'No network data available' : null) })
   const { verification, bgpReports, hostingReports, manualHostnames, cnameReports, discoverySources } = useNetworkInventory()
   const scope = normalizeHostname(domain)
   const inventory = useMemo(

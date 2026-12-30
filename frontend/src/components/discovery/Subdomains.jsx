@@ -3,7 +3,8 @@ import { useReportRun } from '../../hooks/useReportRun'
 import { useCheckAll, useCheckAllStep } from '../../hooks/useCheckAll'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import AnalysisState from '../shared/AnalysisState'
-import { lastAnalysisTime, summarizeStoredReports } from '../../utils/analysisStatus'
+import { lastAnalysisTime, reportStatus, summarizeStoredReports } from '../../utils/analysisStatus'
+import { needsRetry } from '../../utils/retry'
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
@@ -28,7 +29,7 @@ import {
 
 import {
   DNS_BATCH_SIZE, collectDNSUpdates, selectPendingDNSHostnames,
-  runDNSVerification
+  runDNSVerification, needsDNSVerification
 } from '../../utils/dnsVerification'
 
 const PAGE_SIZE = DNS_BATCH_SIZE
@@ -146,22 +147,28 @@ function Subdomains({ domain, marked = [], onMark }) {
   const discovering = discoveryPage.refreshing || (!report && discoveryPage.loading)
   useAnalysisCheck('discovery', 'subfinder', report, { loading: discovering, error: discoveryPage.error, detail: report ? report.total_found + ' hostnames' + (discoveryPage.error ? ' · previous snapshot' : '') : null })
   const dnsIncomplete = checked.some(item => !['Resolved', 'NXDOMAIN', 'No A/AAAA'].includes(item.status) || Object.keys(item.errors || {}).length)
+  const checkable = collected.filter(row => row.hostname !== scope)
+  const unverified = checkable.filter(row => !row.dns).length
   useAnalysisCheck('discovery', 'verification', null, {
-    status: busy && !['export', 'batch-cname'].includes(busy) ? 'checking' : checked.length ? (dnsIncomplete ? 'partial' : 'observed') : error ? 'error' : 'not_checked',
+    status: busy && !['export', 'batch-cname'].includes(busy) ? 'checking' : checked.length ? (dnsIncomplete ? 'partial' : unverified ? 'started' : 'observed') : error ? 'error' : 'not_checked',
+    reason: dnsIncomplete ? 'Some DNS lookups timed out or failed.' : undefined,
     checkedAt: lastAnalysisTime(checked.map(item => item.verified_at || item.checked_at)),
-    detail: checked.length ? checked.length + ' checked · ' + resolvedCount + ' resolved' : null
+    detail: checked.length ? checked.length + ' checked · ' + resolvedCount + ' resolved' + (unverified ? ' · ' + unverified + ' not checked' : '') : null
   })
   useAnalysisCheck('discovery', 'wildcard', wildcard.report, { loading: wildcard.loading, error: wildcard.error })
-  useAnalysisCheck('discovery', 'cname', null, { ...summarizeStoredReports(cnameReports), ...(busy && !['all', 'page', 'export'].includes(busy) ? { status: 'checking' } : {}), detail: cnameCount ? cnameCount + ' inspected' : null })
+  const cnameSummary = summarizeStoredReports(cnameReports, checkable.length)
+  useAnalysisCheck('discovery', 'cname', null, { ...cnameSummary, ...(busy && !['all', 'page', 'export'].includes(busy) ? { status: 'checking' } : {}), detail: cnameSummary.detail || (cnameCount ? cnameCount + ' inspected' : null) })
 
   // Check all is deliberately limited to the currently displayed page.
   const visibleNames = visible.map(row => row.hostname)
-  useCheckAllStep('subfinder', null, { busy: loadingPage || discovering,
+  useCheckAllStep('subfinder', null, { retry: () => setRefreshVersion(version => version + 1), busy: loadingPage || discovering,
     skipReason: !report || discoveryPage.error ? (discoveryPage.error || 'No discovery snapshot') : null })
-  useCheckAllStep('verification', () => analyze(visibleNames), { busy: Boolean(busy) || loadingPage || wildcard.loading,
+  const failedDNS = checkable.filter(row => row.dns && needsDNSVerification(row)).map(row => row.hostname)
+  const failedCNAME = checkable.filter(row => needsRetry(row.cname && reportStatus(row.cname))).map(row => row.hostname)
+  useCheckAllStep('verification', () => analyze(visibleNames), { retry: () => analyze(failedDNS.length ? failedDNS : visibleNames), busy: Boolean(busy) || loadingPage || wildcard.loading,
     skipReason: !visibleNames.length ? 'No visible hostnames' : null })
-  useCheckAllStep('wildcard', wildcard.check, { busy: wildcard.loading || Boolean(busy) })
-  useCheckAllStep('cname', () => inspectVisibleCNAME(visibleNames), { busy: Boolean(busy) || loadingPage || wildcard.loading,
+  useCheckAllStep('wildcard', wildcard.check, { retry: wildcard.check, busy: wildcard.loading || Boolean(busy) })
+  useCheckAllStep('cname', () => inspectVisibleCNAME(visibleNames), { retry: () => inspectVisibleCNAME(failedCNAME.length ? failedCNAME : visibleNames), busy: Boolean(busy) || loadingPage || wildcard.loading,
     skipReason: !visibleNames.length ? 'No visible hostnames' : null })
 
   async function inspectVisibleCNAME(names) {

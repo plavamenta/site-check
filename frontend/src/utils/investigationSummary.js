@@ -1,4 +1,6 @@
-import { CHECKS, reportStatus, lastAnalysisTime } from './analysisStatus.js'
+import { CHECKS, reportStatus, lastAnalysisTime, panelCoverage } from './analysisStatus.js'
+import { reportFindings } from './reportExport.js'
+import { statusReason } from './retry.js'
 
 export function summaryChecks(checks, report, domain, scope) {
   const merged = { ...checks }
@@ -14,6 +16,7 @@ export function summaryChecks(checks, report, domain, scope) {
     if (original?.reportKey && original.status === 'observed' && reportStatus(result) !== 'observed') continue
     merged[result.tab] = { ...merged[result.tab], [id]: {
       status: reportStatus(result), checkedAt: result.checked_at, cached: result.cached, target: result.target,
+      reason: statusReason(reportStatus(result), { report: result }),
       detail: 'Report evidence · ' + result.label, reportKey: result.key
     } }
   }
@@ -35,4 +38,53 @@ export function reportSummaryMetrics(report, domain, scope) {
     reputation: vt && Number.isFinite(vt.malicious) && Number.isFinite(vt.suspicious) ? (vt.malicious + vt.suspicious) + ' flagged' : null,
     time: lastAnalysisTime(report.results.map(r => r.checked_at))
   }
+}
+
+const SEVERITY = { critical: 0, high: 1, warning: 2, review: 3, medium: 3, informational: 4, info: 4, low: 5 }
+const COMPLETE = new Set(['observed', 'no_data'])
+const time = value => Date.parse(value) || 0
+const address = value => {
+  if (!value) return ''
+  try { return new URL(value).href.replace(/\/$/, '') } catch { return String(value).toLowerCase().replace(/\.$/, '') }
+}
+
+// Live findings and report findings are merged observation by observation:
+// the same check, URL and scope. A newer complete observation replaces an older
+// one (also when it found nothing); everything else is kept.
+export function mergeFindings({ checks = {}, overview = {}, report = null, domain, scope }) {
+  const live = (tab, id) => checks[tab]?.[id]?.reportKey ? null : checks[tab]?.[id]
+  const usableReport = report && report.target === domain ? report : null
+  const rows = (usableReport?.results || []).filter(row => !['discovery', 'network'].includes(row.tab) || usableReport.investigation_scope === scope)
+  const checkId = row => (row.base_key || row.key).split(':').at(-1)
+
+  const collected = Object.entries(overview).flatMap(([tab, evidence]) => (evidence?.findings || []).map(finding => {
+    const ids = finding.check ? [finding.check]
+      : finding.panel ? panelCoverage(finding.panel, { [tab]: checks[tab] }).map(row => row.id).filter(id => checks[tab]?.[id]) : []
+    const observed = ids.map(id => ({ id, row: live(tab, id) })).filter(entry => entry.row)
+    const target = observed[0]?.row.target || evidence.target
+    return { ...finding, tab, target, ids, observed, checkedAt: lastAnalysisTime(observed.map(entry => entry.row.checkedAt), observed.length ? null : evidence.checkedAt) }
+  }))
+  const current = collected.filter(finding => !finding.observed.length || !finding.observed.every(({ id, row }) =>
+    rows.some(other => other.tab === finding.tab && checkId(other) === id && ['ok', 'no_data'].includes(other.status) &&
+      address(other.target) === address(row.target) && time(other.checked_at) > time(row.checkedAt))))
+
+  const fromReport = usableReport ? reportFindings({ ...usableReport, results: rows }).flatMap(finding => {
+    const row = rows.find(other => other.key === finding.key)
+    if (!row) return []
+    const id = checkId(row)
+    const observation = live(row.tab, id)
+    if (observation && COMPLETE.has(observation.status) && address(observation.target) === address(row.target) &&
+        time(observation.checkedAt) >= time(row.checked_at)) return []
+    const duplicate = current.some(other => other.tab === row.tab && other.title === finding.title &&
+      other.ids.includes(id) && address(other.target) === address(row.target))
+    return duplicate ? [] : [{ ...finding, tab: 'report', panel: 'report-' + finding.key, detail: finding.evidence,
+      target: row.target || usableReport.target_url, checkedAt: row.checked_at, source: row.tab }]
+  }) : []
+
+  return [...current.map(finding => {
+    const clean = { ...finding }
+    delete clean.ids
+    delete clean.observed
+    return clean
+  }), ...fromReport].sort((a, b) => (SEVERITY[String(a.severity).toLowerCase()] ?? 9) - (SEVERITY[String(b.severity).toLowerCase()] ?? 9))
 }

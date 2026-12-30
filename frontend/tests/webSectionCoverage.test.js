@@ -34,7 +34,7 @@ test('one server header request completes four of nine sections in the tabs, rep
   const ids = ['headers', 'redirects', 'policies', 'information']
   const live = liveCoverage('server-side', ids, headers)
   assert.equal(summarizeChecks(live).observed, 4)
-  assert.equal(summarizeChecks(live).status, 'partial')
+  assert.equal(summarizeChecks(live).status, 'started')
   let requests = 0
   const report = await runReport(selected('server-side', ids), context, {
     recent: () => null, request: async () => { requests++; return headers }

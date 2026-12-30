@@ -169,7 +169,7 @@ export default function ResourceIntelligence({ domain, targetURL, clientReport }
   }, pending)
   useEffect(() => () => request.current?.abort(), [])
   useWebSectionCheck('client-side', 'resource-intelligence', report, { loading: pending, error })
-  useCheckAllStep('resource-intelligence', () => collect(false), { busy: pending })
+  useCheckAllStep('resource-intelligence', () => collect(false), { retry: () => collect(true), busy: pending })
 
   async function collect(refresh) {
     if (request.current) return

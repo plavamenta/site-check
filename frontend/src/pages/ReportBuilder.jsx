@@ -3,6 +3,9 @@ import { useLocation, useParams } from 'react-router'
 import { useNetworkInventory } from '../hooks/useNetworkInventory'
 import { useInvestigation } from '../hooks/useInvestigation'
 import { useReportRun } from '../hooks/useReportRun'
+import RetryList from '../components/shared/RetryList'
+import { retryableRows, retryPlan, mergeRetry, mergeTransfer } from '../utils/reportRetry'
+import { statusReason } from '../utils/retry'
 import { ALL_REPORT_ITEMS, REPORT_GROUPS, TEMPLATES, SUBDOMAIN_LIMITS, DNS_CHECK_LIMITS, reportContext, reuseEstimate, runReport } from '../utils/reportPlan'
 import { getInitialTargetURL, omittedURLNotice } from '../utils/analysisTarget'
 import { TAB_ACCENTS } from '../utils/overviewAccents'
@@ -25,7 +28,7 @@ function EvidenceValue({ value }) {
     : <div>{value.map((v, i) => <div className="report-evidence-record" key={i}><small className="data-source">Observation {i + 1}</small><EvidenceValue value={v}/></div>)}</div>
   return <dl>{evidenceEntries(value).map(([label, v]) => <div key={label}><dt>{label}</dt><dd><EvidenceValue value={v}/></dd></div>)}</dl>
 }
-function ReportPreview({ report }) {
+function ReportPreview({ report, onRetry, busy }) {
   const findings = reportFindings(report)
   const { hash } = useLocation()
   const [expanded, setExpanded] = useState(null)
@@ -45,7 +48,7 @@ function ReportPreview({ report }) {
     </div>
     {printError && <p role="alert" className="error-notice">{printError}</p>}
     <p className="report-target-line">{report.target_url || report.target} · {report.mode === 'collected' ? 'Previously collected evidence · ' + report.collected_calls + ' API calls' : 'Scope: ' + report.investigation_scope}</p>
-    <p className="data-source">Generated: {formatDateTime(report.generated_at, { utc: true, compact: true })}{report.cancelled ? ' · Cancelled — partial report' : ''}</p>
+    <p className="data-source">Generated: {formatDateTime(report.generated_at, { utc: true, compact: true })}{report.retried_at ? ' · Retried: ' + formatDateTime(report.retried_at, { utc: true, compact: true }) : ''}{report.cancelled ? ' · Cancelled — partial report' : ''}</p>
     <div className="report-compact-counts">
       <span><strong>{report.results.length}</strong> sections</span>
       <span><strong>{report.results.filter(row => row.status === 'ok').length}</strong> completed</span>
@@ -53,6 +56,8 @@ function ReportPreview({ report }) {
       <span><strong>{report.results.filter(row => !['ok','no_data'].includes(row.status)).length}</strong> incomplete / failed</span>
       <span><strong>{findings.length}</strong> findings</span>
     </div>
+    {onRetry && <RetryList disabled={busy} onRetry={onRetry} allLabel="Retry failed checks"
+      items={retryableRows(report).map(row => ({ id: row.key, label: row.label, status: row.status === 'cancelled' ? 'error' : reportStatus({ status: row.status }), reason: statusReason(row.status, { report: row }) }))} />}
     <button className="workspace-text-button" type="button" aria-expanded={visible} onClick={() => setExpanded(!visible)}>{visible ? 'Hide report details' : 'Show report details'}</button>
     {visible && <div className="report-expanded-preview">
     <h3>Investigation Summary</h3>
@@ -83,7 +88,7 @@ export default function ReportBuilder() {
   const { state, pathname } = useLocation()
   const inventory = useNetworkInventory()
   const { saved } = useInvestigation()
-  const { report, setReport, setTransfer } = useReportRun()
+  const { report, setReport, transfer, setTransfer } = useReportRun()
   const [target, setTarget] = useState(() => getInitialTargetURL(domain, state?.initialTargetURL))
   const [mode, setMode] = useState('selected')
   const [subdomainLimit, setSubdomainLimit] = useState(15)
@@ -94,6 +99,7 @@ export default function ReportBuilder() {
   const [consent, setConsent] = useState(false)
   const [progress, setProgress] = useState({})
   const [running, setRunning] = useState(false)
+  const [retryCount, setRetryCount] = useState(0)
   const [error, setError] = useState('')
   const controller = useRef(null)
   useEffect(() => () => controller.current?.abort(), [])
@@ -118,7 +124,7 @@ export default function ReportBuilder() {
     if (!ctx || !items.length || running || (requiresConsent && !consent)) return
     const current = new AbortController()
     controller.current = current
-    setRunning(true); setError(''); setProgress({}); setReport(null)
+    setRunning(true); setError(''); setProgress({}); setReport(null); setRetryCount(0)
     // Whole-run deadline, in addition to existing backend provider timeouts.
     const timer = setTimeout(() => current.abort(), 240000)
     try {
@@ -135,6 +141,39 @@ export default function ReportBuilder() {
       if (controller.current === current) { controller.current = null; setRunning(false) }
     }
   }
+  // Repeats only the named report rows, with the original target and limits.
+  async function retry(keys) {
+    if (!report || running) return
+    const plan = retryPlan(report, keys)
+    if (plan.some(item => item.external) && !consent) {
+      setError('Confirm sharing public indicators with reputation providers (in Report Summary) before retrying those checks.')
+      return
+    }
+    const current = new AbortController()
+    controller.current = current
+    setRunning(true); setError(''); setProgress({}); setRetryCount(plan.length)
+    const timer = setTimeout(() => current.abort(), 240000)
+    try {
+      const original = reportContext(report.target, report.investigation_scope, report.target_url, {
+        consent, subdomainLimit: report.subdomain_limit, dnsCheckLimit: report.dns_check_limit,
+        verification: { ...transfer?.inventory?.verification, ...inventory.verification },
+        manualEvidence: saved.find(item => item.root === domain && item.target_url === report.target_url)?.hunting?.reputation })
+      let evidence = null
+      const output = await runReport(plan, original, { retry: true, signal: current.signal, onTransfer: value => { evidence = value }, onUpdate: (id, status) => {
+        if (controller.current === current) setProgress(prev => ({ ...prev, [id]: status }))
+      } })
+      if (controller.current === current) {
+        const merged = mergeRetry(report, output, keys)
+        setReport(merged)
+        setTransfer(mergeTransfer(transfer, evidence, merged))
+      }
+    } catch (err) { if (controller.current === current) setError(err.message) }
+    finally {
+      clearTimeout(timer)
+      if (controller.current === current) { controller.current = null; setRunning(false) }
+    }
+  }
+  const total = retryCount || items.length
   return <div className="report-builder">
     <WorkspaceWindow label="REPORT_BUILDER">
       <h1>Report Builder</h1>
@@ -198,13 +237,14 @@ export default function ReportBuilder() {
         {requiresConsent && <label className="report-consent"><input type="checkbox" checked={consent} disabled={running} onChange={e => setConsent(e.target.checked)} />
           <span>I confirm that selected public indicators contain no confidential or personally identifiable information and may be shared with the listed providers.</span></label>}
         <p className="data-source">Selected analyses may contact the target and external providers. Script collection is static and same-origin only. Saved IOC evidence is never automatically rechecked.</p>
-        {running ? <><div role="status" className="report-running"><StatusMark status="checking" /> {finished}/{items.length} finished</div>
-          <progress value={finished} max={items.length} /><button type="button" onClick={() => controller.current?.abort()}>Cancel</button>
+        {running ? <><div role="status" className="report-running"><StatusMark status="checking" /> {finished}/{total} finished</div>
+          <progress value={finished} max={total} /><button type="button" onClick={() => controller.current?.abort()}>Cancel</button>
           <p className="data-source">Cancellation stops pending requests; already running server/provider work may finish.</p></>
           : <button type="button" className="report-generate" disabled={!ctx || !selected.length || (requiresConsent && !consent)} onClick={generate}>Generate Report</button>}
         {error && <p role="alert" className="error-notice">{error}</p>}
       </aside>
     </div>}
-    {report && <ReportPreview key={report.generated_at} report={report}/>}
+    {report && <ReportPreview key={report.generated_at} report={report} onRetry={mode === 'selected' ? retry : null} busy={running}/>}
+    {running && retryCount > 0 && <p role="status" className="data-source">Retrying {retryCount} check(s)…</p>}
   </div>
 }

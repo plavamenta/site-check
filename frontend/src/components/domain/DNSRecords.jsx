@@ -13,7 +13,13 @@ function DNSRecords({ domain }) {
   const [result, setResult] = useState(null)
 
 useReportHydration(['/api/dns-records/' + encodeURIComponent(domain)], ([data]) => { if (data) setResolver('cloudflare') })
-const imported = useTransferredResponse('/api/dns-records/' + encodeURIComponent(domain) + '?resolver=' + encodeURIComponent(resolver))
+const reportRecords = useTransferredResponse('/api/dns-records/' + encodeURIComponent(domain) + '?resolver=' + encodeURIComponent(resolver))
+const [attempt, setAttempt] = useState({ count: 0, replaces: null })
+const imported = reportRecords !== attempt.replaces ? reportRecords : null
+function retry() {
+  setResult(null)
+  setAttempt(previous => ({ count: previous.count + 1, replaces: reportRecords }))
+}
 useEffect(() => {
   if (imported && Array.isArray(imported.records)) return
   const controller = new AbortController()
@@ -41,7 +47,7 @@ useEffect(() => {
   fetchRecords()
 
   return () => controller.abort()
-}, [domain, resolver, imported])
+}, [domain, resolver, imported, attempt])
 
 
   const current = imported && Array.isArray(imported.records) ? { domain, resolver, data: imported } :
@@ -55,7 +61,7 @@ useEffect(() => {
   const data = current?.data
 
   const error = current?.error
-  useCheckAllStep('dns', null, { busy: loading, skipReason: error })
+  useCheckAllStep('dns', null, { retry, busy: loading, skipReason: error })
   useAnalysisCheck('general', 'dns', data, { loading, error })
 
 

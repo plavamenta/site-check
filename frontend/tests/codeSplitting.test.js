@@ -126,7 +126,7 @@ test('home and direct URLs for every lazy tab render with the existing dashboard
         assert.match(html, /YARA Detection/)
         assert.match(html, /Threat Findings/)
         assert.match(html, /IOC Extraction/)
-        assert.match(html, /Not implemented/)
+        assert.match(html, /Not available/)
         assert.doesNotMatch(html, /class="overview-check-all" disabled=""/)
       }
     }

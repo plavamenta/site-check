@@ -61,7 +61,7 @@ function ClientSideDashboard({ domain }) {
   const { report, loading, error, targetURL, changeTarget, analyzePage } = useClientSideAnalysis(domain)
 
   const batch = useCheckAll()
-  useCheckAllStep('html', () => analyzePage(), { busy: loading })
+  useCheckAllStep('html', () => analyzePage(), { retry: () => analyzePage(true), busy: loading })
   useWebSectionCheck('client-side', 'html', report, { loading, error })
   useWebSectionCheck('client-side', 'dependencies', report, { loading, error })
   useWebSectionCheck('client-side', 'resources', report, { loading, error })

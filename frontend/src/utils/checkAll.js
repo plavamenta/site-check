@@ -25,6 +25,13 @@ export const CHECK_ALL_PLANS = {
   'threat-hunting': [['inventory', 'Static script collection, AST, obfuscation, YARA, findings and IOC extraction']]
 }
 
+// A panel's `retry` replaces its normal action and ignores the reason it was
+// skipped by Check all (usually the very error being retried).
+export function stepFor(step, again) {
+  if (!again || !step?.retry) return step
+  return { ...step, run: step.retry, skipReason: null }
+}
+
 const pause = () => new Promise(resolve => setTimeout(resolve, 60))
 
 // Registering an action is separate from invoking it, because some panels

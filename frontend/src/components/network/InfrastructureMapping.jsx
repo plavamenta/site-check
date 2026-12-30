@@ -90,7 +90,7 @@ function InfrastructureMapping({ rows = [], inventory = [], loading = false, exp
   const retryBatch = selectEnrichmentBatch(rows, true)
   useCheckAllStep('hosting', nextBatch.length || retryBatch.length
     ? () => checkBatch(nextBatch.length ? nextBatch : retryBatch) : null,
-    { busy: loading || progress != null, skipReason: !publicRows.length ? 'No public IP available' : null })
+    { retry: retryBatch.length ? () => checkBatch(retryBatch) : null, busy: loading || progress != null, skipReason: !publicRows.length ? 'No public IP available' : null })
 
   useEffect(() => () => {
     requestRef.current?.abort()

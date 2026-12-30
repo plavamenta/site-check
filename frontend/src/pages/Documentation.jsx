@@ -8,6 +8,7 @@ import { STATUS_LABELS } from '../utils/analysisStatus'
 
 const meanings = [
   ['observed', 'Analysis successfully completed'], ['partial', 'Only part of the evidence is available'],
+  ['started', 'Some checks or targets have run and the rest have not; shown as "Started X of N" for a section'],
   ['no_data', 'No matching data returned'], ['unavailable', 'Source or check unavailable'],
   ['blocked', 'Request blocked or refused'], ['rate_limited', 'Provider or API quota reached'],
   ['error', 'Analysis failed'], ['checking', 'Analysis in progress'], ['not_checked', 'Analysis not started']

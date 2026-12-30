@@ -1,3 +1,4 @@
+import { needsRetry, statusReason } from './retry.js'
 // UI coverage reflects checks, never a reputation or safety verdict.
 export const CHECKS = {
   general: [
@@ -57,11 +58,15 @@ export const CHECKS = {
     ['ioc-extraction', 'IOC extraction', 'ioc-extraction'], ['ioc-reputation', 'IOC reputation', 'ioc-reputation'], ['ml', 'ML classification']]
 }
 
+// Never required for a module to count as completed.
+export const OPTIONAL_CHECKS = new Set(['reputation:threatfox', 'reputation:threatfox-ip', 'server-side:preflight',
+  'client-side:resource-intelligence', 'threat-hunting:ioc-reputation'])
+
 export const STATUS_LABELS = {
   not_checked: 'Not started', checking: 'Running', observed: 'Completed',
   no_data: 'No data', partial: 'Partial', blocked: 'Blocked',
   rate_limited: 'Rate limited', unavailable: 'Unavailable', error: 'Failed',
-  not_available: 'Not implemented'
+  started: 'Partly run', not_available: 'Not available'
 }
 const USABLE = new Set(['observed', 'no_data'])
 const FAILED = new Set(['blocked', 'rate_limited', 'unavailable', 'error'])
@@ -97,22 +102,29 @@ export function summarizeChecks(rows) {
   const incomplete = rows.filter(row => row.status === 'partial' || FAILED.has(row.status)).length
   const pending = rows.filter(row => row.status === 'checking').length
   const unchecked = rows.filter(row => row.status === 'not_checked').length
-  const attempted = observed + incomplete + pending > 0
+  const started = rows.filter(row => row.status === 'started').length
+  const run = observed + incomplete + pending + started
+  const attempted = run > 0
   let status = 'not_checked'
   if (pending) status = 'checking'
-  else if (incomplete && (observed || rows.some(row => row.status === 'partial'))) status = 'partial'
+  else if (incomplete && (observed || started || rows.some(row => row.status === 'partial'))) status = 'partial'
   else if (incomplete) {
     const failures = rows.filter(row => FAILED.has(row.status))
     status = failures.every(row => row.status === failures[0].status) ? failures[0].status : 'error'
-  } else if (observed) status = unchecked ? 'partial' : rows.some(row => row.status === 'observed') ? 'observed' : 'no_data'
-  else if (rows.length && rows.every(row => row.status === 'not_available')) status = 'not_available'
-  return { status, attempted, total, observed, incomplete, pending, unchecked,
+  } else if (observed || started) {
+    // Neutral until every required check has run; green is reserved for that.
+    const waiting = started || rows.some(row => row.status === 'not_checked' && !row.optional)
+    status = waiting ? 'started' : rows.some(row => row.status === 'observed') ? 'observed' : 'no_data'
+  } else if (rows.length && rows.every(row => row.status === 'not_available')) status = 'not_available'
+  return { status, attempted, total, run, observed, incomplete, pending, unchecked, started,
     lastChecked: lastAnalysisTime(rows.map(row => row.checkedAt)) }
 }
+export const startedLabel = summary => summary.status === 'started' ? 'Started ' + summary.run + ' of ' + summary.total : undefined
 
 export function tabCoverage(tab, registered = {}) {
   return (CHECKS[tab] || []).map(([id, label, panel]) => ({
-    id, label, panel, status: tab === 'threat-hunting' && !['inventory', 'local-network', 'static-analysis', 'obfuscation', 'yara', 'threat-findings', 'ioc-extraction', 'ioc-reputation'].includes(id) ? 'not_available' : 'not_checked',
+    id, label, panel, status: tab === 'threat-hunting' && id === 'ml' ? 'not_available' : 'not_checked',
+    optional: OPTIONAL_CHECKS.has(tab + ':' + id),
     ...registered[id]
   }))
 }
@@ -135,11 +147,19 @@ export function panelCoverage(anchor, checks) {
 }
 
 // Stored enrichment entries can include provider failures as well as observations.
-export function summarizeStoredReports(entries) {
-  const rows = Object.values(entries || {}).filter(Boolean).map(entry => ({
+// `entries` lists every target (unrun ones as undefined), so checking one of
+// several targets is never presented as a completed section.
+export function summarizeStoredReports(entries, expected = 0) {
+  const values = Object.values(entries || {})
+  const rows = values.map(entry => entry ? {
     status: reportStatus(entry.report, { error: entry.error }),
+    reason: statusReason(reportStatus(entry.report, { error: entry.error }), entry),
     checkedAt: reportTime(entry.report)
-  }))
+  } : { status: 'not_checked' })
+  const done = rows.filter(row => row.status !== 'not_checked').length
+  while (done && rows.length < expected) rows.push({ status: 'not_checked' })
   const summary = summarizeChecks(rows)
-  return { status: summary.status, checkedAt: summary.lastChecked }
+  return { status: summary.status, checkedAt: summary.lastChecked,
+    ...(needsRetry(summary.status) ? { reason: rows.find(row => needsRetry(row.status))?.reason } : {}),
+    ...(summary.status === 'started' ? { detail: done + ' of ' + rows.length + ' checked' } : {}) }
 }

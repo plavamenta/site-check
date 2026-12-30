@@ -22,7 +22,7 @@ from services.server_side.http_client import (
 from services.server_side.document_connection import connect_document
 
 
-HTML_LIMIT = 512 * 1024
+HTML_LIMIT = 1024 * 1024  # large real pages (github.com) exceed 512 KiB
 ROBOTS_LIMIT = 512 * 1024
 MAX_REFERENCES = 30
 MAX_REDIRECTS = 3
