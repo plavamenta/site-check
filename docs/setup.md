@@ -1,0 +1,187 @@
+# Setup and development
+
+[← README](../README.md)
+
+## Getting started
+
+The commands below are intended for Linux (Ubuntu), the development environment used for this project.
+
+### Prerequisites
+
+- Git.
+- Python 3.14 with virtual environment and pip support (the version used during development).
+- Node.js 22.12 or later with npm. See the [Vite requirements](https://vite.dev/guide/).
+- [Subfinder](https://github.com/projectdiscovery/subfinder) for subdomain discovery.
+- Internet access for DNS lookups, HTTPS observations, and external API queries.
+- API keys for the third-party services you want to use.
+
+Crawlee and BeautifulSoup are installed through the backend requirements. Playwright and browser binaries are not needed for the current HTML discovery implementation.
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/plavamenta/site-check.git
+cd site-check
+```
+
+### 2. Set up the backend
+
+```bash
+cd backend
+python3.14 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+python -m pip check
+```
+
+If your Python 3.14 interpreter is named `python3`, use that command to create the virtual environment instead. Check the version with `python3 --version` first.
+
+Create a local environment file from the committed template:
+
+```bash
+cp -n .env.example .env
+chmod 600 .env
+```
+
+Edit `backend/.env` with your own credentials. Do not put secrets in frontend code, commit them to Git, or include them in screenshots or shared logs.
+
+| Environment variable | Provider | Used by |
+| --- | --- | --- |
+| `IPINFO_TOKEN` | [IPinfo](https://ipinfo.io/) | IP location, ASN, and hosting information |
+| `VIRUSTOTAL_API_KEY` | [VirusTotal](https://www.virustotal.com/) | Domain/URL/IP/hash reputation, reverse IP lookups and historical DNS resolutions |
+| `PROXYCHECK_API_KEY` | [ProxyCheck](https://proxycheck.io/) | IP privacy and proxy/VPN indicators |
+| `ABUSEIPDB_API_KEY` | [AbuseIPDB](https://www.abuseipdb.com/) | IP abuse reputation |
+| `URLHAUS_API_KEY` | [URLhaus](https://urlhaus.abuse.ch/) | Malware-related URL reputation |
+| `URLSCAN_API_KEY` | [urlscan.io](https://urlscan.io/) | Search for existing public scan reports |
+| `THREATFOX_API_KEY` | [ThreatFox](https://threatfox.abuse.ch/api/) | Exact-match IOC searches for the target hostname or selected public IP |
+
+Leave unused keys empty. The app can still start, but features depending on a missing key or an unavailable external service may return an error or no data. Provider quotas and account permissions affect which results are available. Running a lookup may share the queried domain, IP, or URL with the relevant provider.
+
+### 3. Install and configure Subfinder
+
+Download the Linux binary for your architecture from the [official Subfinder releases](https://github.com/projectdiscovery/subfinder/releases), extract the archive, and install the extracted executable in a directory on your PATH. For example, from the directory containing the extracted `subfinder` binary:
+
+```bash
+mkdir -p "$HOME/.local/bin"
+install -m 0755 subfinder "$HOME/.local/bin/subfinder"
+export PATH="$HOME/.local/bin:$PATH"
+subfinder -version
+```
+
+To make that PATH change permanent, add the `export PATH` line to your shell startup file (for Bash, `~/.bashrc`).
+
+Alternatively, if you have a supported recent Go installation:
+
+```bash
+go install -v github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest
+export PATH="$HOME/go/bin:$PATH"
+subfinder -version
+```
+
+SiteCheck looks for the executable on PATH, falling back to `~/.local/bin/subfinder`.
+
+Run Subfinder to inspect the available sources and initialize its configuration:
+
+```bash
+subfinder -ls
+```
+
+SiteCheck passes this provider configuration path explicitly:
+
+```text
+~/.config/subfinder/provider-config.yaml
+```
+
+If the file was not created, make a minimal empty YAML configuration without overwriting an existing file:
+
+```bash
+mkdir -p "$HOME/.config/subfinder"
+if [ ! -f "$HOME/.config/subfinder/provider-config.yaml" ]; then
+  printf '{}\n' > "$HOME/.config/subfinder/provider-config.yaml"
+fi
+chmod 600 "$HOME/.config/subfinder/provider-config.yaml"
+```
+
+Edit that file to enable providers you have credentials for. For example, the following YAML illustrates the list format for two providers:
+
+```yaml
+virustotal:
+  - "REPLACE_WITH_YOUR_VIRUSTOTAL_API_KEY"
+securitytrails: []
+```
+
+Replace the placeholder with a valid key before use, or set the provider to an empty list if you do not have one. Preserve other existing provider entries. Providers without credentials may be skipped; you do not need keys for every source.
+
+The Subfinder provider configuration is **separate** from `backend/.env`. If you want VirusTotal results from both SiteCheck's direct integration and Subfinder, configure the appropriate key in both places. Be aware of their shared provider quota if using the same account.
+
+For more details, see the [official Subfinder installation and provider configuration guide](https://docs.projectdiscovery.io/opensource/subfinder/install).
+
+### 4. Set up the frontend
+
+From the repository root:
+
+```bash
+cd frontend
+npm ci
+```
+
+### 5. Run SiteCheck
+
+Start two terminals, each from the repository root.
+
+**Terminal 1 — backend**
+
+```bash
+cd backend
+source .venv/bin/activate
+python -m uvicorn main:app --reload
+```
+
+**Terminal 2 — frontend**
+
+```bash
+cd frontend
+npm run dev
+```
+
+Open **http://localhost:5173/** in your browser and enter a domain or URL.
+
+The default backend address is `http://127.0.0.1:8000`. The interactive API schema is at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs).
+
+To check that the backend is responding:
+
+```bash
+curl -sS http://127.0.0.1:8000/api/status
+```
+
+If port 8000 or 5173 is already in use, stop the previous development server before launching another one. Keep the backend and frontend proxy ports consistent.
+
+## Development
+
+### Frontend checks
+
+From `frontend/`:
+
+```bash
+npm test
+npm run lint
+npm run build
+```
+
+The production frontend build is written to `frontend/dist/`. A production deployment requires a suitable API routing configuration; the Vite development server is not intended for production hosting.
+
+### Backend checks
+
+From `backend/` with the virtual environment active:
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pip check
+python -m pytest tests/ -q
+python -c "from main import app; print('Backend OK')"
+```
+
+Regression tests exercise network validation, error handling, redirect handling, header analysis, discovery, client-side analysis, and related logic. External network operations are mocked where appropriate.
+
+The GitHub Actions CI workflow runs backend dependency checks and pytest, and frontend unit tests, lint and production build checks. These checks complement, but do not replace, security review.

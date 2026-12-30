@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router'
 import Home from './pages/Home'
 import Dashboard from './pages/Dashboard'
 import LazySection from './components/shared/LazySection'
+import NotFound from './pages/NotFound'
 
 // A separate module per analysis tab. Keep the navigation shell and Home
 // eager; each tab's first render requests only its own code and dependencies.
@@ -16,6 +17,7 @@ const Reputation = lazy(() => import('./pages/Reputation'))
 const ServerSide = lazy(() => import('./pages/ServerSide'))
 const ClientSide = lazy(() => import('./pages/ClientSide'))
 const ThreatHunting = lazy(() => import('./pages/ThreatHunting'))
+const SampleReport = lazy(() => import('./pages/SampleReport'))
 
 function section(Page) {
   return <LazySection><Page /></LazySection>
@@ -25,6 +27,7 @@ export default function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
+      <Route path="/sample" element={section(SampleReport)} />
 
       <Route path="/scan/:domain" element={<Dashboard />}>
         <Route index element={<Navigate to="summary" replace />} />
@@ -40,7 +43,7 @@ export default function AppRoutes() {
         <Route path="threat-hunting" element={section(ThreatHunting)} />
       </Route>
 
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   )
 }

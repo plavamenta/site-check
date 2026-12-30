@@ -24,6 +24,7 @@ import ResponsePolicies from '../components/server-side/ResponsePolicies'
 import { InformationDisclosure, ProtocolAndHSTS } from '../components/server-side/ResponseInsights'
 import { PublicDocuments, TLSCapabilities } from '../components/server-side/AdditionalChecks'
 import { validateTargetURL } from '../hooks/useServerSecurity'
+import { cookieOutcome } from '../utils/cookieOutcome'
 
 function ServerSideDashboard({ domain }) {
   const {
@@ -139,6 +140,7 @@ function ServerSideDashboard({ domain }) {
       <ServerSidePanel
         title="Cookie Security"
         accent="cookies"
+        outcome={cookieOutcome(currentResult?.cookie_security)}
         expanded={expandedPanels.cookies}
         onToggle={() => togglePanel('cookies')}
       >

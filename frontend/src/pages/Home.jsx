@@ -1,7 +1,7 @@
 import { setCollectedInvestigation } from '../utils/collectedEvidence'
 import { clearReportRequests } from '../utils/reportRequestCache'
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { parseAnalysisTarget, omittedURLNotice } from '../utils/analysisTarget'
 import { clearInventorySession } from '../utils/inventorySession'
 
@@ -88,6 +88,7 @@ function Home() {
             <p className="eh-scope-note">
               Lookups may send the target to external intelligence providers; some checks contact the target directly. 
             </p>
+            <p className="eh-links"><Link to="/sample">View a sample report</Link><span className="eh-hint">Recorded data, nothing is sent.</span></p>
           </div>
         </section>
 

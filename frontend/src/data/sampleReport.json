@@ -1,0 +1,2697 @@
+{
+ "sample": {
+  "recorded_at": "2026-12-30T13:10:13.298Z",
+  "not_included": [
+   "Certificate Transparency",
+   "DNS history"
+  ]
+ },
+ "schema_version": 1,
+ "target": "github.com",
+ "target_url": "https://github.com/",
+ "investigation_scope": "github.com",
+ "subdomain_limit": 15,
+ "dns_check_limit": 15,
+ "ip_choice": {},
+ "generated_at": "2026-12-30T13:10:13.298Z",
+ "cancelled": false,
+ "results": [
+  {
+   "key": "general:registration",
+   "tab": "general",
+   "label": "Domain registration",
+   "status": "ok",
+   "target": "github.com",
+   "source": "DNS / RDAP / WHOIS / TLS / IPinfo",
+   "checked_at": "2026-12-30T13:09:43.230948Z",
+   "cached": false,
+   "reused": false,
+   "provider_status": "ok",
+   "warnings": [],
+   "error": null,
+   "data": {
+    "registration": {
+     "registered_domain": "github.com",
+     "registrar": "MarkMonitor Inc.",
+     "registration_date": "2007-10-09T18:20:50Z",
+     "expiration_date": "2028-10-09T18:20:50Z",
+     "last_updated": "2026-09-07T09:22:52Z",
+     "domain_age": 19.22,
+     "domain_status": [
+      "client delete prohibited",
+      "client transfer prohibited",
+      "client update prohibited"
+     ],
+     "registration_source": "RDAP",
+     "rdap_server": "https://rdap.verisign.com/com/v1",
+     "error": null
+    }
+   }
+  },
+  {
+   "key": "general:tls",
+   "tab": "general",
+   "label": "TLS certificates",
+   "status": "ok",
+   "target": "github.com",
+   "source": "DNS / RDAP / WHOIS / TLS / IPinfo",
+   "checked_at": "2026-12-30T13:09:43.230948Z",
+   "cached": false,
+   "reused": false,
+   "provider_status": "ok",
+   "warnings": [],
+   "error": null,
+   "data": {
+    "endpoints": [
+     {
+      "ip": "140.82.121.4",
+      "ip_version": 4,
+      "sources": [
+       "Cloudflare"
+      ],
+      "ssl": {
+       "status": "Valid",
+       "valid": true,
+       "certificate_present": true,
+       "connected_ip": "140.82.121.4",
+       "subject": "github.com",
+       "subject_dn": "CN=github.com",
+       "issuer": "Let's Encrypt",
+       "issuer_dn": "CN=YE2,O=Let's Encrypt,C=US",
+       "valid_from": "2026-12-27T23:42:10+00:00",
+       "expiration_date": "2027-03-27T23:42:09+00:00",
+       "days_remaining": 87,
+       "expired": false,
+       "not_yet_valid": false,
+       "self_issued": false,
+       "alternative_names": [
+        "github.com",
+        "www.github.com"
+       ],
+       "serial_number": "569B07CA1BB03348820B56CBCB3C23C687F",
+       "signature_algorithm": "1.2.840.10045.4.3.3",
+       "fingerprint_sha256": "2d:57:6e:b2:c5:39:4b:d7:b3:ea:d4:d1:01:be:a4:70:3b:fe:20:77:99:18:16:40:b9:51:27:52:70:f0:fb:22",
+       "tls_version": "TLSv1.3",
+       "cipher": "TLS_AES_128_GCM_SHA256",
+       "metadata_verified": true,
+       "metadata_error": null,
+       "verification_code": null,
+       "verification_reason": null,
+       "verification_error": null,
+       "error": null
+      }
+     },
+     {
+      "ip": "140.82.121.3",
+      "ip_version": 4,
+      "sources": [
+       "Google",
+       "OpenDNS",
+       "System DNS"
+      ],
+      "ssl": {
+       "status": "Valid",
+       "valid": true,
+       "certificate_present": true,
+       "connected_ip": "140.82.121.3",
+       "subject": "github.com",
+       "subject_dn": "CN=github.com",
+       "issuer": "Let's Encrypt",
+       "issuer_dn": "CN=YE2,O=Let's Encrypt,C=US",
+       "valid_from": "2026-12-27T23:42:10+00:00",
+       "expiration_date": "2027-03-27T23:42:09+00:00",
+       "days_remaining": 87,
+       "expired": false,
+       "not_yet_valid": false,
+       "self_issued": false,
+       "alternative_names": [
+        "github.com",
+        "www.github.com"
+       ],
+       "serial_number": "569B07CA1BB03348820B56CBCB3C23C687F",
+       "signature_algorithm": "1.2.840.10045.4.3.3",
+       "fingerprint_sha256": "2d:57:6e:b2:c5:39:4b:d7:b3:ea:d4:d1:01:be:a4:70:3b:fe:20:77:99:18:16:40:b9:51:27:52:70:f0:fb:22",
+       "tls_version": "TLSv1.3",
+       "cipher": "TLS_AES_128_GCM_SHA256",
+       "metadata_verified": true,
+       "metadata_error": null,
+       "verification_code": null,
+       "verification_reason": null,
+       "verification_error": null,
+       "error": null
+      }
+     },
+     {
+      "ip": "20.250.119.67",
+      "ip_version": 4,
+      "sources": [
+       "Quad9"
+      ],
+      "ssl": {
+       "status": "Valid",
+       "valid": true,
+       "certificate_present": true,
+       "connected_ip": "20.250.119.67",
+       "subject": "github.com",
+       "subject_dn": "CN=github.com",
+       "issuer": "Let's Encrypt",
+       "issuer_dn": "CN=YE2,O=Let's Encrypt,C=US",
+       "valid_from": "2026-12-27T23:42:10+00:00",
+       "expiration_date": "2027-03-27T23:42:09+00:00",
+       "days_remaining": 87,
+       "expired": false,
+       "not_yet_valid": false,
+       "self_issued": false,
+       "alternative_names": [
+        "github.com",
+        "www.github.com"
+       ],
+       "serial_number": "569B07CA1BB03348820B56CBCB3C23C687F",
+       "signature_algorithm": "1.2.840.10045.4.3.3",
+       "fingerprint_sha256": "2d:57:6e:b2:c5:39:4b:d7:b3:ea:d4:d1:01:be:a4:70:3b:fe:20:77:99:18:16:40:b9:51:27:52:70:f0:fb:22",
+       "tls_version": "TLSv1.3",
+       "cipher": "TLS_AES_128_GCM_SHA256",
+       "metadata_verified": true,
+       "metadata_error": null,
+       "verification_code": null,
+       "verification_reason": null,
+       "verification_error": null,
+       "error": null
+      }
+     }
+    ]
+   }
+  },
+  {
+   "key": "general:dns-comparison",
+   "tab": "general",
+   "label": "DNS resolver comparison",
+   "status": "ok",
+   "target": "github.com",
+   "source": "Multi-resolver DNS",
+   "checked_at": "2026-12-30T13:09:42.739437Z",
+   "cached": false,
+   "reused": false,
+   "provider_status": "ok",
+   "warnings": [],
+   "error": null,
+   "data": {
+    "domain": "github.com",
+    "resolvers": [
+     {
+      "resolver": "Cloudflare",
+      "server": "1.1.1.1",
+      "ipv4": [
+       "140.82.121.4"
+      ],
+      "ipv6": [],
+      "errors": {},
+      "response_time": 75.02
+     },
+     {
+      "resolver": "Google",
+      "server": "8.8.8.8",
+      "ipv4": [
+       "140.82.121.3"
+      ],
+      "ipv6": [],
+      "errors": {},
+      "response_time": 75.29
+     },
+     {
+      "resolver": "Quad9",
+      "server": "9.9.9.9",
+      "ipv4": [
+       "20.250.119.67"
+      ],
+      "ipv6": [],
+      "errors": {},
+      "response_time": 89.03
+     },
+     {
+      "resolver": "OpenDNS",
+      "server": "208.67.222.222",
+      "ipv4": [
+       "140.82.121.3"
+      ],
+      "ipv6": [],
+      "errors": {},
+      "response_time": 113.09
+     },
+     {
+      "resolver": "System DNS",
+      "server": "System resolver",
+      "ipv4": [
+       "140.82.121.3"
+      ],
+      "ipv6": [],
+      "errors": {},
+      "response_time": 57.78
+     }
+    ],
+    "unique_ipv4": [
+     "140.82.121.3",
+     "140.82.121.4",
+     "20.250.119.67"
+    ],
+    "unique_ipv6": [],
+    "different_responses": true
+   }
+  },
+  {
+   "key": "general:dns",
+   "tab": "general",
+   "label": "DNS records",
+   "status": "ok",
+   "target": "github.com",
+   "source": "Cloudflare",
+   "checked_at": "2026-12-30T13:09:42.848283Z",
+   "cached": false,
+   "reused": false,
+   "provider_status": "ok",
+   "warnings": [],
+   "error": null,
+   "data": {
+    "resolver_name": "Cloudflare",
+    "records": [
+     {
+      "type": "A",
+      "name": "github.com.",
+      "values": [
+       "140.82.121.4"
+      ],
+      "ttl": 57,
+      "status": "Resolved",
+      "error": null
+     },
+     {
+      "type": "AAAA",
+      "name": "github.com",
+      "values": [],
+      "ttl": null,
+      "status": "No records",
+      "error": null
+     },
+     {
+      "type": "MX",
+      "name": "github.com.",
+      "values": [
+       "0 github-com.mail.protection.outlook.com."
+      ],
+      "ttl": 300,
+      "status": "Resolved",
+      "error": null
+     },
+     {
+      "type": "NS",
+      "name": "github.com.",
+      "values": [
+       "dns1.p08.nsone.net.",
+       "dns2.p08.nsone.net.",
+       "dns3.p08.nsone.net.",
+       "dns4.p08.nsone.net.",
+       "ns-1283.awsdns-32.org.",
+       "ns-1707.awsdns-21.co.uk.",
+       "ns-421.awsdns-52.com.",
+       "ns-520.awsdns-01.net."
+      ],
+      "ttl": 3417,
+      "status": "Resolved",
+      "error": null
+     },
+     {
+      "type": "TXT",
+      "name": "github.com.",
+      "values": [
+       "\"00Dd0000000hHE0=1TBKg000000TN2r\"",
+       "\"MS=6BF03E6AF5CB689E315FB6199603BABF2C88D805\"",
+       "\"MS=ms44452932\"",
+       "\"MS=ms58704441\"",
+       "\"TAILSCALE-xOzoDvFUzZr5YYVCQFuD\"",
+       "\"adobe-idp-site-verification=b92c9e999aef825edc36e0a3d847d2dbad5b2fc0e05c79ddd7a16139b48ecf4b\"",
+       "\"anthropic-domain-verification-4az7qn=if8YWuRRqwLycGJDooumzHtxm\"",
+       "\"apple-domain-verification=RyQhdzTl6Z6x8ZP4\"",
+       "\"atlassian-domain-verification=jjgw98AKv2aeoYFxiL/VFaoyPkn3undEssTRuMg6C/3Fp/iqhkV4HVV7WjYlVeF8\"",
+       "\"calendly-site-verification=at0DQARi7IZvJtXQAWhMqpmIzpvoBNF7aam5VKKxP\"",
+       "\"cursor-domain-verification-gtfwmt=1rfLOtiTngX5QSxD5HvNKTvm3\"",
+       "\"docusign=087098e3-3d46-47b7-9b4e-8a23028154cd\"",
+       "\"facebook-domain-verification=39xu4jzl7roi7x0n93ldkxjiaarx50\"",
+       "\"google-site-verification=82Le34Flgtd15ojYhHlGF_6g72muSjamlMVThBOJpks\"",
+       "\"google-site-verification=UTM-3akMgubp6tQtgEuAkYNYLyYAvpTnnSrDMWoDR3o\"",
+       "\"jamf-site-verification=XtaPNIYghF_e_xRDI8CjgQ\"",
+       "\"krisp-domain-verification=ZlyiK7XLhnaoUQb2hpak1PLY7dFkl1WE\"",
+       "\"loom-site-verification=f3787154f1154b7880e720a511ea664d\"",
+       "\"miro-verification=d2e174fdb00c71e0bcf58f8e58c3da2dd80dcfa9\"",
+       "\"openai-domain-verification=dv-3nh33eQwdkotMIAzLrIDVZo1\"",
+       "\"serval-domain-verification-ydryhj=qbkiEakpwEpTvHh5fIiCqtaue\"",
+       "\"shopify-verification-code=t1YPwcmvnxZyBycaCpk1MPyWoFs72o\"",
+       "\"stripe-verification=f88ef17321660a01bab1660454192e014defa29ba7b8de9633c69d6b4912217f\"",
+       "\"v=spf1 ip4:192.30.252.0/22 ip4:172.170.10.240/28 ip4:40.78.162.192/28 ip4:172.170.3.48/28 include:spf.protection.outlook.com include:_netblocks.google.com include:_netblocks2.google.com include:mail.zendesk.com include:_spf.salesforce.com include:servers.\" \"mcsv.net include:mktomail.com include:sendgrid.net ip4:62.253.227.114 ip4:166.78.69.169 ip4:166.78.69.170 ip4:166.78.71.131 ~all\""
+      ],
+      "ttl": 300,
+      "status": "Resolved",
+      "error": null
+     },
+     {
+      "type": "CNAME",
+      "name": "github.com",
+      "values": [],
+      "ttl": null,
+      "status": "No records",
+      "error": null
+     },
+     {
+      "type": "CAA",
+      "name": "github.com.",
+      "values": [
+       "0 issue \"digicert.com\"",
+       "0 issue \"globalsign.com\"",
+       "0 issue \"letsencrypt.org\"",
+       "0 issue \"sectigo.com\"",
+       "0 issuewild \"digicert.com\"",
+       "0 issuewild \"letsencrypt.org\"",
+       "0 issuewild \"sectigo.com\""
+      ],
+      "ttl": 3600,
+      "status": "Resolved",
+      "error": null
+     },
+     {
+      "type": "SOA",
+      "name": "github.com.",
+      "values": [
+       "dns1.p08.nsone.net. hostmaster.nsone.net. 1656468023 43200 7200 1209600 3600"
+      ],
+      "ttl": 1818,
+      "status": "Resolved",
+      "error": null
+     }
+    ]
+   }
+  },
+  {
+   "key": "general:dns-security",
+   "tab": "general",
+   "label": "DNS security",
+   "status": "ok",
+   "target": "github.com",
+   "source": "Google Public DNS (DoH)",
+   "checked_at": "2026-12-30T13:09:43.478421Z",
+   "cached": false,
+   "reused": false,
+   "provider_status": "ok",
+   "warnings": [],
+   "error": null,
+   "data": {
+    "dnssec": {
+     "status": "No DS observed",
+     "authenticated": false,
+     "ds_records": [],
+     "error": null
+    },
+    "spf": {
+     "status": "Present",
+     "records": [
+      "v=spf1 ip4:192.30.252.0/22 ip4:172.170.10.240/28 ip4:40.78.162.192/28 ip4:172.170.3.48/28 include:spf.protection.outlook.com include:_netblocks.google.com include:_netblocks2.google.com include:mail.zendesk.com include:_spf.salesforce.com include:servers.mcsv.net include:mktomail.com include:sendgrid.net ip4:62.253.227.114 ip4:166.78.69.169 ip4:166.78.69.170 ip4:166.78.71.131 ~all"
+     ],
+     "policy": "Soft Fail",
+     "error": null
+    },
+    "dmarc": {
+     "status": "Quarantine",
+     "records": [
+      "v=DMARC1; p=quarantine; sp=reject; pct=100; rua=mailto:dmarc@github.com; ruf=mailto:dmarc@github.com; fo=1"
+     ],
+     "policy": "quarantine",
+     "subdomain_policy": "reject",
+     "error": null
+    },
+    "dkim": {
+     "status": "Not verified",
+     "selector": null,
+     "records": [],
+     "error": null
+    },
+    "caa": {
+     "status": "Present",
+     "records": [
+      "0 issuewild \"digicert.com\"",
+      "0 issue \"digicert.com\"",
+      "0 issue \"sectigo.com\"",
+      "0 issue \"globalsign.com\"",
+      "0 issuewild \"sectigo.com\"",
+      "0 issuewild \"letsencrypt.org\"",
+      "0 issue \"letsencrypt.org\""
+     ],
+     "record_domain": "github.com",
+     "error": null
+    },
+    "mx": {
+     "status": "MX records present",
+     "records": [
+      "0 github-com.mail.protection.outlook.com."
+     ],
+     "error": null
+    }
+   }
+  },
+  {
+   "key": "server-side:headers",
+   "tab": "server-side",
+   "label": "Security headers, cookies & CSP",
+   "status": "ok",
+   "target": "https://github.com/",
+   "source": "HTTP response",
+   "checked_at": "2026-12-30T13:09:43.520841Z",
+   "cached": false,
+   "reused": false,
+   "provider_status": "ok",
+   "warnings": [],
+   "error": null,
+   "data": {
+    "http_status": 200,
+    "response_scheme": "https",
+    "requested_path": "/",
+    "requested_scheme": "https",
+    "url": "https://github.com/",
+    "connected_ip": "140.82.121.3",
+    "access_status": "Response received",
+    "is_redirect": false,
+    "summary": {
+     "present": 4,
+     "missing": 1,
+     "review": 1,
+     "covered": 0
+    },
+    "analysis_warning": null,
+    "security_headers": [
+     {
+      "name": "Content-Security-Policy",
+      "status": "Review required",
+      "assessment": "Selected policy checks require review.",
+      "description": "Restricts permitted content sources.",
+      "findings": [
+       {
+        "code": "csp_unsafe_inline_style",
+        "title": "CSP permits unsafe-inline styles",
+        "detail": "The applicable style policy allows unrestricted inline CSS.",
+        "recommendation": "Prefer nonces, hashes or external styles where appropriate.",
+        "severity": "info"
+       }
+      ],
+      "policies": [
+       {
+        "mode": "enforce",
+        "header_present": true,
+        "policy_count": 1,
+        "duplicate_directives": false,
+        "policies": [
+         {
+          "directives": [
+           {
+            "directive": "default-src",
+            "effective_directive": "default-src",
+            "state": "deny_all",
+            "sources": [
+             "'none'"
+            ],
+            "sources_truncated": false,
+            "detail": "Fallback for fetch directives. Empty list or 'none' denies matching sources."
+           },
+           {
+            "directive": "script-src",
+            "effective_directive": "script-src",
+            "state": "source_list",
+            "sources": [
+             "github.githubassets.com",
+             "'[nonce/hash redacted]'"
+            ],
+            "sources_truncated": false,
+            "detail": "JavaScript sources; element and attribute overrides may apply. Nonce/hash syntax observed; quality and usage not verified."
+           },
+           {
+            "directive": "script-src-elem",
+            "effective_directive": "script-src",
+            "state": "source_list",
+            "sources": [
+             "github.githubassets.com",
+             "'[nonce/hash redacted]'"
+            ],
+            "sources_truncated": false,
+            "detail": "Script elements. Nonce/hash syntax observed; quality and usage not verified."
+           },
+           {
+            "directive": "script-src-attr",
+            "effective_directive": "script-src",
+            "state": "source_list",
+            "sources": [
+             "github.githubassets.com",
+             "'[nonce/hash redacted]'"
+            ],
+            "sources_truncated": false,
+            "detail": "Inline event handlers. Nonce/hash syntax observed; quality and usage not verified."
+           },
+           {
+            "directive": "object-src",
+            "effective_directive": "default-src",
+            "state": "deny_all",
+            "sources": [
+             "'none'"
+            ],
+            "sources_truncated": false,
+            "detail": "Object and embed resources. Empty list or 'none' denies matching sources."
+           },
+           {
+            "directive": "frame-ancestors",
+            "effective_directive": "frame-ancestors",
+            "state": "deny_all",
+            "sources": [
+             "'none'"
+            ],
+            "sources_truncated": false,
+            "detail": "Origins allowed to embed this document. Empty list or 'none' denies matching sources."
+           },
+           {
+            "directive": "base-uri",
+            "effective_directive": "base-uri",
+            "state": "source_list",
+            "sources": [
+             "'self'"
+            ],
+            "sources_truncated": false,
+            "detail": "Allowed document base URLs."
+           },
+           {
+            "directive": "form-action",
+            "effective_directive": "form-action",
+            "state": "source_list",
+            "sources": [
+             "'self'",
+             "github.com",
+             "gist.github.com",
+             "copilot-workspace.githubnext.com",
+             "objects-origin.githubusercontent.com"
+            ],
+            "sources_truncated": false,
+            "detail": "Allowed form submission destinations."
+           },
+           {
+            "directive": "connect-src",
+            "effective_directive": "connect-src",
+            "state": "source_list",
+            "sources": [
+             "'self'",
+             "uploads.github.com",
+             "www.githubstatus.com",
+             "collector.github.com",
+             "raw.githubusercontent.com",
+             "api.github.com",
+             "github-cloud.s3.amazonaws.com",
+             "github-production-repository-file-5c1aeb.s3.amazonaws.com",
+             "github-production-upload-manifest-file-7fdce7.s3.amazonaws.com",
+             "github-production-user-asset-6210df.s3.amazonaws.com",
+             "*.rel.tunnels.api.visualstudio.com",
+             "wss://*.rel.tunnels.api.visualstudio.com/",
+             "github.githubassets.com",
+             "objects-origin.githubusercontent.com",
+             "copilot-proxy.githubusercontent.com",
+             "proxy.individual.githubcopilot.com",
+             "proxy.business.githubcopilot.com",
+             "proxy.enterprise.githubcopilot.com",
+             "*.actions.githubusercontent.com",
+             "wss://*.actions.githubusercontent.com/",
+             "productionresultssa0.blob.core.windows.net",
+             "productionresultssa1.blob.core.windows.net",
+             "productionresultssa2.blob.core.windows.net",
+             "productionresultssa3.blob.core.windows.net",
+             "productionresultssa4.blob.core.windows.net",
+             "productionresultssa5.blob.core.windows.net",
+             "productionresultssa6.blob.core.windows.net",
+             "productionresultssa7.blob.core.windows.net",
+             "productionresultssa8.blob.core.windows.net",
+             "productionresultssa9.blob.core.windows.net",
+             "productionresultssa10.blob.core.windows.net",
+             "productionresultssa11.blob.core.windows.net",
+             "productionresultssa12.blob.core.windows.net",
+             "productionresultssa13.blob.core.windows.net",
+             "productionresultssa14.blob.core.windows.net",
+             "productionresultssa15.blob.core.windows.net",
+             "productionresultssa16.blob.core.windows.net",
+             "productionresultssa17.blob.core.windows.net",
+             "productionresultssa18.blob.core.windows.net",
+             "productionresultssa19.blob.core.windows.net",
+             "productionresultssa30.blob.core.windows.net",
+             "productionresultssa31.blob.core.windows.net",
+             "productionresultssa32.blob.core.windows.net",
+             "github-production-repository-image-32fea6.s3.amazonaws.com",
+             "github-production-release-asset-2e65be.s3.amazonaws.com",
+             "insights.github.com",
+             "wss://alive.github.com/",
+             "wss://alive-staging.github.com/",
+             "api.githubcopilot.com",
+             "api.individual.githubcopilot.com"
+            ],
+            "sources_truncated": true,
+            "detail": "Script connections, including fetch and WebSockets."
+           },
+           {
+            "directive": "frame-src",
+            "effective_directive": "frame-src",
+            "state": "source_list",
+            "sources": [
+             "viewscreen.githubusercontent.com",
+             "notebooks.githubusercontent.com",
+             "www.youtube-nocookie.com"
+            ],
+            "sources_truncated": false,
+            "detail": "Nested browsing contexts."
+           },
+           {
+            "directive": "img-src",
+            "effective_directive": "img-src",
+            "state": "review",
+            "sources": [
+             "'self'",
+             "data:",
+             "blob:",
+             "github.githubassets.com",
+             "media.githubusercontent.com",
+             "camo.githubusercontent.com",
+             "identicons.github.com",
+             "avatars.githubusercontent.com",
+             "private-avatars.githubusercontent.com",
+             "github-cloud.s3.amazonaws.com",
+             "objects.githubusercontent.com",
+             "release-assets.githubusercontent.com",
+             "secured-user-images.githubusercontent.com",
+             "user-images.githubusercontent.com",
+             "private-user-images.githubusercontent.com",
+             "opengraph.githubassets.com",
+             "repository-images.githubusercontent.com",
+             "marketplace-screenshots.githubusercontent.com",
+             "copilotprodattachments.blob.core.windows.net/github-production-copilot-attachments/",
+             "github-production-user-asset-6210df.s3.amazonaws.com",
+             "customer-stories-feed.github.com",
+             "spotlights-feed.github.com",
+             "explore-feed.github.com",
+             "*.googleusercontent.com",
+             "objects-origin.githubusercontent.com",
+             "*.githubusercontent.com",
+             "images.ctfassets.net/8aevphvgewt8/"
+            ],
+            "sources_truncated": false,
+            "detail": "Image resources. Broad scheme or wildcard source."
+           },
+           {
+            "directive": "style-src-elem",
+            "effective_directive": "style-src",
+            "state": "source_list",
+            "sources": [
+             "'unsafe-inline'",
+             "github.githubassets.com"
+            ],
+            "sources_truncated": false,
+            "detail": "Stylesheet elements."
+           },
+           {
+            "directive": "media-src",
+            "effective_directive": "media-src",
+            "state": "source_list",
+            "sources": [
+             "github.com",
+             "user-images.githubusercontent.com",
+             "secured-user-images.githubusercontent.com",
+             "private-user-images.githubusercontent.com",
+             "github-production-user-asset-6210df.s3.amazonaws.com",
+             "gist.github.com",
+             "github.githubassets.com",
+             "assets.ctfassets.net/8aevphvgewt8/",
+             "videos.ctfassets.net/8aevphvgewt8/"
+            ],
+            "sources_truncated": false,
+            "detail": "Audio and video resources."
+           },
+           {
+            "directive": "font-src",
+            "effective_directive": "font-src",
+            "state": "source_list",
+            "sources": [
+             "github.githubassets.com"
+            ],
+            "sources_truncated": false,
+            "detail": "Font resources."
+           }
+          ]
+         }
+        ],
+        "truncated": false
+       },
+       {
+        "mode": "report_only",
+        "header_present": false,
+        "policy_count": 0,
+        "duplicate_directives": false,
+        "policies": [],
+        "truncated": false
+       }
+      ]
+     },
+     {
+      "name": "Strict-Transport-Security",
+      "status": "Present",
+      "assessment": "max-age=31536000 seconds. Meets SiteCheck's one-year baseline; preload is assessed separately.",
+      "description": "Enforces HTTPS connections.",
+      "findings": []
+     },
+     {
+      "name": "X-Frame-Options",
+      "status": "Present",
+      "assessment": "Enforced frame-ancestors takes precedence over X-Frame-Options in modern browsers. CSP denies framing or restricts it to the same origin.",
+      "description": "Restricts iframe embedding.",
+      "findings": []
+     },
+     {
+      "name": "X-Content-Type-Options",
+      "status": "Present",
+      "assessment": null,
+      "description": "Prevents MIME-type sniffing.",
+      "findings": []
+     },
+     {
+      "name": "Referrer-Policy",
+      "status": "Present",
+      "assessment": "Effective policy: strict-origin-when-cross-origin. Earlier recognized values are fallbacks.",
+      "description": "Controls referrer information.",
+      "findings": []
+     },
+     {
+      "name": "Permissions-Policy",
+      "status": "Missing",
+      "assessment": null,
+      "description": "Controls access to browser features.",
+      "findings": []
+     }
+    ],
+    "cookies": [
+     {
+      "name": "_gh_sess",
+      "domain": "github.com",
+      "path": "/",
+      "status": "Protected attributes",
+      "secure": true,
+      "http_only": true,
+      "same_site": "Lax",
+      "expired": false,
+      "findings": [],
+      "recommendations": [],
+      "type": "Session",
+      "purpose": "Unknown",
+      "host_only": true,
+      "domain_matches_host": null,
+      "https_response": true,
+      "expires": null,
+      "max_age": null,
+      "invalid_expires": false,
+      "invalid_max_age": false,
+      "invalid_path": false,
+      "path_explicit_root": true,
+      "prefix": null,
+      "prefix_status": "Not applicable",
+      "prefix_requirements_missing": [],
+      "partitioned": false,
+      "expiry_source": "Session",
+      "duplicate_attributes": [],
+      "path_source": "Explicit"
+     },
+     {
+      "name": "_octo",
+      "domain": ".github.com",
+      "path": "/",
+      "status": "Review required",
+      "secure": true,
+      "http_only": false,
+      "same_site": "Lax",
+      "expired": false,
+      "findings": [
+       {
+        "severity": "review",
+        "message": "Cookie is accessible to JavaScript",
+        "recommendation": "Set HttpOnly for sensitive cookies that do not require script access."
+       },
+       {
+        "severity": "review",
+        "message": "Cookie declares a Domain attribute",
+        "recommendation": "Omit Domain unless sharing across subdomains is explicitly required."
+       }
+      ],
+      "recommendations": [
+       {
+        "severity": "review",
+        "message": "Enable HttpOnly for sensitive cookies that do not require JavaScript access."
+       },
+       {
+        "severity": "review",
+        "message": "Remove the Domain attribute if access from subdomains is not required."
+       }
+      ],
+      "type": "Persistent",
+      "purpose": "Unknown",
+      "host_only": false,
+      "domain_matches_host": true,
+      "https_response": true,
+      "expires": "2027-12-30T13:09:43+00:00",
+      "max_age": null,
+      "invalid_expires": false,
+      "invalid_max_age": false,
+      "invalid_path": false,
+      "path_explicit_root": true,
+      "prefix": null,
+      "prefix_status": "Not applicable",
+      "prefix_requirements_missing": [],
+      "partitioned": false,
+      "expiry_source": "Expires",
+      "duplicate_attributes": [],
+      "path_source": "Explicit"
+     },
+     {
+      "name": "logged_in",
+      "domain": ".github.com",
+      "path": "/",
+      "status": "Review required",
+      "secure": true,
+      "http_only": true,
+      "same_site": "Lax",
+      "expired": false,
+      "findings": [
+       {
+        "severity": "review",
+        "message": "Cookie declares a Domain attribute",
+        "recommendation": "Omit Domain unless sharing across subdomains is explicitly required."
+       }
+      ],
+      "recommendations": [
+       {
+        "severity": "review",
+        "message": "Remove the Domain attribute if access from subdomains is not required."
+       }
+      ],
+      "type": "Persistent",
+      "purpose": "Unknown",
+      "host_only": false,
+      "domain_matches_host": true,
+      "https_response": true,
+      "expires": "2027-12-30T13:09:43+00:00",
+      "max_age": null,
+      "invalid_expires": false,
+      "invalid_max_age": false,
+      "invalid_path": false,
+      "path_explicit_root": true,
+      "prefix": null,
+      "prefix_status": "Not applicable",
+      "prefix_requirements_missing": [],
+      "partitioned": false,
+      "expiry_source": "Expires",
+      "duplicate_attributes": [],
+      "path_source": "Explicit"
+     }
+    ],
+    "unparsed_count": 0,
+    "findings": [
+     {
+      "panel": "cookies",
+      "severity": "info",
+      "title": "Cookie declares a Domain attribute",
+      "evidence": "Cookie: _octo · .github.com",
+      "potentialImpact": "Eligible subdomains can share the cookie, extending its scope.",
+      "recommendation": "Omit Domain unless sharing across subdomains is explicitly required.",
+      "limitation": "Cookie purpose is inferred from its name. Browser acceptance, actual sensitivity and exploitability are not verified."
+     },
+     {
+      "panel": "cookies",
+      "severity": "info",
+      "title": "Cookie declares a Domain attribute",
+      "evidence": "Cookie: logged_in · .github.com",
+      "potentialImpact": "Eligible subdomains can share the cookie, extending its scope.",
+      "recommendation": "Omit Domain unless sharing across subdomains is explicitly required.",
+      "limitation": "Cookie purpose is inferred from its name. Browser acceptance, actual sensitivity and exploitability are not verified."
+     },
+     {
+      "panel": "cookies",
+      "severity": "info",
+      "title": "Cookie is accessible to JavaScript",
+      "evidence": "Cookie: _octo · .github.com",
+      "potentialImpact": "Scripts running in the cookie scope can access the cookie; sensitive tokens may be exposed if script execution is compromised.",
+      "recommendation": "Set HttpOnly for sensitive cookies that do not require script access.",
+      "limitation": "Cookie purpose is inferred from its name. Browser acceptance, actual sensitivity and exploitability are not verified."
+     },
+     {
+      "panel": "headers",
+      "severity": "info",
+      "title": "CSP permits unsafe-inline styles",
+      "evidence": "The applicable style policy allows unrestricted inline CSS.",
+      "potentialImpact": "The observed CSP may provide less restriction than intended for certain client-side content.",
+      "recommendation": "Prefer nonces, hashes or external styles where appropriate.",
+      "limitation": "Static CSP analysis does not verify browser execution or prove XSS."
+     },
+     {
+      "panel": "headers",
+      "severity": "info",
+      "title": "Missing Permissions-Policy",
+      "evidence": "Permissions-Policy was not observed in the sampled response.",
+      "potentialImpact": "Browser feature access may be broader than required.",
+      "recommendation": "Explicitly restrict unused sensitive features and approved embedding origins.",
+      "limitation": "Browser defaults and permission prompts still apply; no feature misuse was demonstrated."
+     }
+    ]
+   }
+  },
+  {
+   "key": "server-side:redirects",
+   "tab": "server-side",
+   "label": "HTTPS & redirects",
+   "status": "ok",
+   "target": "https://github.com/",
+   "source": "HTTP response",
+   "checked_at": "2026-12-30T13:09:43.520841Z",
+   "cached": false,
+   "reused": false,
+   "provider_status": "ok",
+   "warnings": [],
+   "error": null,
+   "data": {
+    "https_redirects": {
+     "http_available": true,
+     "https_available": true,
+     "http_to_https": true,
+     "https_downgrade": false,
+     "hostname_change": false,
+     "www_hostname_change": false,
+     "other_hostname_change": false,
+     "https_upgrade": true,
+     "redirect_loop": false,
+     "blocked_destination": false,
+     "redirect_count": 1,
+     "http": {
+      "chain": [
+       {
+        "url": "http://github.com/",
+        "status": 301,
+        "protocol": "HTTP",
+        "port": 80,
+        "connected_ip": "140.82.121.3",
+        "redirect_to": "https://github.com/"
+       },
+       {
+        "url": "https://github.com/",
+        "status": 200,
+        "protocol": "HTTPS",
+        "port": 443,
+        "connected_ip": "140.82.121.3",
+        "redirect_to": null
+       }
+      ],
+      "redirect_count": 1,
+      "redirects_observed": 1,
+      "max_redirects": 5,
+      "final_url": "https://github.com/",
+      "last_url": "https://github.com/",
+      "final_status": 200,
+      "completed": true,
+      "downgrade": false,
+      "hostname_change": false,
+      "www_hostname_change": false,
+      "other_hostname_change": false,
+      "https_upgrade": true,
+      "redirect_loop": false,
+      "blocked": false,
+      "blocked_ip": null,
+      "blocked_destination": null,
+      "findings": [
+       {
+        "type": "HTTPS upgrade",
+        "severity": "info",
+        "destination": "https://github.com/"
+       }
+      ],
+      "error": null
+     },
+     "https": {
+      "chain": [
+       {
+        "url": "https://github.com/",
+        "status": 200,
+        "protocol": "HTTPS",
+        "port": 443,
+        "connected_ip": "140.82.121.3",
+        "redirect_to": null
+       }
+      ],
+      "redirect_count": 0,
+      "redirects_observed": 0,
+      "max_redirects": 5,
+      "final_url": "https://github.com/",
+      "last_url": "https://github.com/",
+      "final_status": 200,
+      "completed": true,
+      "downgrade": false,
+      "hostname_change": false,
+      "www_hostname_change": false,
+      "other_hostname_change": false,
+      "https_upgrade": false,
+      "redirect_loop": false,
+      "blocked": false,
+      "blocked_ip": null,
+      "blocked_destination": null,
+      "findings": [],
+      "error": null
+     }
+    },
+    "findings": []
+   }
+  },
+  {
+   "key": "server-side:policies",
+   "tab": "server-side",
+   "label": "Cache-Control & cross-origin policies",
+   "status": "ok",
+   "target": "https://github.com/",
+   "source": "HTTP response",
+   "checked_at": "2026-12-30T13:09:43.520841Z",
+   "cached": false,
+   "reused": false,
+   "provider_status": "ok",
+   "warnings": [],
+   "error": null,
+   "data": {
+    "response_policies": {
+     "cache_control": {
+      "status": "observed",
+      "values": [
+       "max-age=0, private, must-revalidate"
+      ],
+      "directives": [
+       {
+        "name": "max-age",
+        "value": 0
+       },
+       {
+        "name": "private",
+        "value": null
+       },
+       {
+        "name": "must-revalidate",
+        "value": null
+       }
+      ],
+      "notes": [
+       "private disallows shared-cache storage; private caches may store the response.",
+       "Advertised freshness lifetime: 0 seconds.",
+       "Once stale, the response must be revalidated before reuse."
+      ],
+      "issues": [],
+      "set_cookie_observed": true,
+      "vary": [
+       "X-PJAX, X-PJAX-Container, Turbo-Visit, Turbo-Frame, X-Requested-With, X-GitHub-Client-Version, Accept-Language, Accept, Sec-Fetch-Site,Accept-Encoding, Accept, X-Requested-With"
+      ],
+      "age": [],
+      "expires": []
+     },
+     "cross_origin": [
+      {
+       "header": "Cross-Origin-Opener-Policy",
+       "mode": "enforce",
+       "values": [],
+       "policy": null,
+       "status": "not_observed",
+       "detail": "Not observed; absence is context-dependent."
+      },
+      {
+       "header": "Cross-Origin-Resource-Policy",
+       "mode": "enforce",
+       "values": [],
+       "policy": null,
+       "status": "not_observed",
+       "detail": "Not observed; absence is context-dependent."
+      },
+      {
+       "header": "Cross-Origin-Embedder-Policy",
+       "mode": "enforce",
+       "values": [],
+       "policy": null,
+       "status": "not_observed",
+       "detail": "Not observed; absence is context-dependent."
+      }
+     ],
+     "isolation_candidate": false
+    }
+   }
+  },
+  {
+   "key": "server-side:information",
+   "tab": "server-side",
+   "label": "Information disclosure & HTTP protocols",
+   "status": "ok",
+   "target": "https://github.com/",
+   "source": "HTTP response",
+   "checked_at": "2026-12-30T13:09:43.520841Z",
+   "cached": false,
+   "reused": false,
+   "provider_status": "ok",
+   "warnings": [],
+   "error": null,
+   "data": {
+    "response_insights": {
+     "information_disclosure": {
+      "technologies": []
+     },
+     "http_protocols": {
+      "status": "not_advertised",
+      "http2": "not_advertised",
+      "http3": "not_advertised",
+      "draft_http3": [],
+      "protocols": []
+     },
+     "hsts": {
+      "status": "observed",
+      "max_age": 31536000,
+      "include_subdomains": true,
+      "preload_directive": true,
+      "header_requirements_met": true
+     }
+    },
+    "findings": []
+   }
+  },
+  {
+   "key": "server-side:cors",
+   "tab": "server-side",
+   "label": "GET CORS",
+   "status": "ok",
+   "target": "https://github.com/",
+   "source": "CORS probes",
+   "checked_at": "2026-12-30T13:09:43.845031Z",
+   "cached": false,
+   "reused": false,
+   "provider_status": "ok",
+   "warnings": [],
+   "error": null,
+   "data": {
+    "status": "ok",
+    "probes": [
+     {
+      "origin": "https://sitecheck-a.invalid/",
+      "http_status": 200,
+      "status": "ok",
+      "origin_policy": "not_observed",
+      "credentials_advertised": false,
+      "vary_origin": false,
+      "allow_origin": [],
+      "allow_credentials": [],
+      "error": null,
+      "final_url": "https://github.com/",
+      "last_url": "https://github.com/",
+      "redirect_count": 0,
+      "redirects_observed": 0,
+      "redirect_chain": [
+       {
+        "url": "https://github.com/",
+        "http_status": 200,
+        "redirect_to": null
+       }
+      ],
+      "https_downgrade": false
+     },
+     {
+      "origin": "https://sitecheck-b.invalid/",
+      "http_status": 200,
+      "status": "ok",
+      "origin_policy": "not_observed",
+      "credentials_advertised": false,
+      "vary_origin": false,
+      "allow_origin": [],
+      "allow_credentials": [],
+      "error": null,
+      "final_url": "https://github.com/",
+      "last_url": "https://github.com/",
+      "redirect_count": 0,
+      "redirects_observed": 0,
+      "redirect_chain": [
+       {
+        "url": "https://github.com/",
+        "http_status": 200,
+        "redirect_to": null
+       }
+      ],
+      "https_downgrade": false
+     }
+    ],
+    "findings": []
+   }
+  },
+  {
+   "key": "server-side:preload",
+   "tab": "server-side",
+   "label": "HSTS preload",
+   "status": "ok",
+   "target": "github.com",
+   "source": "hstspreload.org",
+   "checked_at": "2026-12-30T13:09:43.782660Z",
+   "cached": false,
+   "reused": false,
+   "provider_status": "ok",
+   "warnings": [],
+   "error": null,
+   "data": {
+    "status": "preloaded",
+    "preloaded_domain": "github.com",
+    "domain": "github.com",
+    "error": null
+   }
+  },
+  {
+   "key": "server-side:documents",
+   "tab": "server-side",
+   "label": "Public web documents",
+   "status": "partial",
+   "target": "github.com",
+   "source": "HTTPS public documents",
+   "checked_at": "2026-12-30T13:09:44.203658Z",
+   "cached": false,
+   "reused": false,
+   "provider_status": "partial",
+   "warnings": [
+    "Some checks could not be completed. Review the available evidence."
+   ],
+   "error": null,
+   "data": {
+    "documents": [
+     {
+      "document": "security.txt",
+      "path": "/.well-known/security.txt",
+      "status": "present",
+      "chain": [
+       {
+        "url": "https://github.com/.well-known/security.txt",
+        "http_status": 200
+       }
+      ],
+      "content_type": "text/plain",
+      "details": {
+       "contacts": [
+        "https://hackerone.com/github"
+       ],
+       "expires": [
+        "2027-01-29T13:09:44z"
+       ],
+       "expiry_status": "current",
+       "policy": [
+        "https://bounty.github.com/"
+       ],
+       "canonical": [
+        "https://github.com/.well-known/security.txt"
+       ],
+       "preferred_languages": [
+        "en"
+       ]
+      }
+     },
+     {
+      "document": "robots.txt",
+      "path": "/robots.txt",
+      "status": "present",
+      "chain": [
+       {
+        "url": "https://github.com/robots.txt",
+        "http_status": 200
+       }
+      ],
+      "content_type": "text/plain",
+      "details": {
+       "counts": {
+        "user-agent": 16,
+        "allow": 34,
+        "disallow": 855,
+        "sitemap": 1
+       },
+       "samples": {
+        "sitemap": [
+         "https://github.com/sitemap_marketing.xml"
+        ],
+        "user-agent": [
+         "GPTBot",
+         "OAI-SearchBot",
+         "ChatGPT-User",
+         "ClaudeBot",
+         "Claude-SearchBot",
+         "Claude-User",
+         "PerplexityBot",
+         "Perplexity-User",
+         "Bytespider",
+         "AdsBot-Google"
+        ],
+        "allow": [
+         "/*?REDACTED",
+         "/marketplace/*?REDACTED",
+         "/marketplace/*?REDACTED",
+         "/enterprise/contact?REDACTED",
+         "/enterprise/contact/data-residency?REDACTED",
+         "/features/codespaces?REDACTED",
+         "/features/copilot/plans?REDACTED",
+         "/security/advanced-security/demo?REDACTED",
+         "/security/contact-sales?REDACTED",
+         "/security/plans?REDACTED"
+        ],
+        "disallow": [
+         "/account-login",
+         "/copilot/",
+         "/copilot/c/",
+         "/ekansa/Open-Context-Data",
+         "/ekansa/opencontext-*",
+         "/Explodingstuff/",
+         "/gist/",
+         "/search/advanced",
+         "/search$",
+         "/*/*/pulse_committer_data.json$"
+        ]
+       }
+      }
+     },
+     {
+      "document": "sitemap.xml",
+      "path": "/sitemap.xml",
+      "status": "unavailable",
+      "reason": "HTTP 406",
+      "chain": [
+       {
+        "url": "https://github.com/sitemap.xml",
+        "http_status": 406
+       }
+      ]
+     }
+    ],
+    "findings": []
+   }
+  },
+  {
+   "key": "server-side:tls",
+   "tab": "server-side",
+   "label": "TLS capabilities",
+   "status": "ok",
+   "target": "github.com",
+   "source": "TLS handshake",
+   "checked_at": "2026-12-30T13:09:44.210419Z",
+   "cached": false,
+   "reused": false,
+   "provider_status": "ok",
+   "warnings": [],
+   "error": null,
+   "data": {
+    "connected_ip": "140.82.121.3",
+    "port": 443,
+    "versions": [
+     {
+      "version": "TLS 1.0",
+      "status": "rejected",
+      "cipher": null,
+      "bits": null,
+      "reason": "Peer rejected the offered protocol version"
+     },
+     {
+      "version": "TLS 1.1",
+      "status": "rejected",
+      "cipher": null,
+      "bits": null,
+      "reason": "Peer rejected the offered protocol version"
+     },
+     {
+      "version": "TLS 1.2",
+      "status": "supported",
+      "cipher": "ECDHE-ECDSA-AES128-GCM-SHA256",
+      "bits": 128,
+      "negotiated_version": "TLSv1.2"
+     },
+     {
+      "version": "TLS 1.3",
+      "status": "supported",
+      "cipher": "TLS_AES_128_GCM_SHA256",
+      "bits": 128,
+      "negotiated_version": "TLSv1.3"
+     }
+    ],
+    "cipher_samples": [
+     {
+      "version": "TLS 1.2",
+      "status": "supported",
+      "cipher": "ECDHE-RSA-AES128-GCM-SHA256",
+      "bits": 128,
+      "offered_cipher": "ECDHE-RSA-AES128-GCM-SHA256",
+      "negotiated_version": "TLSv1.2"
+     },
+     {
+      "version": "TLS 1.2",
+      "status": "supported",
+      "cipher": "ECDHE-ECDSA-AES128-GCM-SHA256",
+      "bits": 128,
+      "offered_cipher": "ECDHE-ECDSA-AES128-GCM-SHA256",
+      "negotiated_version": "TLSv1.2"
+     },
+     {
+      "version": "TLS 1.2",
+      "status": "supported",
+      "cipher": "ECDHE-RSA-AES256-GCM-SHA384",
+      "bits": 256,
+      "offered_cipher": "ECDHE-RSA-AES256-GCM-SHA384",
+      "negotiated_version": "TLSv1.2"
+     },
+     {
+      "version": "TLS 1.2",
+      "status": "supported",
+      "cipher": "ECDHE-ECDSA-AES256-GCM-SHA384",
+      "bits": 256,
+      "offered_cipher": "ECDHE-ECDSA-AES256-GCM-SHA384",
+      "negotiated_version": "TLSv1.2"
+     }
+    ],
+    "status": "ok",
+    "findings": []
+   }
+  },
+  {
+   "key": "client-side:html",
+   "tab": "client-side",
+   "label": "Scripts, inline events & SRI",
+   "status": "ok",
+   "target": "https://github.com/",
+   "source": "Static HTML analysis",
+   "checked_at": "2026-12-30T13:09:44.884932Z",
+   "cached": false,
+   "reused": false,
+   "provider_status": "ok",
+   "warnings": [],
+   "error": null,
+   "data": {
+    "page_url": "https://github.com/",
+    "http_status": 200,
+    "final_protocol": "HTTPS",
+    "redirect_count": 0,
+    "https_downgrade": false,
+    "truncated": false,
+    "note": null,
+    "summary": {
+     "script_tags": 13,
+     "inline_scripts": 8,
+     "inline_js_tags": 0,
+     "event_handlers": 0,
+     "meta_refresh": 0,
+     "cross_origin_meta_refresh": 0,
+     "external_script_references": 5,
+     "cross_origin_scripts": 5,
+     "scripts_without_sri": 5,
+     "forms": 2,
+     "http_forms": 0,
+     "mixed_content_references": 0,
+     "external_hosts": 3,
+     "cross_origin_forms": 0,
+     "cross_origin_resource_references": 101,
+     "iframe_tags": 0,
+     "cross_origin_iframes": 0,
+     "dependencies": 97,
+     "library_hints": 0,
+     "tracking_services": 0,
+     "websocket_references": 0
+    },
+    "scripts": [
+     {
+      "kind": "inline",
+      "script_type": "other",
+      "url": null,
+      "hostname": null,
+      "scope": null,
+      "integrity": "not_applicable"
+     },
+     {
+      "kind": "inline",
+      "script_type": "other",
+      "url": null,
+      "hostname": null,
+      "scope": null,
+      "integrity": "not_applicable"
+     },
+     {
+      "kind": "external",
+      "script_type": "module",
+      "url": "https://github.githubassets.com/assets/high-contrast-cookie-9da5ef4cac650208.js",
+      "hostname": "github.githubassets.com",
+      "scope": "cross_origin",
+      "integrity": "not_declared"
+     },
+     {
+      "kind": "external",
+      "script_type": "module",
+      "url": "https://github.githubassets.com/assets/core-3f839e5e665edf91.js",
+      "hostname": "github.githubassets.com",
+      "scope": "cross_origin",
+      "integrity": "not_declared"
+     },
+     {
+      "kind": "external",
+      "script_type": "module",
+      "url": "https://github.githubassets.com/assets/marketing-essentials-b49762aaaee7ec96.js",
+      "hostname": "github.githubassets.com",
+      "scope": "cross_origin",
+      "integrity": "not_declared"
+     },
+     {
+      "kind": "external",
+      "script_type": "module",
+      "url": "https://github.githubassets.com/assets/landing-pages-99aa0b87d65af0de.js",
+      "hostname": "github.githubassets.com",
+      "scope": "cross_origin",
+      "integrity": "not_declared"
+     },
+     {
+      "kind": "inline",
+      "script_type": "other",
+      "url": null,
+      "hostname": null,
+      "scope": null,
+      "integrity": "not_applicable"
+     },
+     {
+      "kind": "inline",
+      "script_type": "other",
+      "url": null,
+      "hostname": null,
+      "scope": null,
+      "integrity": "not_applicable"
+     },
+     {
+      "kind": "external",
+      "script_type": "module",
+      "url": "https://github.githubassets.com/assets/global-banner-disable-cf67b20d60532012.js",
+      "hostname": "github.githubassets.com",
+      "scope": "cross_origin",
+      "integrity": "not_declared"
+     },
+     {
+      "kind": "inline",
+      "script_type": "other",
+      "url": null,
+      "hostname": null,
+      "scope": null,
+      "integrity": "not_applicable"
+     },
+     {
+      "kind": "inline",
+      "script_type": "other",
+      "url": null,
+      "hostname": null,
+      "scope": null,
+      "integrity": "not_applicable"
+     },
+     {
+      "kind": "inline",
+      "script_type": "other",
+      "url": null,
+      "hostname": null,
+      "scope": null,
+      "integrity": "not_applicable"
+     },
+     {
+      "kind": "inline",
+      "script_type": "other",
+      "url": null,
+      "hostname": null,
+      "scope": null,
+      "integrity": "not_applicable"
+     }
+    ],
+    "event_handlers": []
+   }
+  },
+  {
+   "key": "client-side:dependencies",
+   "tab": "client-side",
+   "label": "Third-party dependencies & library hints",
+   "status": "ok",
+   "target": "https://github.com/",
+   "source": "Static HTML analysis",
+   "checked_at": "2026-12-30T13:09:44.884932Z",
+   "cached": false,
+   "reused": false,
+   "provider_status": "ok",
+   "warnings": [],
+   "error": null,
+   "data": {
+    "page_url": "https://github.com/",
+    "http_status": 200,
+    "final_protocol": "HTTPS",
+    "redirect_count": 0,
+    "https_downgrade": false,
+    "truncated": false,
+    "note": null,
+    "dependencies": [
+     {
+      "url": "https://github.githubassets.com/assets/react-8fde0d8abb63d2b8.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/react-compiler-runtime-d8f000062e51da3a.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/scheduler-66f27a08480bb006.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/react-dom-374694ada842675b.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/react-dom-client-1601a12e3a58714f.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/react-is-18615a3d4ff485f6.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/react-jsx-runtime-eb919aca46a092ba.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/wp-runtime-5c62a9fb31c56a62.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/global-banner-disable-cf67b20d60532012.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/MonaSansVF-wdth-wght-opsz-7a868ff47c93bd97.woff2",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/light-8a97673f00e497fa.css",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/light_high_contrast-7a378cbb4cdfd17c.css",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/dark-501a487bcb1eb636.css",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/dark_high_contrast-a35cd2e5c78dec3e.css",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/primer-primitives-83ab4ca727f90dd3.css",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/primer-tailwind-compatible-09ca927096c4fa66.css",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/global-772ec94cbdca0037.css",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/github-ce3043acec3c407e.css",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/tailwind-d68648b235857863.css",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/marketing-73038bda23c6db42.css",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/home-464d6290d492c2ec.css",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/high-contrast-cookie-9da5ef4cac650208.js",
+      "hostname": "github.githubassets.com",
+      "tag": "script",
+      "attribute": "src",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/app-runtime-e9becb12d6cc28eb.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/react-core-276c90cc3fa2329f.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/96683-4e0d0bbb3a2d927d.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/core-3f839e5e665edf91.js",
+      "hostname": "github.githubassets.com",
+      "tag": "script",
+      "attribute": "src",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/app-runtime.ed000b05f7a16311.module.css",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/primer-react-css.504a90865dc6e2e0.module.css",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/react-core.909cf0d8da539007.module.css",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/marketing-essentials-b49762aaaee7ec96.js",
+      "hostname": "github.githubassets.com",
+      "tag": "script",
+      "attribute": "src",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/primer-react-d7f763767d32615b.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/28372-5cc59b5bc19930bb.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/94510-8cfee7ed4df0e5e6.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/11346-ad3dd5c1cc057853.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/98103-a2b32b9b0d92d28a.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/34948-193fdb8f30ea8a6b.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/79413-f286cb7d5f13d41b.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/26218-af041e71bee9623f.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/19315-5d1ddf39e80c0585.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/37473-d7232e6b1d7c8fed.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/42918-00a2155cebe06a4b.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/15915-c2912d46615dc492.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/10124-ce68ccf867760dee.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/40320-7e191c6bb8bb4808.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/55302-ef88c1d9a5fc1779.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/63720-de5596671e497842.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/16951-a9faa725924b207e.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/71387-be2ac9a399acce57.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/35013-35e679d56ea19a7f.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/84846-67854e688a49514b.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/landing-pages-99aa0b87d65af0de.js",
+      "hostname": "github.githubassets.com",
+      "tag": "script",
+      "attribute": "src",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/primer-react-brand-css.8a0eee65c81a9278.module.css",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_declared",
+      "references": 4
+     },
+     {
+      "url": "https://github.githubassets.com/assets/landing-pages.783afc253f30eafe.module.css",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/favicons/favicon.png",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/favicons/favicon.svg",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/74801-c14ad8f27267ca60.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/chunk-lazy-react-partial-keyboard-shortcuts-dialog-952c6fdaae9593e8.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/38963.3fa46f47cc7b4aee.module.css",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/chunk-lazy-react-partial-marketing-global-banner-a34f97abbb960e6d.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/37220.e71250c8215f72e9.module.css",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/global-banner-disable-cf67b20d60532012.js",
+      "hostname": "github.githubassets.com",
+      "tag": "script",
+      "attribute": "src",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/chunk-lazy-react-partial-app-install-banner-partial-1497a88c790787af.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/34019.bd7879412e763660.module.css",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/chunk-lazy-react-partial-marketing-header-2a29b35a0129d739.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/7207.110f44a664d3f8cb.module.css",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_declared",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/platform-025c223913033b6d.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/platform-dark-5652b3fee35ced8b.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/copilot-200a1ebea10c78ed.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/copilot-dark-16171b0d3080e70f.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/changelog-f3cfe2d3a6b4818b.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/changelog-dark-8aa733db00350e61.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/universe-9af583553ea01049.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/platform-025c223913033b6d.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "img",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/platform-dark-5652b3fee35ced8b.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "img",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/copilot-200a1ebea10c78ed.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "img",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/copilot-dark-16171b0d3080e70f.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "img",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/changelog-f3cfe2d3a6b4818b.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "img",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/changelog-dark-8aa733db00350e61.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "img",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/universe-9af583553ea01049.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "img",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 2
+     },
+     {
+      "url": "https://github.githubassets.com/assets/ducky-c9ab74b64c4d1e8d.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/hero-light-402fcc3b21efb4cd.mp4",
+      "hostname": "github.githubassets.com",
+      "tag": "video",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://videos.ctfassets.net/8aevphvgewt8/2JnqcWo7XnsQEtzWTW5lGu/3c0f537b6d0be0a46609467369fc7b66/copilot-fusion-light-av1-crf60.mp4",
+      "hostname": "videos.ctfassets.net",
+      "tag": "video",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/features-platform-1-light-d1af443446caafe7.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "img",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/features-platform-2-light-deba569ff3c98363.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "img",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/features-ways-1-light-3a999d15192f9ed9.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "img",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/features-ways-2-light-bb0bc31df1d658b8.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "img",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/features-ways-3-light-e2458d99331b9f87.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "img",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/features-ways-4-light-c6d08e31ba77efdd.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "img",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/features-ways-5-light-51976df09d6ae707.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "img",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://images.ctfassets.net/8aevphvgewt8/home2026-f899e02bc1ad1a5df31a307f/6acd0742069d2c9591b307f87e903a69/avatar-5.webp",
+      "hostname": "images.ctfassets.net",
+      "tag": "img",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://images.ctfassets.net/8aevphvgewt8/home2026-01ac80921a7a68bb3d4ce527/b8f43648b9c0fa6cdb8946ed2be492cf/avatar-1.webp",
+      "hostname": "images.ctfassets.net",
+      "tag": "img",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://images.ctfassets.net/8aevphvgewt8/home2026-1bdfd19a362a9b42660488c1/dd6db8061a69e8cd6f3611e6b495b3dd/avatar-2.webp",
+      "hostname": "images.ctfassets.net",
+      "tag": "img",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://images.ctfassets.net/8aevphvgewt8/home2026-f6d013dea6d5575cba3b8294/41503e0438e56c6ebb8827c41e3c6fa8/avatar-3.webp",
+      "hostname": "images.ctfassets.net",
+      "tag": "img",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://images.ctfassets.net/8aevphvgewt8/home2026-5de180004bab10ed7bf6174a/6609dfc82864ffad130f96c32866ca62/avatar-4.webp",
+      "hostname": "images.ctfassets.net",
+      "tag": "img",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/ducky-c9ab74b64c4d1e8d.webp",
+      "hostname": "github.githubassets.com",
+      "tag": "img",
+      "attribute": "src",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/chunk-lazy-react-partial-marketing-footer-2472a8f46aabc635.js",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_applicable",
+      "references": 1
+     },
+     {
+      "url": "https://github.githubassets.com/assets/7309.dfd778880fc7eab9.module.css",
+      "hostname": "github.githubassets.com",
+      "tag": "link",
+      "attribute": "href",
+      "integrity": "not_declared",
+      "references": 1
+     }
+    ],
+    "libraries": [],
+    "summary": {
+     "script_tags": 13,
+     "inline_scripts": 8,
+     "inline_js_tags": 0,
+     "event_handlers": 0,
+     "meta_refresh": 0,
+     "cross_origin_meta_refresh": 0,
+     "external_script_references": 5,
+     "cross_origin_scripts": 5,
+     "scripts_without_sri": 5,
+     "forms": 2,
+     "http_forms": 0,
+     "mixed_content_references": 0,
+     "external_hosts": 3,
+     "cross_origin_forms": 0,
+     "cross_origin_resource_references": 101,
+     "iframe_tags": 0,
+     "cross_origin_iframes": 0,
+     "dependencies": 97,
+     "library_hints": 0,
+     "tracking_services": 0,
+     "websocket_references": 0
+    }
+   }
+  },
+  {
+   "key": "client-side:resources",
+   "tab": "client-side",
+   "label": "External resources & mixed content",
+   "status": "ok",
+   "target": "https://github.com/",
+   "source": "Static HTML analysis",
+   "checked_at": "2026-12-30T13:09:44.884932Z",
+   "cached": false,
+   "reused": false,
+   "provider_status": "ok",
+   "warnings": [],
+   "error": null,
+   "data": {
+    "page_url": "https://github.com/",
+    "http_status": 200,
+    "final_protocol": "HTTPS",
+    "redirect_count": 0,
+    "https_downgrade": false,
+    "truncated": false,
+    "note": null,
+    "external_hosts": [
+     {
+      "hostname": "github.githubassets.com",
+      "references": 95,
+      "types": [
+       "img",
+       "link",
+       "script",
+       "video"
+      ]
+     },
+     {
+      "hostname": "images.ctfassets.net",
+      "references": 5,
+      "types": [
+       "img"
+      ]
+     },
+     {
+      "hostname": "videos.ctfassets.net",
+      "references": 1,
+      "types": [
+       "video"
+      ]
+     }
+    ],
+    "mixed_content": [],
+    "summary": {
+     "script_tags": 13,
+     "inline_scripts": 8,
+     "inline_js_tags": 0,
+     "event_handlers": 0,
+     "meta_refresh": 0,
+     "cross_origin_meta_refresh": 0,
+     "external_script_references": 5,
+     "cross_origin_scripts": 5,
+     "scripts_without_sri": 5,
+     "forms": 2,
+     "http_forms": 0,
+     "mixed_content_references": 0,
+     "external_hosts": 3,
+     "cross_origin_forms": 0,
+     "cross_origin_resource_references": 101,
+     "iframe_tags": 0,
+     "cross_origin_iframes": 0,
+     "dependencies": 97,
+     "library_hints": 0,
+     "tracking_services": 0,
+     "websocket_references": 0
+    }
+   }
+  },
+  {
+   "key": "client-side:forms",
+   "tab": "client-side",
+   "label": "Forms & external actions",
+   "status": "ok",
+   "target": "https://github.com/",
+   "source": "Static HTML analysis",
+   "checked_at": "2026-12-30T13:09:44.884932Z",
+   "cached": false,
+   "reused": false,
+   "provider_status": "ok",
+   "warnings": [],
+   "error": null,
+   "data": {
+    "page_url": "https://github.com/",
+    "http_status": 200,
+    "final_protocol": "HTTPS",
+    "redirect_count": 0,
+    "https_downgrade": false,
+    "truncated": false,
+    "note": null,
+    "forms": [
+     {
+      "method": "GET",
+      "action": "https://github.com/signup",
+      "hostname": "github.com",
+      "status": "https",
+      "cross_origin": false
+     },
+     {
+      "method": "GET",
+      "action": "https://github.com/signup",
+      "hostname": "github.com",
+      "status": "https",
+      "cross_origin": false
+     }
+    ],
+    "summary": {
+     "script_tags": 13,
+     "inline_scripts": 8,
+     "inline_js_tags": 0,
+     "event_handlers": 0,
+     "meta_refresh": 0,
+     "cross_origin_meta_refresh": 0,
+     "external_script_references": 5,
+     "cross_origin_scripts": 5,
+     "scripts_without_sri": 5,
+     "forms": 2,
+     "http_forms": 0,
+     "mixed_content_references": 0,
+     "external_hosts": 3,
+     "cross_origin_forms": 0,
+     "cross_origin_resource_references": 101,
+     "iframe_tags": 0,
+     "cross_origin_iframes": 0,
+     "dependencies": 97,
+     "library_hints": 0,
+     "tracking_services": 0,
+     "websocket_references": 0
+    }
+   }
+  },
+  {
+   "key": "client-side:iframes",
+   "tab": "client-side",
+   "label": "External iframes",
+   "status": "no_data",
+   "target": "https://github.com/",
+   "source": "Static HTML analysis",
+   "checked_at": "2026-12-30T13:09:44.884932Z",
+   "cached": false,
+   "reused": false,
+   "provider_status": "ok",
+   "warnings": [],
+   "error": null,
+   "data": {
+    "page_url": "https://github.com/",
+    "http_status": 200,
+    "final_protocol": "HTTPS",
+    "redirect_count": 0,
+    "https_downgrade": false,
+    "truncated": false,
+    "note": null,
+    "iframes": []
+   }
+  },
+  {
+   "key": "client-side:websockets",
+   "tab": "client-side",
+   "label": "WebSocket references",
+   "status": "no_data",
+   "target": "https://github.com/",
+   "source": "Static HTML analysis",
+   "checked_at": "2026-12-30T13:09:44.884932Z",
+   "cached": false,
+   "reused": false,
+   "provider_status": "ok",
+   "warnings": [],
+   "error": null,
+   "data": {
+    "page_url": "https://github.com/",
+    "http_status": 200,
+    "final_protocol": "HTTPS",
+    "redirect_count": 0,
+    "https_downgrade": false,
+    "truncated": false,
+    "note": null,
+    "websockets": []
+   }
+  },
+  {
+   "key": "client-side:tracking",
+   "tab": "client-side",
+   "label": "Tracking & analytics",
+   "status": "no_data",
+   "target": "https://github.com/",
+   "source": "Static HTML analysis",
+   "checked_at": "2026-12-30T13:09:44.884932Z",
+   "cached": false,
+   "reused": false,
+   "provider_status": "ok",
+   "warnings": [],
+   "error": null,
+   "data": {
+    "page_url": "https://github.com/",
+    "http_status": 200,
+    "final_protocol": "HTTPS",
+    "redirect_count": 0,
+    "https_downgrade": false,
+    "truncated": false,
+    "note": null,
+    "tracking": []
+   }
+  },
+  {
+   "key": "client-side:redirects",
+   "tab": "client-side",
+   "label": "Client-side redirects",
+   "status": "no_data",
+   "target": "https://github.com/",
+   "source": "Static HTML analysis",
+   "checked_at": "2026-12-30T13:09:44.884932Z",
+   "cached": false,
+   "reused": false,
+   "provider_status": "ok",
+   "warnings": [],
+   "error": null,
+   "data": {
+    "page_url": "https://github.com/",
+    "http_status": 200,
+    "final_protocol": "HTTPS",
+    "redirect_count": 0,
+    "https_downgrade": false,
+    "truncated": false,
+    "note": null,
+    "meta_refresh": []
+   }
+  }
+ ],
+ "limitations": [
+  "Selected sections only. Shared endpoints may collect related observations; evidence is bounded to 100 array entries, 150 object fields and 1,000 characters per string, except Subfinder results (up to 1,000 hostnames and their sources).",
+  "The report contains bounded evidence, not raw HTTP headers, cookie values, JavaScript bodies or full provider payloads.",
+  "Subfinder lists up to 15 non-dynamic hostnames; selected DNS verification and CNAME checks use up to 15. Reverse IP uses the first provider page.",
+  "IP-based checks use the selected or first returned public address; the exact IP is recorded per result.",
+  "Script collection is static and same-origin only; no automated IOC reputation submission or lookup.",
+  "Provider status, missing data and heuristics are not proof of safety or compromise."
+ ]
+}

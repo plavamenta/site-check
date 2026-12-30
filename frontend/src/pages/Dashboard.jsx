@@ -16,6 +16,9 @@ import { setCollectedInvestigation } from '../utils/collectedEvidence'
 import { useReportRun } from '../hooks/useReportRun'
 import { useNetworkInventory } from '../hooks/useNetworkInventory'
 import { openPanel } from '../utils/openPanel'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { isHostname } from '../utils/analysisTarget'
+import NotFound from './NotFound'
 
 function ReportTransferNotice({ tab }) {
   const { transfer } = useReportRun()
@@ -136,9 +139,7 @@ function DashboardWorkspace({ domain }) {
   const activeTab = WORKSPACE_TABS.find(tab => pathname.split('/').filter(Boolean).at(-1) === tab.to)
   const sectionName = activeTab?.label || 'Investigation Summary'
   const customWindow = URL_TABS.includes(activeTab?.to) || ['summary', 'report', 'documentation'].includes(activeTab?.to)
-  useEffect(() => {
-    document.title = 'Site/Check.'
-  }, [])
+  useDocumentTitle(domain)
 
   useEffect(() => {
     if (!hash || activeTab?.to === 'documentation') return
@@ -182,7 +183,9 @@ function DashboardWorkspace({ domain }) {
 
 export default function Dashboard() {
   const { domain } = useParams()
-  useLayoutEffect(() => { setCollectedInvestigation(domain) }, [domain])
+  const valid = isHostname(domain.toLowerCase().replace(/\.$/, ''))
+  useLayoutEffect(() => { if (valid) setCollectedInvestigation(domain) }, [domain, valid])
+  if (!valid) return <NotFound />
   return <InvestigationProvider><AnalysisStatusProvider key={domain}>
     <ReportRunProvider key={domain}><DashboardWorkspace domain={domain} /></ReportRunProvider>
   </AnalysisStatusProvider></InvestigationProvider>

@@ -29,8 +29,13 @@ export default function Documentation() {
   useEffect(() => {
     if (!pathname.endsWith('/documentation')) return
     const timer = setTimeout(() => {
-      const target = document.getElementById('doc-' + anchor) || document.getElementById('documentation-page')
-      target?.scrollIntoView({ block: 'start' })
+      // Opening the tab keeps the title and search in view; only a link to a
+      // section scrolls to it. A new chapter scrolls only if its start is above.
+      if (!anchor) return window.scrollTo(0, 0)
+      const section = document.getElementById('doc-' + anchor)
+      const chapter = document.getElementById('documentation-page')
+      if (section) section.scrollIntoView({ block: 'start' })
+      else if (chapter?.getBoundingClientRect().top < 0) chapter.scrollIntoView({ block: 'start' })
     }, 50)
     return () => clearTimeout(timer)
   }, [anchor, pathname])

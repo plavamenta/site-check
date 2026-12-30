@@ -31,7 +31,7 @@ test('production entry defers analysis and workspace tabs to distinct dynamic ch
     const manifest = JSON.parse(await readFile(join(outDir, '.vite/manifest.json'), 'utf8'))
     const entry = manifest['index.html']
     assert.ok(entry.isEntry)
-    const expected = [...routes, ...workspaceRoutes].map(([, name]) => 'src/pages/' + name + '.jsx')
+    const expected = [...routes, ...workspaceRoutes, ['sample', 'SampleReport']].map(([, name]) => 'src/pages/' + name + '.jsx')
     assert.deepEqual(new Set(entry.dynamicImports), new Set(expected))
 
     // Follow only static imports: lazy pages must not occur in the initial graph.
@@ -85,6 +85,18 @@ test('home and direct URLs for every lazy tab render with the existing dashboard
     const home = await renderRoute(AppRoutes, '/')
     assert.ok(home.includes('What are we investigating today?'))
     assert.ok(!home.includes('ANALYSIS SECTIONS'))
+    assert.ok(home.includes('View a sample report'))
+
+    const sample = await renderRoute(AppRoutes, '/sample')
+    assert.match(sample, /Sample data/)
+    assert.match(sample, /Recorded on/)
+    assert.match(sample, /Key findings/)
+
+    for (const path of ['/nothing-here', '/scan/github.com/nothing-here', '/scan/not_a_domain/summary']) {
+      const missing = await renderRoute(AppRoutes, path)
+      assert.ok(missing.includes('Page not found'), path)
+      assert.ok(!missing.includes('ANALYSIS SECTIONS'), path)
+    }
 
     for (const [slug, , title] of workspaceRoutes) {
       const html = await renderRoute(AppRoutes, '/scan/example.com/' + slug)
