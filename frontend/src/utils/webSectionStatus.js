@@ -17,6 +17,10 @@ export function webSectionStatus(tab, id, raw) {
   const api = raw.api?.status || raw.status
   if (tab === 'client-side') {
     if (FAILED.has(api)) return api
+    if (id === 'resource-intelligence') {
+      if (!raw.summary || !Array.isArray(raw.scripts) || !Array.isArray(raw.external_resources) || !Array.isArray(raw.service_workers)) return 'unavailable'
+      return ['ok', 'partial', 'no_data'].includes(api) ? api : 'unavailable'
+    }
     const fields = CLIENT_FIELDS[id]
     if (!fields) return api
     const arrays = fields.map(aliases => aliases.map(key => raw[key]).find(Array.isArray))

@@ -46,7 +46,8 @@ export const CHECKS = {
     ['iframes', 'External iframes', 'client-iframes'],
     ['websockets', 'WebSocket references', 'client-websockets'],
     ['tracking', 'Tracking & analytics', 'client-tracking'],
-    ['redirects', 'Client-side redirects', 'client-redirects']
+    ['redirects', 'Client-side redirects', 'client-redirects'],
+    ['resource-intelligence', 'Resource integrity & monitoring', 'client-resource-intelligence']
   ],
   'threat-hunting': [['inventory', 'Script collection', 'script-inventory'],
     ['local-network', 'Local network references', 'local-network-references'],

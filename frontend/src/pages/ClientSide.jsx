@@ -7,6 +7,7 @@ import AnalysisState from '../components/shared/AnalysisState'
 import { useParams } from 'react-router'
 import { useClientSideAnalysis, normalizeClientHostname } from '../hooks/useClientSideAnalysis'
 import ClientSideResults from '../components/client-side/ClientSideResults'
+import ResourceIntelligence from '../components/client-side/ResourceIntelligence'
 import ErrorNotice from '../components/shared/ErrorNotice'
 import APIOutcomeNotice from '../components/shared/APIOutcomeNotice'
 import TargetURLPanel from '../components/shared/TargetURLPanel'
@@ -90,6 +91,7 @@ function ClientSideDashboard({ domain }) {
       </TargetURLPanel>
 
       <ClientSideResults report={report} domain={domain} />
+      <ResourceIntelligence key={domain + targetURL} domain={domain} targetURL={targetURL} clientReport={report}/>
     </div>
   )
 }

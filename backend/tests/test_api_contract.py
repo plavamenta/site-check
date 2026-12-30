@@ -270,3 +270,16 @@ def test_provider_health_reports_configuration_without_credentials():
         "urlscan.io": False, "ThreatFox": False,
     }
     assert "synthetic-key" not in json.dumps(result)
+
+
+def test_resource_analysis_api_route_preserves_requested_scope_and_envelope():
+    from services.client_side.resource_analysis import new_report
+    report = new_report("example.com", "https://example.com/app", True)
+    report.update(status="ok", summary={}, inventory_complete=True)
+    with patch.object(client_side, "get_resource_analysis", return_value=report) as lookup:
+        http, result = request("/api/client-side/resources/example.com?path=/app&scheme=https&include_third_party=true&lookup_advisories=true&refresh=true")
+    assert http == 200
+    assert result["target"] == "https://example.com/app"
+    assert result["status"] == "ok"
+    lookup.assert_called_once_with("example.com", "/app", "https", True, True, True)
+    assert request("/api/client-side/resources/example.com?path=//other.com")[0] >= 400

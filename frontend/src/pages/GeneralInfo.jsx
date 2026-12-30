@@ -71,9 +71,7 @@ function GeneralWorkspace() {
           { label: 'Expiring / expired certificates', value: expiryEntries.some(item => item.days != null) ? expiring.length : null, tone: expiring.length ? 'sitecheck-warning' : 'sitecheck-info' }
         ]} findings={findings} />
 
-      <DomainPanel anchor="domain-timeline" title="Infrastructure Change Timeline" accent="#84B8ED" defaultExpanded>
-        <DomainTimeline key={domain} domain={domain} domainData={data} dnsState={dnsHistory} ctState={certificateHistory} />
-      </DomainPanel>
+
 
       <DomainRegistration
         registration={data?.registration}
@@ -114,6 +112,10 @@ function GeneralWorkspace() {
           key={`dns-security-${domain}`}
           domain={domain}
         />
+      </DomainPanel>
+
+      <DomainPanel anchor="domain-timeline" title="Infrastructure Change Timeline" accent="#84B8ED" defaultExpanded>
+        <DomainTimeline key={domain} domain={domain} domainData={data} dnsState={dnsHistory} ctState={certificateHistory} />
       </DomainPanel>
     </div>
   )

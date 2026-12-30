@@ -103,7 +103,9 @@ export const REPORT_GROUPS = [
     row('iframes', 'External iframes', urls.html, html('iframes')),
     row('websockets', 'WebSocket references', urls.html, html('websockets', 'websocket_references')),
     row('tracking', 'Tracking & analytics', urls.html, html('tracking', 'tracking_services')),
-    row('redirects', 'Client-side redirects', urls.html, html('meta_refresh'))
+    row('redirects', 'Client-side redirects', urls.html, html('meta_refresh')),
+    row('resource-intelligence', 'Resource integrity, monitoring & worker references', c => '/api/client-side/resources/' + enc(c.domain) + '?' + c.query,
+      fields('page_url', 'include_third_party', 'inventory_complete', 'summary', 'scripts', 'external_resources', 'dependencies', 'advisories', 'service_workers', 'service_worker_status'), { optional: true })
   ]),
   group('threat-hunting', 'Script Threat Hunting', [
     row('inventory', 'Script inventory & SHA-256', urls.scripts, scriptEvidence),
@@ -135,7 +137,7 @@ export function reportContext(domain, scope, targetURL, extra = {}) {
 const sensitive = /^(raw.*|.*_raw|body|html|source_code|script_content|snippet|sample|matched_data|matched_string|match_data|content|cookie_value|set-cookie|authorization|password|token|api[_-]?key|snapshot_id|next_cursor|request_headers|response_headers|headers|nonce|secret)$/i
 // Export bounded evidence, not raw provider responses or executable content.
 export function safeEvidence(value, depth = 0, largeDiscovery = false) {
-  if (depth > 9 || value === undefined) return undefined
+  if (value === undefined) return undefined
   if (typeof value === 'string') return value.slice(0, 1000).replace(/(?:https?|hxxps?|wss?):\/\/[^\s"'<>]+/gi, text => {
     try {
       const defanged = /^hxxp/i.test(text) || text.includes('[.]')
@@ -145,6 +147,7 @@ export function safeEvidence(value, depth = 0, largeDiscovery = false) {
     } catch { return '[URL omitted]' }
   })
   if (value === null || typeof value !== 'object') return value
+  if (depth > 9) return undefined
   if (Array.isArray(value)) return value.slice(0, largeDiscovery ? 1000 : 100).map(item => safeEvidence(item, depth + 1, largeDiscovery))
   return Object.fromEntries(Object.entries(value).filter(([key]) => !sensitive.test(key)).slice(0, largeDiscovery ? 1000 : 150)
     .map(([key, val]) => [key, safeEvidence(val, depth + 1, largeDiscovery)]))

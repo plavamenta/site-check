@@ -26,8 +26,8 @@ test('every implemented coverage section has a corresponding Report Builder item
     assert.equal(summarizeChecks(tabCoverage(tab)).total, ids.length)
   }
   assert.equal(summarizeChecks(tabCoverage('server-side')).total, 9)
-  assert.equal(summarizeChecks(tabCoverage('client-side')).total, 8)
-  assert.equal(summarizeChecks(Object.keys(CHECKS).flatMap(tab => tabCoverage(tab))).total, 52)
+  assert.equal(summarizeChecks(tabCoverage('client-side')).total, 9)
+  assert.equal(summarizeChecks(Object.keys(CHECKS).flatMap(tab => tabCoverage(tab))).total, 53)
 })
 
 test('one server header request completes four of nine sections in the tabs, report and summary', async () => {
@@ -49,12 +49,12 @@ test('one server header request completes four of nine sections in the tabs, rep
 })
 
 test('one HTML request completes all eight report sections, including empty observations', async () => {
-  const ids = selected('client-side').map(item => item.id)
+  const ids = selected('client-side').filter(item => item.id !== 'resource-intelligence').map(item => item.id)
   const live = liveCoverage('client-side', ids, client)
   assert.equal(summarizeChecks(live).observed, 8)
   assert.equal(live.find(row => row.id === 'forms').status, 'no_data')
   let requests = 0
-  const report = await runReport(selected('client-side'), context, {
+  const report = await runReport(selected('client-side', ids), context, {
     recent: () => null, request: async () => { requests++; return client }
   })
   assert.equal(requests, 1)
@@ -90,4 +90,16 @@ test('normalization metadata in report context contains no query or fragment val
   assert.equal(context.query, 'path=%2Fpage&scheme=https')
   assert.ok(!JSON.stringify(context).includes('private'))
   assert.ok(!JSON.stringify(context).includes('anchor'))
+})
+
+test('explicit resource analysis is a distinct ninth client section and is not credited to the HTML call', async () => {
+  const item = selected('client-side', ['resource-intelligence'])[0]
+  const raw = envelope({ status: 'ok', summary: {}, scripts: [], external_resources: [], service_workers: [] })
+  assert.equal(webSectionStatus('client-side', item.id, client), 'unavailable')
+  assert.equal(projectResult(item, raw).status, 'ok')
+  const report = await runReport([item], context, { recent: () => null, request: async path => {
+    assert.match(path, /\/api\/client-side\/resources\/example.com/)
+    return raw
+  } })
+  assert.equal(report.results[0].status, 'ok')
 })
