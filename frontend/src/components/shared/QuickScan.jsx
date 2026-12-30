@@ -5,6 +5,7 @@ import { useNetworkInventory } from '../../hooks/useNetworkInventory'
 import { ALL_REPORT_ITEMS, QUICK_SCAN, reportContext, runReport } from '../../utils/reportPlan'
 import { retryableRows } from '../../utils/reportRetry'
 import { getInitialTargetURL } from '../../utils/analysisTarget'
+import { countsLabel, countResults } from '../../utils/analysisStatus'
 import { AnalysisLink } from './AnalysisStatus'
 
 export default function QuickScan({ domain, scope }) {
@@ -37,8 +38,7 @@ export default function QuickScan({ domain, scope }) {
       const result = { ...output, quick_scan: true }
       setReport(result)
       setTransfer(transfer && { ...transfer, report: result })
-      const completed = result.results.filter(row => ['ok', 'no_data'].includes(row.status)).length
-      setMessage((result.cancelled ? 'Quick scan cancelled' : 'Quick scan finished') + ' · ' + completed + ' of ' + result.results.length + ' checks completed' + (retryableRows(result).length ? ' · retry the rest from the report' : ''))
+      setMessage((result.cancelled ? 'Quick scan cancelled' : 'Quick scan finished') + ' · ' + countsLabel(countResults(result.results)) + (retryableRows(result).length ? ' · retry the rest from the report' : ''))
     } catch (error) {
       if (controller.current === current) setMessage(error.message)
     } finally {

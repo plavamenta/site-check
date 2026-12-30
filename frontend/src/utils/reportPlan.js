@@ -25,8 +25,41 @@ export function classifyVerification(context, fresh) {
   return groups
 }
 
-export function reuseEstimate(items, context) {
-  return items.filter(item => item.url && item.operation !== 'subdomains' && recentReportRequest(item.url(context))).length
+// Mirrors the request plan of runReport without sending anything. Rows that
+// share a URL count once; the number of DNS checks depends on what discovery
+// finds, so those are reported as a range.
+export function estimateRequests(items, context, { recent = recentReportRequest, addresses = {} } = {}) {
+  const calls = new Set()
+  const reused = new Set()
+  const add = url => (recent(url) ? reused : calls).add(url)
+  const has = operation => items.some(item => item.operation === operation)
+  let least = 0
+  let most = 0
+  if (has('subdomains') || has('verify') || has('cname')) {
+    const discoveryLimit = discoverySize(items, context)
+    add(urls.subdomains({ ...context, discoveryLimit }))
+    most += Math.ceil(discoveryLimit / Math.min(discoveryLimit, 250)) - 1
+  }
+  const dnsLimit = validLimit(context.dnsCheckLimit, DNS_CHECK_LIMITS)
+  if (has('verify')) { least += 1; most += Math.ceil(dnsLimit / 15) }
+  if (has('cname')) { least += 1; most += dnsLimit }
+  for (const item of items) {
+    if (item.operation === 'mapping') add(urls.addresses(context))
+    else if (item.ipPrefix) {
+      const host = item.targetIP ? context.domain : context.scope
+      add(item.targetIP ? urls.targetAddresses(context) : urls.addresses(context))
+      const ip = (item.targetIP ? context.targetIP : context.scopeIP) || addresses[host]?.[0]
+      if (ip || !addresses[host]) add(item.ipPrefix + (ip ? enc(ip) : '?' + host))
+    } else if (item.url && item.operation !== 'subdomains') add(item.url(context))
+  }
+  return { min: calls.size + least, max: calls.size + most, reused: reused.size }
+}
+
+function discoverySize(items, context) {
+  const listSelected = items.some(i => i.operation === 'subdomains')
+  const dnsSelected = items.some(i => ['verify', 'cname'].includes(i.operation))
+  return Math.max(listSelected ? validLimit(context.subdomainLimit, SUBDOMAIN_LIMITS) : 0,
+    dnsSelected ? validLimit(context.dnsCheckLimit, DNS_CHECK_LIMITS) : 0, 15)
 }
 
 // Central orchestration; the existing backend endpoints are authoritative for
@@ -35,12 +68,11 @@ export async function runReport(items, context, { signal, onUpdate = () => {}, o
   if (items.some(item => item.external) && !context.consent) throw new Error('Confirm sharing public indicators with reputation providers first.')
   const subdomainLimit = validLimit(context.subdomainLimit, SUBDOMAIN_LIMITS)
   const dnsCheckLimit = validLimit(context.dnsCheckLimit, DNS_CHECK_LIMITS)
-  const listSelected = items.some(i => i.operation === 'subdomains')
-  const dnsSelected = items.some(i => ['verify', 'cname'].includes(i.operation))
-  const discoveryLimit = Math.max(listSelected ? subdomainLimit : 0, dnsSelected ? dnsCheckLimit : 0, 15)
+  const discoveryLimit = discoverySize(items, context)
   const discoveryContext = { ...context, discoveryLimit }
   const dedup = new Map()
   const observations = []
+  const usedIPs = {}
   let collectedDiscovery = null
   const queue = []
   let active = 0
@@ -207,15 +239,22 @@ export async function runReport(items, context, { signal, onUpdate = () => {}, o
           checked_at: rows.map(r => r.checked_at).filter(Boolean).sort().at(-1) || null, cached: rows.every(r => r.cached === true), warnings: ['Checked up to ' + dnsCheckLimit + ' non-dynamic discovered names.'], error: partial ? null : { code: 'CNAME_INCOMPLETE', message: 'CNAME checks incomplete.' }, data: { requested_limit: dnsCheckLimit, attempted_count: names.length, results: rows } }
       }
       let url = item.url?.(context)
+      const notes = []
       if (item.ipPrefix) {
         const ips = await addresses(item.targetIP)
+        // An address the user picked is checked even if DNS rotation has since
+        // returned a different set.
         const preferred = item.targetIP ? context.targetIP : context.scopeIP
-        const ip = preferred ? ips.includes(preferred) ? preferred : null : ips[0]
+        const ip = preferred || ips[0]
         if (!ip) return unavailable(item, context.scope, 'No matching public IP was returned by DNS.')
+        usedIPs[item.targetIP ? 'target' : 'scope'] = ip
+        if (preferred && !ips.includes(preferred)) notes.push('The selected address ' + preferred + ' was not in the latest DNS answer.')
+        else if (ips.length > 1) notes.push('One of ' + ips.length + ' public addresses was checked: ' + ip + '.')
         url = item.ipPrefix + enc(ip)
       }
       const { raw, reused } = await lookup(url, {}, retry)
-      return projectResult(item, raw, reused)
+      const projected = projectResult(item, raw, reused)
+      return notes.length ? { ...projected, warnings: [...projected.warnings, ...notes] } : projected
     } catch (error) {
       return unavailable(item, context.domain, signal?.aborted ? 'Cancelled.' : error.message || 'Lookup failed.', signal?.aborted ? 'cancelled' : error.apiStatus || 'error')
     }
@@ -228,7 +267,7 @@ export async function runReport(items, context, { signal, onUpdate = () => {}, o
     return final
   }))
   const report = { schema_version: 1, target: context.domain, target_url: context.targetURL, investigation_scope: context.scope,
-    subdomain_limit: subdomainLimit, dns_check_limit: dnsCheckLimit, generated_at: new Date().toISOString(), cancelled: Boolean(signal?.aborted), results,
+    subdomain_limit: subdomainLimit, dns_check_limit: dnsCheckLimit, ip_choice: usedIPs, generated_at: new Date().toISOString(), cancelled: Boolean(signal?.aborted), results,
     limitations: ['Selected sections only. Shared endpoints may collect related observations; evidence is bounded to 100 array entries, 150 object fields and 1,000 characters per string, except Subfinder results (up to 1,000 hostnames and their sources).', 'The report contains bounded evidence, not raw HTTP headers, cookie values, JavaScript bodies or full provider payloads.', 'Subfinder lists up to ' + subdomainLimit + ' non-dynamic hostnames; selected DNS verification and CNAME checks use up to ' + dnsCheckLimit + '. Reverse IP uses the first provider page.', 'IP-based checks use the selected or first returned public address; the exact IP is recorded per result.', 'Script collection is static and same-origin only; no automated IOC reputation submission or lookup.', 'Provider status, missing data and heuristics are not proof of safety or compromise.'] }
   onTransfer(createReportTransfer(context, observations, report, collectedDiscovery))
   return report

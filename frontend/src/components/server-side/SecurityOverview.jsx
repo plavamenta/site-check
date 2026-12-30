@@ -1,5 +1,6 @@
+import FindingExplanation from '../shared/FindingExplanation'
 import RetryNotice from '../shared/RetryNotice'
-import { STATUS_LABELS } from '../../utils/analysisStatus'
+import { STATUS_LABELS, countsLabel } from '../../utils/analysisStatus'
 import StatusMark from '../shared/StatusMark'
 import { useState } from 'react'
 import { coverageAccent } from '../../utils/overviewAccents'
@@ -36,7 +37,7 @@ export default function SecurityOverview({ domain, result, supplemental, loading
       )}
       {result?.response_scheme === 'http' && <p className="web-review">The analyzed response was served over unencrypted HTTP.</p>}
       {result?.analysis_warning && <p className="web-review">{result.analysis_warning}</p>}
-      <div className="sitecheck-severity-grid">
+      <div className={'sitecheck-severity-grid' + (available ? '' : ' metrics-empty')}>
         {levels.map(([level, label]) => (
           <div className={'sitecheck-severity ' + (available ? 'sitecheck-' + level : 'sitecheck-unchecked')} key={level}>
             <span>{label}</span><strong>{counts[level] ?? '—'}</strong>
@@ -53,11 +54,7 @@ export default function SecurityOverview({ domain, result, supplemental, loading
               <tr key={i}>
                 <td><span className={'sitecheck-pill sitecheck-' + finding.severity}>{levels.find(([l]) => l === finding.severity)[1]}</span></td>
                 <td><button type="button" className="web-summary-link" onClick={() => onOpen(finding.panel)}>{finding.title}</button></td>
-                <td>{finding.evidence}</td><td><details className="sitecheck-finding-details"><summary>Impact &amp; remediation</summary>
-                  <dl><dt>Potential impact</dt><dd>{finding.potentialImpact}</dd>
-                    <dt>Recommendation</dt><dd>{finding.recommendation}</dd>
-                    <dt>Limitation</dt><dd>{finding.limitation}</dd></dl>
-                </details></td>
+                <td>{finding.evidence}</td><td><FindingExplanation finding={finding}/></td>
               </tr>
             ))}</tbody>
           </table>
@@ -70,7 +67,7 @@ export default function SecurityOverview({ domain, result, supplemental, loading
           </div>}
         </div>
       ) : <AnalysisState>No findings in the observations collected so far. This is not a security clearance.</AnalysisState>}
-      <h4>Analysis coverage <small className="data-source">{analysis.observed} / {analysis.total} sections completed</small></h4>
+      <h4>Analysis coverage <small className="data-source">{countsLabel(analysis)}</small></h4>
       <div className="sitecheck-coverage workspace-coverage">
         {analysis.coverage.map(row => {
           const panel = row.panel.replace('web-panel-', '')
