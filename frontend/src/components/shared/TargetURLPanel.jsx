@@ -1,5 +1,4 @@
 import DocLink from './DocLink'
-import { CompactAnalysisStatus } from './AnalysisStatus'
 import { ANALYSIS_TABS } from '../../utils/workspaceSections'
 import ErrorNotice from './ErrorNotice'
 import { switchTargetScheme } from '../../utils/analysisTarget'
@@ -20,7 +19,7 @@ function TargetURLPanel({
       <div className="web-target-bar">
         <span>{ANALYSIS_TABS.find(item => item.to === tab)?.label.toUpperCase() || 'TARGET_URL'}</span>
 
-        <div className="workspace-window-tools"><DocLink anchor={tab === 'server-side' ? 'web-panel-overview' : tab === 'client-side' ? 'client-results' : 'script-inventory'} /><CompactAnalysisStatus tab={tab} domain={domain}/><div className="web-target-indicators">
+        <div className="workspace-window-tools"><DocLink anchor={tab === 'server-side' ? 'web-panel-overview' : tab === 'client-side' ? 'client-results' : 'script-inventory'} /><div className="web-target-indicators">
           <span />
           <span />
           <span />

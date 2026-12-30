@@ -41,6 +41,27 @@ export function reportSummaryMetrics(report, domain, scope) {
 }
 
 const SEVERITY = { critical: 0, high: 1, warning: 2, review: 3, medium: 3, informational: 4, info: 4, low: 5 }
+// One severity vocabulary for live, provider and report findings.
+export function severityLevel(value) {
+  const level = String(value || '').toLowerCase()
+  if (['critical', 'high', 'warning', 'low'].includes(level)) return level
+  return ['info', 'informational'].includes(level) ? 'informational' : 'review'
+}
+export const SEVERITY_LABELS = { critical: 'Critical', high: 'High', warning: 'Warning', review: 'Review', informational: 'Informational', low: 'Low' }
+const PHRASES = { critical: 'critical', high: 'high', warning: 'warning', review: 'to review', informational: 'informational', low: 'low' }
+
+// The short answer shown above the findings.
+export function findingsConclusion(findings, observed) {
+  if (!findings.length) return observed
+    ? 'No findings in the completed checks. This does not establish safety.'
+    : 'No conclusion yet: no check has returned usable results.'
+  const counts = Object.keys(PHRASES).map(level => [level, findings.filter(f => severityLevel(f.severity) === level).length])
+    .filter(([, count]) => count)
+  const total = findings.length + (findings.length === 1 ? ' finding' : ' findings')
+  if (counts.length === 1) return total + ', ' + (findings.length === 1 ? '' : 'all ') + PHRASES[counts[0][0]] + '.'
+  return total + ': ' + counts.map(([level, count]) => count + ' ' + (level === 'warning' && count > 1 ? 'warnings' : PHRASES[level])).join(', ') + '.'
+}
+
 const COMPLETE = new Set(['observed', 'no_data'])
 const time = value => Date.parse(value) || 0
 const address = value => {

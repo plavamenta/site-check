@@ -1,8 +1,9 @@
 import StatusMark from './StatusMark'
+import FindingExplanation from './FindingExplanation'
 import { CheckAllButton, CheckAllStatus } from './CheckAllControls'
 import { TAB_ACCENTS, coverageAccent, metricAccent } from '../../utils/overviewAccents'
 import { useTabAnalysis, useOverviewEvidence } from '../../hooks/useAnalysisStatus'
-import { STATUS_LABELS, startedLabel } from '../../utils/analysisStatus'
+import { STATUS_LABELS, startedLabel, countsLabel } from '../../utils/analysisStatus'
 import RetryNotice from './RetryNotice'
 import { formatDateTime } from '../../utils/formatters'
 import { ExportButtons } from './ExportButtons'
@@ -37,7 +38,7 @@ export default function WorkspaceOverview({ tab, title, metrics = [], findings: 
       <StatusMark status={state.status} label={startedLabel(state)} />
     </div>
     <LastAnalysis value={state.lastChecked} />
-    <div className="sitecheck-severity-grid workspace-metrics">
+    <div className={'sitecheck-severity-grid workspace-metrics' + (cards.every(card => card.value == null) ? ' metrics-empty' : '')}>
       {cards.map((card, index) => <div key={card.label} className={'sitecheck-severity ' + (card.value == null ? 'sitecheck-unchecked' : card.tone || 'sitecheck-info')} style={{ '--metric-accent': metricAccent(tab, index) }}>
         <span>{card.label}</span><strong>{typeof card.value === 'number' ? card.value.toLocaleString() : card.value ?? '—'}</strong>
       </div>)}
@@ -48,14 +49,14 @@ export default function WorkspaceOverview({ tab, title, metrics = [], findings: 
       <thead><tr><th>Severity</th><th>Finding</th><th>Evidence</th></tr></thead>
       <tbody>{findings.map((item, i) => <tr key={i}>
         <td><span className={'sitecheck-pill sitecheck-' + (['Warning', 'Review'].includes(item.severity) ? 'warning' : 'info')}>{item.severity}</span></td>
-        <td>{item.panel ? <button className="web-summary-link" type="button" onClick={() => openPanel(item.panel)}>{item.title}</button> : item.title}</td><td>{item.detail}</td>
+        <td>{item.panel ? <button className="web-summary-link" type="button" onClick={() => openPanel(item.panel)}>{item.title}</button> : item.title}</td><td>{item.detail}<FindingExplanation finding={item}/></td>
       </tr>)}</tbody>
     </table></div> : state.status === 'checking' ? <AnalysisState kind="loading">Analysis in progress…</AnalysisState>
       : <AnalysisState>{state.status === 'not_available' ? 'This analysis is not implemented yet.'
         : !state.attempted ? 'Run a check to collect observations.'
         : state.status === 'partial' ? 'Analysis is incomplete. Review coverage below.' : state.status === 'started' ? 'Not every check has run yet. Review coverage below.' : state.observed ? (noFindingsMessage || 'No additional findings in the collected checks. This does not establish safety.')
         : 'No usable results yet. Review incomplete checks.'}</AnalysisState>}
-    <h4>Analysis coverage <small className="data-source">{state.observed} / {state.total} sections completed</small></h4>
+    <h4>Analysis coverage <small className="data-source">{countsLabel(state)}</small></h4>
     <div className="sitecheck-coverage workspace-coverage">
       {state.coverage.map(row => {
         const content = <><strong>{row.label}</strong><StatusMark status={row.status} cached={row.cached} />

@@ -1,5 +1,6 @@
 import { CHECKS, STATUS_LABELS, reportStatus } from './analysisStatus.js'
 import { webSectionStatus } from './webSectionStatus.js'
+import { explainFinding } from './findingExplanations.js'
 
 const rank = { critical: 0, high: 1, warning: 2, info: 3 }
 const headerNotes = {
@@ -126,7 +127,7 @@ export function buildSecurityFindings(result, supplemental = {}) {
       for (const finding of list(cookie.findings)) {
         add('cookies', finding.severity === 'warning' ? 'warning' : 'info',
           finding.message, 'Cookie: ' + cookie.name + (cookie.domain ? ' · ' + cookie.domain : ''),
-          finding.recommendation || 'Review this cookie attribute in the context of its intended purpose.',
+          finding.recommendation || explainFinding({ title: finding.message }).fix,
           cookieImpact[finding.message] || (finding.message.startsWith('Invalid __') ? 'Supporting browsers may reject cookies that violate prefix restrictions.' : undefined))
       }
     }

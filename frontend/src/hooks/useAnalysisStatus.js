@@ -8,6 +8,7 @@ import { reportStatus, reportTime, tabCoverage, summarizeChecks } from '../utils
 
 export const AnalysisStatusActions = createContext(null)
 export const AnalysisStatusData = createContext({})
+export const AnalysisActivity = createContext([])
 
 // A stable write-only context avoids rerendering every check when another
 // panel reports progress. Unmounting a scoped workspace removes its entries.
@@ -52,4 +53,8 @@ export function useOverviewEvidence(tab, evidence) {
   const json = JSON.stringify(evidence)
   useEffect(() => { register?.(tab, '_overview', { json }) }, [register, tab, json])
   useEffect(() => () => register?.(tab, '_overview', null), [register, tab])
+}
+
+export function useAnalysisActivity() {
+  return useContext(AnalysisActivity)
 }

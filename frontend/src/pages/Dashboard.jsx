@@ -11,7 +11,6 @@ import InvestigationBar from '../components/shared/InvestigationBar'
 
 import { ANALYSIS_TABS, WORKSPACE_TABS, URL_TABS } from '../utils/workspaceSections'
 import StatusMark from '../components/shared/StatusMark'
-import { CompactAnalysisStatus } from '../components/shared/AnalysisStatus'
 import { setCollectedInvestigation } from '../utils/collectedEvidence'
 import { useReportRun } from '../hooks/useReportRun'
 import { useNetworkInventory } from '../hooks/useNetworkInventory'
@@ -167,7 +166,7 @@ function DashboardWorkspace({ domain }) {
         {!customWindow && <header className="editorial-domain">
           <div className="editorial-domain-bar">
             <span>{sectionName.toUpperCase()}</span>
-            <div className="workspace-window-tools"><CompactAnalysisStatus tab={activeTab?.to} domain={domain}/><div className="editorial-window-decor" aria-hidden="true"><i /><i /><i /></div></div>
+            <div className="workspace-window-tools"><div className="editorial-window-decor" aria-hidden="true"><i /><i /><i /></div></div>
           </div>
           <div className="editorial-domain-body"><h1>{domain}</h1></div>
         </header>}

@@ -121,6 +121,17 @@ export function summarizeChecks(rows) {
 }
 export const startedLabel = summary => summary.status === 'started' ? 'Started ' + summary.run + ' of ' + summary.total : undefined
 
+// Report rows carry backend statuses; count them with the same vocabulary.
+export const countResults = results => summarizeChecks(results.map(row => ({
+  status: row.status === 'cancelled' ? 'error' : reportStatus({ status: row.status }) })))
+
+// Words instead of "13 / 52": checks that never ran must not read as failures.
+export function countsLabel({ observed, incomplete, unchecked, pending, started }) {
+  const ran = observed || incomplete || pending || started
+  return [[observed, 'completed', ran], [pending, 'running'], [started, 'partly run'], [incomplete, 'incomplete'], [unchecked, 'not started']]
+    .filter(([count, , keep]) => count || keep).map(([count, label]) => count + ' ' + label).join(', ')
+}
+
 export function tabCoverage(tab, registered = {}) {
   return (CHECKS[tab] || []).map(([id, label, panel]) => ({
     id, label, panel, status: tab === 'threat-hunting' && id === 'ml' ? 'not_available' : 'not_checked',
