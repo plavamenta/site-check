@@ -14,6 +14,7 @@ from time import monotonic
 from urllib.parse import urlsplit
 
 from services.common.worker_env import worker_env
+from services.common.worker_limits import limit_memory
 from services.client_side.document_client import (
     fetch_document, load_robots_policy, normalize_target, redirect_target,
 )
@@ -377,6 +378,7 @@ def get_script_inventory(hostname, path="/", scheme="https", include_third_party
 
 
 if __name__ == "__main__":
+    limit_memory()
     if len(sys.argv) != 4:
         sys.exit(2)
     host, target, include = sys.argv[1:]

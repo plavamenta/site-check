@@ -205,28 +205,28 @@ class CORSTests(unittest.TestCase):
         self.assertEqual(fetch.call_args_list[1], call(http_url, A))
         self.assertIn("https_downgrade", {f["code"] for f in report["findings"]})
 
-    def test_redirect_limit_is_five_and_sixth_redirect_is_not_followed(self):
-        self.assertEqual(cors.MAX_REDIRECTS, 5)
-        redirects = [response(status=302, location=f"/{i}") for i in range(1, 7)]
+    def test_redirect_limit_is_ten_and_eleventh_redirect_is_not_followed(self):
+        self.assertEqual(cors.MAX_REDIRECTS, 10)
+        redirects = [response(status=302, location=f"/{i}") for i in range(1, 12)]
         with patch.object(cors, "fetch_cors_response", side_effect=redirects) as fetch:
             report = cors._run_cors_analysis(TARGET)
         probe = report["probes"][0]
         self.assertEqual(report["status"], "partial")
-        self.assertEqual(probe["redirect_count"], 5)
-        self.assertEqual(len(probe["redirect_chain"]), 6)
+        self.assertEqual(probe["redirect_count"], 10)
+        self.assertEqual(len(probe["redirect_chain"]), 11)
         self.assertIsNone(probe["final_url"])
         self.assertIn("limit", probe["error"].lower())
-        self.assertEqual(fetch.call_count, 6)
+        self.assertEqual(fetch.call_count, 11)
 
-    def test_five_redirects_can_reach_success(self):
-        redirects = [response(status=302, location=f"/{i}") for i in range(1, 6)]
+    def test_ten_redirects_can_reach_success(self):
+        redirects = [response(status=302, location=f"/{i}") for i in range(1, 11)]
         with patch.object(cors, "fetch_cors_response",
                           side_effect=redirects + [response()]) as fetch:
             probe, final_url = cors.trace_probe(TARGET, A)
         self.assertEqual(probe["status"], "ok")
-        self.assertEqual(probe["redirect_count"], 5)
-        self.assertEqual(final_url, TARGET + "5")
-        self.assertEqual(fetch.call_count, 6)
+        self.assertEqual(probe["redirect_count"], 10)
+        self.assertEqual(final_url, TARGET + "10")
+        self.assertEqual(fetch.call_count, 11)
 
     def test_loop_stops_without_repeating_request(self):
         with patch.object(cors, "fetch_cors_response", side_effect=[

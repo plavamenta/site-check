@@ -12,7 +12,9 @@ from time import sleep
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from services.common.worker_env import worker_env
+from services.common.worker_limits import limit_memory
 from services.common.domains import DOMAIN_PATTERN
+from services.common.network import MAX_REDIRECTS
 from services.discovery.cloud_storage import identify_storage, REGION
 from services.server_side.http_client import (
     DestinationBlocked,
@@ -26,7 +28,6 @@ from services.server_side.document_connection import connect_document
 HTML_LIMIT = 1024 * 1024  # large real pages (github.com) exceed 512 KiB
 ROBOTS_LIMIT = 512 * 1024
 MAX_REFERENCES = 30
-MAX_REDIRECTS = 3
 REDIRECT_CODES = {301, 302, 303, 307, 308}
 WORKER_TIMEOUT = 20
 WORKERS = BoundedSemaphore(2)
@@ -504,6 +505,7 @@ def get_content_discovery(hostname):
 
 
 if __name__ == "__main__":
+    limit_memory()
     logging.disable(logging.CRITICAL)
 
     if len(sys.argv) != 2 or not is_valid_hostname(sys.argv[1]):

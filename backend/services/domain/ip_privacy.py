@@ -22,7 +22,8 @@ def _fetch_ip_privacy(ip: str):
         response = provider_http.get(
             f"https://proxycheck.io/v3/{ip}",
             params=params,
-            timeout=15
+            timeout=15,
+            allow_redirects=False
         )
 
         if response.status_code == 429:

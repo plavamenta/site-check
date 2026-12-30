@@ -1,7 +1,7 @@
 import ssl
 import socket
 
-from services.common.network import is_public_ip
+from services.common.network import connect_public, is_public_ip
 from services.domain.certificate_info import extract_certificate_info
 
 
@@ -43,10 +43,7 @@ def retrieve_certificate(domain, address, verify=True):
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE
 
-    with socket.create_connection(
-        (address, 443),
-        timeout=5
-    ) as sock:
+    with connect_public(address, 443, 5) as sock:
 
         with context.wrap_socket(
             sock,

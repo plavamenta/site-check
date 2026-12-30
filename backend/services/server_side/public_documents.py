@@ -6,6 +6,7 @@ import re
 from urllib.parse import urljoin, urlsplit, urlunsplit
 import xml.etree.ElementTree as ET
 
+from services.common.network import MAX_REDIRECTS
 from services.server_side.http_client import (
     validate_destination, resolve_public_addresses, PublicHTTPSConnection
 )
@@ -13,7 +14,6 @@ from services.server_side.document_connection import connect_document
 from services.server_side.cache import CACHE
 
 MAX_BYTES = 256 * 1024
-MAX_REDIRECTS = 5
 SAMPLE_SIZE = 10
 REDIRECTS = {301, 302, 303, 307, 308}
 

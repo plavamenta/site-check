@@ -13,6 +13,7 @@ from threading import BoundedSemaphore
 from urllib.parse import urlsplit
 
 from services.common.worker_env import worker_env
+from services.common.worker_limits import limit_memory
 from services.client_side.html_analysis import analyze_html
 from services.common.domains import DOMAIN_PATTERN
 from services.common.ttl_cache import TTLCache
@@ -311,6 +312,7 @@ def get_page_analysis(hostname, path="/", scheme="https", refresh=False):
 
 
 if __name__ == "__main__":
+    limit_memory()
     if len(sys.argv) != 4:
         sys.exit(2)
 
