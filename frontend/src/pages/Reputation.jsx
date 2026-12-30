@@ -11,6 +11,7 @@ import URLhaus from '../components/reputation/URLhaus'
 import URLScan from '../components/reputation/URLScan'
 import ThreatFox from '../components/reputation/ThreatFox'
 import RelatedIndicators from '../components/reputation/RelatedIndicators'
+import ProviderHealth from '../components/reputation/ProviderHealth'
 
 
 function ReputationDashboard({ domain }) {
@@ -169,6 +170,16 @@ function ReputationDashboard({ domain }) {
         </p>
       </section>
 
+      <ProviderHealth reports={providerReports} />
+
+      <RelatedIndicators domain={domain} reports={{
+        virusTotal: virusTotal.reports,
+        abuse: abuse.report,
+        urlhaus: urlhaus.report,
+        urlscan: urlscan.report,
+        threatfox: { domain: threatfox.report, ip: threatfoxIP.report }
+      }} />
+
       <VirusTotalPanel
         expanded={expanded}
         onToggle={() => setExpanded(!expanded)}
@@ -210,13 +221,7 @@ function ReputationDashboard({ domain }) {
         domain={domain} domainReport={threatfox} ipReport={threatfoxIP}
         addresses={abuse.addresses} consent={consent} />
 
-      <RelatedIndicators reports={{
-        virusTotal: virusTotal.reports,
-        abuse: abuse.report,
-        urlhaus: urlhaus.report,
-        urlscan: urlscan.report,
-        threatfox: { domain: threatfox.report, ip: threatfoxIP.report }
-      }} />
+
     </div>
   )
 }

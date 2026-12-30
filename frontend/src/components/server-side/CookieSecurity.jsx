@@ -167,7 +167,7 @@ function CookieSecurity({ report, loading }) {
       )}
 
       <p className="data-source">
-        Raw cookie values are not stored in reports or displayed.
+        Raw cookie values are not stored in reports or displayed. Cookie paths are not a security boundary. Prefix and Partitioned support varies by browser; acceptance is not tested.
         Value formats and cookie purposes are heuristic
         classifications. Findings indicate potential
         configuration weaknesses, not confirmed vulnerabilities.
@@ -190,6 +190,13 @@ function CookieRow({
 }) {
 
   const details = [
+    { label: 'Name prefix', value: cookie.prefix || 'None' },
+    { label: 'Prefix requirements', value: cookie.prefix_status || 'Not assessed' },
+    { label: 'Missing prefix requirements', value: cookie.prefix_requirements_missing?.join(', ') || '—' },
+    { label: 'Partitioned (CHIPS)', value: cookie.partitioned == null ? 'Unknown' : cookie.partitioned ? 'Declared' : 'Not declared' },
+    { label: 'Lifetime determined by', value: cookie.expiry_source || '—' },
+    { label: 'Path source', value: cookie.path_source || '—' },
+    { label: 'Duplicate attributes', value: cookie.duplicate_attributes?.join(', ') || '—' },
     {
       label: 'Possible Purpose',
       value: cookie.purpose || 'Unknown'
@@ -373,7 +380,7 @@ function CookieMessages({ items }) {
             {item.severity || 'info'}
           </span>
 
-          <span>{item.message}</span>
+          <div>{item.message}{item.recommendation && <div className="data-source">{item.recommendation}</div>}</div>
 
         </li>
 

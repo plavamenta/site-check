@@ -196,6 +196,11 @@ DIRECTIVES = {
     "base-uri": ((), "Allowed document base URLs."),
     "form-action": ((), "Allowed form submission destinations."),
     "connect-src": (("default-src",), "Script connections, including fetch and WebSockets."),
+    "frame-src": (("child-src", "default-src"), "Nested browsing contexts."),
+    "img-src": (("default-src",), "Image resources."),
+    "style-src-elem": (("style-src", "default-src"), "Stylesheet elements."),
+    "media-src": (("default-src",), "Audio and video resources."),
+    "font-src": (("default-src",), "Font resources."),
 }
 
 

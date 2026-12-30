@@ -257,3 +257,16 @@ def test_domain_keeps_registration_when_all_resolvers_fail():
     assert http == 200 and result["status"] == "partial"
     assert result["data"]["registration"]["registrar"] == "Test Registrar"
     assert result["data"]["dns_address_status"] == {"ipv4": "unavailable", "ipv6": "unavailable"}
+
+
+def test_provider_health_reports_configuration_without_credentials():
+    import os
+    with patch.dict(os.environ, {"VT_API_KEY": "synthetic-key", "URLHAUS_API_KEY": ""}, clear=True):
+        code, result = request("/api/reputation/provider-health")
+    assert code == 200
+    assert result["status"] == "ok"
+    assert {row["name"]: row["configured"] for row in result["data"]["providers"]} == {
+        "VirusTotal": True, "AbuseIPDB": False, "URLhaus": False,
+        "urlscan.io": False, "ThreatFox": False,
+    }
+    assert "synthetic-key" not in json.dumps(result)

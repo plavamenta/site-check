@@ -17,6 +17,8 @@ import HTTPSRedirects from '../components/server-side/HTTPSRedirects'
 import ServerSidePanel from '../components/server-side/ServerSidePanel'
 
 import CORSAnalysis from '../components/server-side/CORSAnalysis'
+import CORSComparison from '../components/server-side/CORSComparison'
+import CSPResourceCorrelation from '../components/server-side/CSPResourceCorrelation'
 import CORSPreflight from '../components/server-side/CORSPreflight'
 import ResponsePolicies from '../components/server-side/ResponsePolicies'
 import { InformationDisclosure, ProtocolAndHSTS } from '../components/server-side/ResponseInsights'
@@ -158,6 +160,7 @@ function ServerSideDashboard({ domain }) {
           summary={currentResult?.summary}
           loading={loading}
         />
+        <CSPResourceCorrelation domain={domain} result={currentResult} targetURL={targetURL} />
       </ServerSidePanel>
 
       <ServerSidePanel title="Cache-Control & Cross-Origin Policies" accent="policies"
@@ -181,6 +184,7 @@ function ServerSideDashboard({ domain }) {
         <CORSAnalysis key={`${domain}-${targetURL}`} domain={domain} targetURL={targetURL} onReport={data => updateReport('cors', data)} />
         <CORSPreflight key={`preflight-${domain}-${targetURL}`} domain={domain} targetURL={targetURL}
           report={supplemental.preflight} onReport={data => updateReport('preflight', data)} />
+        <CORSComparison key={'comparison-' + domain + targetURL} domain={domain} targetURL={targetURL} />
       </ServerSidePanel>
 
       <ServerSidePanel title="HTTP Protocols & HSTS Preload" accent="protocols" expanded={expandedPanels.protocols} onToggle={() => togglePanel('protocols')}>

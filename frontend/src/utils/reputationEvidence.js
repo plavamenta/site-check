@@ -99,75 +99,120 @@ export function defangedIndicator(type, value) {
     } catch {
       return ''
     }
+  } else if (type === 'Hash') {
+    if (!/^(?:[a-f\d]{32}|[a-f\d]{40}|[a-f\d]{64})$/i.test(raw)) return ''
+    return raw.toLowerCase()
   } else {
     return ''
   }
   return raw.replaceAll('.', '[.]')
 }
 
-export function collectRelatedIndicators({ virusTotal, abuse, urlhaus, urlscan, threatfox }) {
+export function threatCategories(values) {
+  const categories = new Set()
+  for (const value of values.flat(Infinity)) {
+    if (typeof value !== 'string') continue
+    const text = value.toLowerCase()
+    if (/phish|credential.?theft/.test(text)) categories.add('Phishing')
+    if (/malware|malicious.?software|trojan|ransomware|botnet|payload.?delivery/.test(text)) categories.add('Malware')
+    if (/(^|[^a-z0-9])c[2c]([^a-z0-9]|$)|command.and.control|botnet.?cc/.test(text)) categories.add('C2')
+    if (/spam|abuse|scanner|brute.?force|exploit|fraud/.test(text)) categories.add('Other')
+  }
+  return [...categories].sort()
+}
+
+export function evidenceAge(at, now = Date.now()) {
+  const stamp = Date.parse(at)
+  if (!Number.isFinite(stamp) || stamp > now) return { label: 'Unknown', bucket: 'unknown' }
+  const days = Math.floor((now - stamp) / 86400000)
+  return { label: days === 0 ? 'Today' : days + 'd ago', bucket: days <= 7 ? 'recent' : days <= 30 ? 'older' : 'historical' }
+}
+
+export function collectRelatedIndicators({ virusTotal, abuse, urlhaus, urlscan, threatfox, manual = [], history = [] }) {
   const rows = new Map()
-  function add(type, value, source, detail, at, flagged = false) {
+  function historic(prefix) {
+    return history.filter(item => item.base_key?.startsWith('reputation:' + prefix) &&
+      ['ok', 'partial'].includes(item.provider_status))
+      .map(item => ({ ...item.data, status: item.provider_status, target: item.provider_target || item.data?.target }))
+  }
+  function add(type, value, source, detail, at, flagged = false, categories = [], relation = 'direct') {
     const indicator = defangedIndicator(type, value)
     if (!indicator) return
     const key = type + ':' + indicator
     if (!rows.has(key)) rows.set(key, { type, indicator, sources: new Set(), evidence: new Map() })
     const row = rows.get(key)
     row.sources.add(source)
-    const evidenceKey = source + ':' + detail
+    const evidenceKey = source + ':' + detail + ':' + relation + (flagged ? ':' + (evidenceDate(at) || 'unknown') : '')
     const previous = row.evidence.get(evidenceKey)
     const event = evidenceDate(at)
     if (!previous || (event || '') > (previous.at || '')) {
-      row.evidence.set(evidenceKey, { source, detail, at: event, flagged })
+      row.evidence.set(evidenceKey, { source, detail, at: event, flagged, categories, relation: type === 'URL' ? 'redacted URL' : relation })
     }
   }
 
-  for (const report of Object.values(virusTotal || {})) {
+  for (const report of [...Object.values(virusTotal || {}), ...historic('virustotal-')]) {
     if (!isUsableReport(report)) continue
     const flagged = (report.stats?.malicious || 0) + (report.stats?.suspicious || 0) > 0
     add(report.kind === 'url' ? 'URL' : 'Domain', report.target, 'VirusTotal',
-      flagged ? 'Target analysis flagged' : 'Target analysis', report.last_analysis_date, flagged)
-    add('URL', report.final_url, 'VirusTotal', 'Observed final URL of analyzed target', report.last_analysis_date)
+      flagged ? 'Target analysis flagged' : 'Target analysis', report.last_analysis_date, flagged, flagged ? threatCategories([Object.values(report.categories || {}), report.tags || [], (report.engines || []).filter(r => ['malicious', 'suspicious'].includes(r.category)).map(r => r.result)]) : [])
+    add('URL', report.final_url, 'VirusTotal', 'Observed final URL of analyzed target', report.last_analysis_date, false, [], 'associated')
   }
 
-  if (isUsableReport(abuse)) {
-    add('IP', abuse.ip, 'AbuseIPDB',
-      abuse.total_reports > 0 ? 'IP has reported abuse' : 'IP reputation lookup',
-      abuse.last_reported_at, abuse.total_reports > 0)
+  for (const abuseReport of [abuse, ...historic('abuse')]) {
+    if (!isUsableReport(abuseReport)) continue
+    add('IP', abuseReport.ip, 'AbuseIPDB',
+      abuseReport.total_reports > 0 ? 'IP has reported abuse' : 'IP reputation lookup',
+      abuseReport.last_reported_at, abuseReport.total_reports > 0, abuseReport.total_reports > 0 ? ['Other'] : [])
   }
 
-  if (isUsableReport(urlhaus)) {
-    for (const row of urlhaus.urls || []) {
+  for (const report of [urlhaus, ...historic('urlhaus')]) {
+    if (!isUsableReport(report)) continue
+    for (const row of report.urls || []) {
       add('URL', row.url, 'URLhaus', 'Listed URL' + (row.status ? ' (' + row.status + ')' : ''),
-        row.date_added, true)
+        row.date_added, true, threatCategories([row.threat, row.tags || [], 'malware']))
     }
   }
 
-  if (isUsableReport(urlscan)) {
-    for (const row of urlscan.scans || []) {
+  for (const report of [urlscan, ...historic('urlscan')]) {
+    if (!isUsableReport(report)) continue
+    for (const row of report.scans || []) {
       const flagged = row.malicious === true
       add(normalizeIP(row.hostname) ? 'IP' : 'Domain', row.hostname, 'urlscan.io',
-        flagged ? 'Page in flagged scan' : 'Public scan page', row.scanned_at, flagged)
+        flagged ? 'Page in flagged scan' : 'Public scan page', row.scanned_at, flagged, threatCategories([row.categories || [], row.tags || []]), 'associated')
       // Even a malicious page verdict is not an IP verdict.
       add('IP', row.ip, 'urlscan.io',
         flagged ? 'IP observed in flagged page scan (not an IP verdict)' : 'IP observed in public scan',
-        row.scanned_at)
+        row.scanned_at, false, [], 'associated')
     }
   }
 
-  for (const report of Object.values(threatfox || {})) {
+  for (const report of [...Object.values(threatfox || {}), ...historic('threatfox')]) {
     if (!isUsableReport(report)) continue
     for (const row of report.iocs || []) {
       const type = { domain: 'Domain', 'ip:port': 'IP:Port', url: 'URL' }[row.ioc_type]
       add(type, row.indicator, 'ThreatFox',
         ['Reported IOC', row.threat_type, row.malware,
           row.last_seen ? 'last seen' : row.first_seen ? 'first seen' : null].filter(Boolean).join(' · '),
-        row.last_seen || row.first_seen, true)
+        row.last_seen || row.first_seen, true, threatCategories([row.threat_type, row.malware, row.tags || []]))
     }
   }
 
+  for (const observation of manual) {
+    if (!['ok', 'partial'].includes(observation.provider_status)) continue
+    const report = observation.data || {}
+    if (report.lookup_kind !== 'hash' || report.provider !== 'VirusTotal') continue
+    const flagged = (report.metrics?.malicious || 0) + (report.metrics?.suspicious || 0) > 0
+    add('Hash', report.value, report.provider, flagged ? 'Hash analysis flagged' : 'Hash analysis',
+      report.event_at, flagged)
+  }
   return [...rows.values()].map(row => {
     const evidence = [...row.evidence.values()].sort((a, b) => (b.at || '').localeCompare(a.at || ''))
-    return { ...row, sources: [...row.sources].sort(), evidence, latest: newestEvidence(evidence.map(item => item.at)) }
+    const flagged = evidence.filter(item => item.flagged)
+    return { ...row, sources: [...row.sources].sort(), evidence,
+      categories: [...new Set(flagged.flatMap(item => item.categories))].sort(),
+      flaggedProviders: [...new Set(flagged.map(item => item.source))].sort(),
+      directProviders: [...new Set(flagged.filter(item => item.relation === 'direct').map(item => item.source))].sort(),
+      lastFlagged: newestEvidence(flagged.map(item => item.at)),
+      latest: newestEvidence(evidence.map(item => item.at)) }
   }).sort((a, b) => (b.latest || '').localeCompare(a.latest || '') || a.indicator.localeCompare(b.indicator))
 }
