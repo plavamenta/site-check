@@ -37,7 +37,8 @@ test('mixed and incomplete checks remain partial, in-progress checks take preced
   assert.equal(summarizeChecks(tabCoverage('discovery', checks)).status, 'partial')
   checks.cname = {status: 'checking'}
   assert.equal(summarizeChecks(tabCoverage('discovery', checks)).status, 'checking')
-  assert.equal(summarizeChecks(tabCoverage('discovery', {subfinder: {status: 'no_data'}})).status, 'no_data')
+  assert.equal(summarizeChecks(tabCoverage('discovery', {subfinder: {status: 'no_data'}})).status, 'partial')
+  assert.equal(summarizeChecks([{status: 'no_data'}]).status, 'no_data')
 })
 
 test('last analysis uses actual newest validated provider timestamp, not event date or wall clock', () => {

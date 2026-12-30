@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { certificateValidity, endpointExpirySummary, expirationStatus } from '../src/utils/expiration.js'
+import { certificateValidity, certificateExpirationStatus, endpointExpirySummary, expirationStatus } from '../src/utils/expiration.js'
 import { currentDNSMatch, filterHistory } from '../src/utils/history.js'
 
 const now = Date.parse('2026-12-24T12:00:00Z')
@@ -39,6 +39,26 @@ test('TLS summary flags worst endpoint, not just the selected healthy certificat
   assert.equal(summary.count, 1)
   assert.equal(summary.entries.length, 3)
   assert.equal(endpointExpirySummary([], now).status, 'unknown')
+})
+
+
+test('certificate warning and critical thresholds scale with validity, while long certificates retain the caps', () => {
+  const start = '2026-01-01T00:00:00Z'
+  const end = '2026-04-01T00:00:00Z' // 90 days
+  const check = days => certificateExpirationStatus(start, end, Date.parse(end) - days * 86400000)
+  assert.deepEqual(check(24), { status: 'later', days: 24 })
+  assert.equal(check(18).status, 'soon')
+  assert.equal(check(4.5).status, 'critical')
+  assert.equal(check(4.51).status, 'soon')
+  assert.equal(check(0).status, 'expired')
+  const longEnd = '2027-01-01T00:00:00Z'
+  assert.equal(certificateExpirationStatus(start, longEnd, Date.parse(longEnd) - 31*86400000).status, 'later')
+  assert.equal(certificateExpirationStatus(start, longEnd, Date.parse(longEnd) - 30*86400000).status, 'soon')
+  assert.equal(certificateExpirationStatus(start, longEnd, Date.parse(longEnd) - 7*86400000).status, 'critical')
+  assert.equal(certificateExpirationStatus(null, end, Date.parse(end) - 24*86400000).status, 'soon')
+  assert.equal(certificateExpirationStatus('bad', end, Date.parse(end) - 24*86400000).status, 'soon')
+  assert.equal(certificateExpirationStatus(start, null, now).status, 'unknown')
+  assert.equal(endpointExpirySummary([{ ip: '192.0.2.1', ssl: { valid_from: start, expiration_date: end } }], Date.parse(end) - 24*86400000).status, 'later')
 })
 
 test('DNS history distinguishes current match, absent observation and incomplete lookup', () => {

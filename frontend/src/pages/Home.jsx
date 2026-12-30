@@ -2,13 +2,15 @@ import { setCollectedInvestigation } from '../utils/collectedEvidence'
 import { clearReportRequests } from '../utils/reportRequestCache'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { parseAnalysisTarget } from '../utils/analysisTarget'
+import { parseAnalysisTarget, omittedURLNotice } from '../utils/analysisTarget'
 import { clearInventorySession } from '../utils/inventorySession'
 
 function Home() {
   const [url, setUrl] = useState('')
   const [error, setError] = useState('')
   const navigate = useNavigate()
+  let normalizationNotice = ''
+  try { normalizationNotice = omittedURLNotice(parseAnalysisTarget(url)) } catch { /* validation happens on submit */ }
 
   function handleSubmit(event) {
     event.preventDefault()
@@ -22,12 +24,12 @@ function Home() {
     }
 
     try {
-      const { hostname, targetURL } = parseAnalysisTarget(value)
+      const { hostname, targetURL, omittedQuery, omittedFragment } = parseAnalysisTarget(value)
       clearInventorySession()
       clearReportRequests()
       setCollectedInvestigation(null)
       navigate('/scan/' + encodeURIComponent(hostname) + '/summary', {
-        state: { initialTargetURL: targetURL }
+        state: { initialTargetURL: targetURL, omittedQuery, omittedFragment }
       })
     } catch (err) {
       setError(err.message)
@@ -82,6 +84,7 @@ function Home() {
             <p id="eh-hint" className={error ? 'eh-error' : 'eh-hint'} aria-live="polite">
               {error || 'e.g. example.com '}
             </p>
+            {normalizationNotice && <p className="eh-hint" role="status">{normalizationNotice}</p>}
             <p className="eh-scope-note">
               Lookups may send the target to external intelligence providers; some checks contact the target directly. 
             </p>

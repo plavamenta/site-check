@@ -90,5 +90,11 @@ export function useServerSecurity(domain) {
     }
   }
 
-  return { result, loading, error, targetURL, setTargetURL, checkSecurity }
+  function changeTarget(value) {
+    setTargetURL(value)
+    setResult(null)
+    setError(null)
+  }
+
+  return { result, loading, error, targetURL, setTargetURL: changeTarget, checkSecurity }
 }

@@ -1,3 +1,6 @@
+import { CHECKS, STATUS_LABELS, reportStatus } from './analysisStatus.js'
+import { webSectionStatus } from './webSectionStatus.js'
+
 const rank = { critical: 0, high: 1, warning: 2, info: 3 }
 const headerNotes = {
   'Content-Security-Policy': 'Review the policy for this page and restrict permitted sources.',
@@ -85,17 +88,15 @@ export function buildSecurityFindings(result, supplemental = {}) {
 }
 
 export function securityCoverage(result, supplemental = {}) {
-  return [
-    { name: 'Headers & cookies', panel: 'headers', status: !result ? 'Not checked' : result.status === 'ok' ? 'Observed' : 'Incomplete' },
-    { name: 'Redirects', panel: 'redirects', status: !result?.https_redirects ? 'Not checked' : result.https_redirects.https?.completed && result.https_redirects.http?.completed ? 'Observed' : 'Incomplete' },
-    { name: 'Cache & cross-origin policies', panel: 'policies', status: !result ? 'Not checked' : !result.response_policies ? 'Unavailable' : result.status === 'ok' ? 'Observed' : 'Partial response' },
-    { name: 'Response insights', panel: 'information', status: result?.response_insights ? (result.status === 'ok' ? 'Observed' : 'Partial response') : 'Not checked' },
-    { name: 'OPTIONS / preflight', panel: 'cors', status: !supplemental.preflight ? 'Not checked' : supplemental.preflight.status === 'ok' ? 'Observed' : 'Incomplete' },
-    { name: 'CORS', panel: 'cors', status: !supplemental.cors ? 'Not checked' : supplemental.cors.status === 'ok' ? 'Observed' : 'Incomplete' },
-    { name: 'HSTS preload', panel: 'protocols', status: !supplemental.preload ? 'Not checked' : ['preloaded', 'pending', 'unknown', 'removed', 'pending-removal'].includes(supplemental.preload.status) ? 'Observed' : 'Incomplete' },
-    { name: 'Public web documents', panel: 'documents', status: !supplemental.documents ? 'Not checked' : supplemental.documents.status === 'ok' && list(supplemental.documents.documents).length > 0 && list(supplemental.documents.documents).every(d => ['present', 'missing'].includes(d.status)) ? 'Observed' : 'Incomplete' },
-    { name: 'TLS capabilities', panel: 'tls', status: !supplemental.tls ? 'Not checked' : supplemental.tls.status === 'ok' ? 'Observed' : 'Incomplete' }
-  ]
+  return CHECKS['server-side'].map(([id, name, anchor]) => {
+    const source = ['headers', 'redirects', 'policies', 'information'].includes(id) ? result : supplemental[id]
+    const status = source ? webSectionStatus('server-side', id, source) : null
+    // Legacy standalone reports can contain an HSTS enrollment state instead
+    // of the standardized API envelope used by the live dashboard.
+    const normalized = id === 'preload' && !source?.api && ['preloaded', 'pending', 'unknown', 'removed', 'pending-removal'].includes(status)
+      ? 'observed' : reportStatus(status ? { status } : null)
+    return { name, panel: anchor.replace('web-panel-', ''), status: STATUS_LABELS[normalized] }
+  })
 }
 
 // Zero findings only has meaning after at least one actual observation.
@@ -104,7 +105,8 @@ export function securityOverviewState(result, supplemental = {}) {
   const findings = buildSecurityFindings(result, supplemental)
   const coverage = securityCoverage(result, supplemental)
   const attempted = Boolean(result || Object.values(supplemental).some(Boolean))
-  const observed = coverage.some(item => ['Observed', 'Partial response'].includes(item.status)) ||
+  const observed = coverage.some(item => ['Completed', 'No data'].includes(item.status)) ||
+    Array.isArray(result?.security_headers) || Boolean(result?.cookie_security || result?.response_policies || result?.response_insights) ||
     list(supplemental.cors?.probes).some(probe => probe.status === 'ok') ||
     list(supplemental.preflight?.probes).some(probe => probe.status === 'ok') ||
     list(supplemental.tls?.versions).some(version => ['supported', 'rejected'].includes(version.status)) ||

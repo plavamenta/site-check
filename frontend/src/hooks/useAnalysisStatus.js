@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect } from 'react'
 import { NetworkInventoryContext } from './useNetworkInventory'
 import { useReportRun } from './useReportRun'
 import { summaryChecks } from '../utils/investigationSummary'
+import { webSectionStatus } from '../utils/webSectionStatus'
 import { reportStatus, reportTime, tabCoverage, summarizeChecks } from '../utils/analysisStatus'
 
 export const AnalysisStatusActions = createContext(null)
@@ -21,6 +22,11 @@ export function useAnalysisCheck(tab, id, report, options = {}) {
     register?.(tab, id, { status, checkedAt, detail, findingsJSON, cached, target })
   }, [register, tab, id, status, checkedAt, detail, findingsJSON, cached, target])
   useEffect(() => () => register?.(tab, id, null), [register, tab, id])
+}
+
+export function useWebSectionCheck(tab, id, report, options = {}) {
+  const section = report ? { status: webSectionStatus(tab, id, report) } : null
+  useAnalysisCheck(tab, id, report, { ...options, status: reportStatus(section, options) })
 }
 
 export function useTabAnalysis(tab) {

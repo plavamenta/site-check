@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseAnalysisTarget, getInitialTargetURL, switchTargetScheme } from '../src/utils/analysisTarget.js'
+import { parseAnalysisTarget, getInitialTargetURL, switchTargetScheme, omittedURLNotice } from '../src/utils/analysisTarget.js'
 
 test('retains the original protocol and path', () => {
   assert.deepEqual(parseAnalysisTarget('http://Example.com/products'), {
@@ -11,8 +11,13 @@ test('retains the original protocol and path', () => {
 })
 
 test('discards query parameters and fragments before navigation', () => {
-  assert.equal(parseAnalysisTarget('https://example.com/login?token=secret#section').targetURL,
-    'https://example.com/login')
+  const target = parseAnalysisTarget('https://example.com/login?token=secret#section')
+  assert.deepEqual(target, { hostname: 'example.com', targetURL: 'https://example.com/login', omittedQuery: true, omittedFragment: true })
+  assert.match(omittedURLNotice(target), /Query parameters and the URL fragment were removed/)
+  assert.ok(!JSON.stringify(target).includes('secret'))
+  assert.equal(parseAnalysisTarget('example.com/path#anchor?not-a-query').omittedQuery, undefined)
+  assert.match(omittedURLNotice(parseAnalysisTarget('example.com/path?')), /Query parameters were removed/)
+  assert.equal(omittedURLNotice(parseAnalysisTarget('example.com/path%3Fvalue')), '')
 })
 
 test('normalizes a trailing hostname dot', () => {

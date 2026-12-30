@@ -25,6 +25,23 @@ export function expirationStatus(value, now) {
   return { status: days <= 7 ? 'critical' : days <= 30 ? 'soon' : 'later', days }
 }
 
+
+// Certificate renewal warnings are relative to the validity period, with
+// upper bounds matching the previous 30/7-day policy for longer certificates.
+// Compare precise elapsed time, not rounded display days.
+export function certificateExpirationStatus(notBefore, notAfter, now) {
+  const expiry = expirationStatus(notAfter, now)
+  if (expiry.status === 'unknown' || expiry.status === 'expired') return expiry
+  const start = parseExpiration(notBefore)
+  const end = parseExpiration(notAfter)
+  if (!start || !end || end.millis <= start.millis) return expiry
+  const duration = end.millis - start.millis
+  const remaining = end.millis - now
+  const critical = Math.min(7 * DAY_MS, duration * 0.05)
+  const warning = Math.min(30 * DAY_MS, duration * 0.20)
+  return { ...expiry, status: remaining <= critical ? 'critical' : remaining <= warning ? 'soon' : 'later' }
+}
+
 export function certificateValidity(notBefore, notAfter, now) {
   const start = parseExpiration(notBefore)
   const end = parseExpiration(notAfter)
@@ -36,7 +53,7 @@ export function certificateValidity(notBefore, notAfter, now) {
 export function endpointExpirySummary(endpoints, now) {
   const entries = endpoints.map(item => ({
     ip: item.ip,
-    ...expirationStatus(item.ssl?.expiration_date, now)
+    ...certificateExpirationStatus(item.ssl?.valid_from, item.ssl?.expiration_date, now)
   }))
   const order = ['expired', 'critical', 'soon', 'unknown', 'later']
   const status = order.find(value => entries.some(item => item.status === value)) || 'unknown'

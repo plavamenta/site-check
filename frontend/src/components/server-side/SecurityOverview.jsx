@@ -1,3 +1,4 @@
+import { STATUS_LABELS } from '../../utils/analysisStatus'
 import StatusMark from '../shared/StatusMark'
 import { useState } from 'react'
 import { coverageAccent } from '../../utils/overviewAccents'
@@ -15,11 +16,12 @@ const levels = [
 ]
 
 export default function SecurityOverview({ domain, result, supplemental, loading, onOpen, checkDisabled }) {
-  const { findings, coverage, attempted, available, counts } = securityOverviewState(result, supplemental)
+  const { findings, attempted, available, counts } = securityOverviewState(result, supplemental)
   const analysis = useTabAnalysis('server-side')
   useOverviewEvidence('server-side', { target: result?.api?.target || domain, metrics: levels.map(([key, label]) => ({ label, value: counts[key] ?? null })), findings: findings.map(item => ({ ...item, detail: item.evidence, panel: 'web-panel-' + item.panel })), checkedAt: analysis.lastChecked })
   const [requestedPage, setRequestedPage] = useState(1)
   const { page, totalPages, visible, start, end } = paginateFindings(findings, requestedPage)
+  const coverage = analysis.coverage.map(row => ({ name: row.label, panel: row.panel.replace('web-panel-', ''), status: STATUS_LABELS[row.status] }))
   const exportData = buildServerExport(domain, result, supplemental, findings, coverage)
   return (
     <div className="web-overview-content">
@@ -63,13 +65,14 @@ export default function SecurityOverview({ domain, result, supplemental, loading
           </div>}
         </div>
       ) : <AnalysisState>No findings in the observations collected so far. This is not a security clearance.</AnalysisState>}
-      <h4>Analysis coverage</h4>
+      <h4>Analysis coverage <small className="data-source">{analysis.observed} / {analysis.total} sections completed</small></h4>
       <div className="sitecheck-coverage workspace-coverage">
-        {coverage.map(item => (
-          <button key={item.name} type="button" style={{ '--coverage-accent': coverageAccent('server-side', item.panel) }} onClick={() => onOpen(item.panel)}>
-            <strong>{item.name}</strong><StatusMark status={analysis.coverage.find(r => r.id === ({ headers: 'headers', redirects: 'redirects', policies: 'headers', information: 'headers', protocols: 'preload', documents: 'documents', tls: 'tls' }[item.panel] || (item.name.includes('OPTIONS') ? 'preflight' : 'cors')))?.status || ({ 'Observed': 'observed', 'Partial response': 'partial', 'Incomplete': 'partial', 'Unavailable': 'unavailable', 'Not checked': 'not_checked' }[item.status] || 'not_checked')}/>
+        {analysis.coverage.map(row => {
+          const panel = row.panel.replace('web-panel-', '')
+          return <button key={row.id} type="button" style={{ '--coverage-accent': coverageAccent('server-side', panel) }} onClick={() => onOpen(panel)}>
+            <strong>{row.label}</strong><StatusMark status={row.status} cached={row.cached}/>
           </button>
-        ))}
+        })}
       </div>
       <ExportButtons name={domain + '-server-side'} data={exportData.json} rows={exportData.csv} disabled={!available} action={<CheckAllButton disabled={checkDisabled} />} />
       <CheckAllStatus />

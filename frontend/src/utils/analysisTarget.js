@@ -40,7 +40,19 @@ export function parseAnalysisTarget(value) {
   }
 
   // Keep the scheme and path but never forward query parameters or fragments.
-  return { hostname, targetURL: parsed.protocol + '//' + hostname + path }
+  return {
+    hostname, targetURL: parsed.protocol + '//' + hostname + path,
+    // Only retain booleans, never potentially sensitive parameter values.
+    ...(input.split('#', 1)[0].includes('?') ? { omittedQuery: true } : {}),
+    ...(input.includes('#') ? { omittedFragment: true } : {})
+  }
+}
+
+export function omittedURLNotice({ omittedQuery, omittedFragment } = {}) {
+  if (!omittedQuery && !omittedFragment) return ''
+  const removed = omittedQuery && omittedFragment ? 'Query parameters and the URL fragment were'
+    : omittedQuery ? 'Query parameters were' : 'The URL fragment was'
+  return removed + ' removed for privacy and safety. Only the scheme, hostname and path will be analyzed.'
 }
 
 export function getInitialTargetURL(domain, candidate) {

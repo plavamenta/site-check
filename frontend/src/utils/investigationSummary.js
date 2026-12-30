@@ -6,9 +6,7 @@ export function summaryChecks(checks, report, domain, scope) {
   for (const result of report.results || []) {
     if (result.status === 'cancelled' || !Object.hasOwn(CHECKS, result.tab)) continue
     if (['discovery', 'network'].includes(result.tab) && report.investigation_scope !== scope) continue
-    let id = result.key.split(':').at(-1)
-    if (result.tab === 'client-side') id = 'html' // same static HTML endpoint
-    if (result.tab === 'server-side' && ['policies', 'information'].includes(id)) id = 'headers'
+    const id = result.key.split(':').at(-1)
     if (!CHECKS[result.tab].some(([key]) => key === id)) continue
     const original = merged[result.tab]?.[id]
     // Never replace live UI evidence (which may concern another URL or IP).

@@ -1,6 +1,6 @@
 import CheckAllProvider from '../context/CheckAllProvider'
 import { useCheckAll, useCheckAllStep } from '../hooks/useCheckAll'
-import { useAnalysisCheck } from '../hooks/useAnalysisStatus'
+import { useWebSectionCheck } from '../hooks/useAnalysisStatus'
 import { useState } from 'react'
 import { useParams } from 'react-router'
 import APIOutcomeNotice from '../components/shared/APIOutcomeNotice'
@@ -62,13 +62,10 @@ function ServerSideDashboard({ domain }) {
   const currentResult = selected && result?.requested_path === (selected.pathname || '/') &&
     result?.requested_scheme === selected.protocol.slice(0, -1) ? result : null
 
-  useAnalysisCheck('server-side', 'headers', currentResult, { loading, error,
-    status: !loading && !error && currentResult && !currentResult.security_headers && currentResult.api?.status === 'ok' ? 'unavailable' : undefined
-  })
-  const redirects = currentResult?.https_redirects
-  useAnalysisCheck('server-side', 'redirects', redirects, { loading, checkedAt: currentResult?.api?.checked_at, cached: currentResult?.api?.cached, target: currentResult?.api?.target,
-    status: !loading && redirects ? (redirects.https?.completed && redirects.http?.completed ? 'observed' : 'partial') : undefined
-  })
+  useWebSectionCheck('server-side', 'headers', currentResult, { loading, error })
+  useWebSectionCheck('server-side', 'redirects', currentResult, { loading, error })
+  useWebSectionCheck('server-side', 'policies', currentResult, { loading, error })
+  useWebSectionCheck('server-side', 'information', currentResult, { loading, error })
   const [expandedPanels, setExpandedPanels] = useState({
     headers: false,
     cookies: false,

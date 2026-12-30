@@ -4,7 +4,7 @@ import { useNetworkInventory } from '../hooks/useNetworkInventory'
 import { useInvestigation } from '../hooks/useInvestigation'
 import { useReportRun } from '../hooks/useReportRun'
 import { ALL_REPORT_ITEMS, REPORT_GROUPS, TEMPLATES, SUBDOMAIN_LIMITS, DNS_CHECK_LIMITS, reportContext, reuseEstimate, runReport } from '../utils/reportPlan'
-import { getInitialTargetURL } from '../utils/analysisTarget'
+import { getInitialTargetURL, omittedURLNotice } from '../utils/analysisTarget'
 import { TAB_ACCENTS } from '../utils/overviewAccents'
 import { reportStatus } from '../utils/analysisStatus'
 import { downloadReport, printReport, reportFindings, evidenceEntries, emptyEvidence, missingEvidenceLabel, hostRows, reportEvidenceEntries } from '../utils/reportExport'
@@ -102,6 +102,7 @@ export default function ReportBuilder() {
   let ctx = null
   try { ctx = reportContext(domain, inventory.scope, target, { consent, subdomainLimit, dnsCheckLimit, verification: inventory.verification,
     manualEvidence: saved.find(item => item.root === domain && item.target_url === getInitialTargetURL(domain, target))?.hunting?.reputation }) } catch { /* invalid target shown before running */ }
+  const normalizedNotice = ctx ? omittedURLNotice(ctx) || (state?.initialTargetURL === ctx.targetURL && target === ctx.targetURL ? omittedURLNotice(state) : '') : ''
   const ready = ctx ? reuseEstimate(items, ctx) : 0
   const finished = Object.values(progress).filter(s => s !== 'checking').length
   const alter = (keys, enable) => {
@@ -145,9 +146,10 @@ export default function ReportBuilder() {
         <label htmlFor="report-url">Target URL</label>
         <input id="report-url" value={target} disabled={running} onChange={event => setTarget(event.target.value)} spellCheck={false}/>
         {!ctx && <p className="error-notice">Enter an HTTP or HTTPS URL belonging to {domain}.</p>}
+        {ctx && normalizedNotice && <p className="target-normalization-notice" role="status">{normalizedNotice} <strong>Effective URL: {ctx.targetURL}</strong></p>}
         <label htmlFor="report-scope">Investigation scope</label>
         <select id="report-scope" disabled={running || inventory.allowedScopes.length < 2} value={inventory.scope} onChange={event => inventory.changeScope(event.target.value)}>{inventory.allowedScopes.map(scope => <option key={scope}>{scope}</option>)}</select>
-        <span className="data-source">Page checks use this URL without query parameters or fragments. IP checks use the first public address returned for the applicable hostname.</span>
+        <span className="data-source">Page checks use the effective URL. IP checks use the first public address returned for the applicable hostname.</span>
       </div>}
       {mode === 'collected' && <><p>Include analysis API responses collected before opening Generate Report. Original targets, provider statuses and timestamps are preserved. No new lookups are performed.</p>
         <p className="data-source">{existing.calls} API calls · {existing.results.length} report sections{existing.dropped ? ' · ' + existing.dropped + ' observations not retained' : ''}. Evidence is held for the current browser investigation; reload clears this history.</p>

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import DomainPanel from './DomainPanel'
 import InfoGrid from './InfoGrid'
 import ExpirationBadge from './ExpirationBadge'
-import { endpointExpirySummary, expirationStatus } from '../../utils/expiration'
+import { endpointExpirySummary, certificateExpirationStatus } from '../../utils/expiration'
 import { formatDateOnly } from '../../utils/formatters'
 
 function getTLSStatus(ssl) {
@@ -31,7 +31,7 @@ function TLSCertificates({ domain, endpoints, loading, error, checkedAt }) {
 
   const now = Date.parse(checkedAt)
   const expirySummary = endpointExpirySummary(error ? [] : endpoints, now)
-  const selectedExpiry = expirationStatus(error ? null : currentEndpoint?.ssl?.expiration_date, now)
+  const selectedExpiry = certificateExpirationStatus(currentEndpoint?.ssl?.valid_from, error ? null : currentEndpoint?.ssl?.expiration_date, now)
   const ssl = currentEndpoint?.ssl
   const certificateReceived =
     ssl?.certificate_present ??
@@ -114,6 +114,8 @@ function TLSCertificates({ domain, endpoints, loading, error, checkedAt }) {
           </span>
           {!loading && <ExpirationBadge {...selectedExpiry} />}
         </div>
+
+        <p className="data-source">Expiry warning: last 20% of certificate validity (up to 30 days). Critical: last 5% (up to 7 days). If the validity start date is unavailable, the 30/7-day thresholds apply.</p>
 
         {endpoints.length > 0 && (
           <div className="tls-ip-selector">
