@@ -3,8 +3,9 @@ import ssl
 import unittest
 from unittest.mock import Mock, call, patch
 
-from services.server_side.document_connection import connect_document
-from services.server_side.http_client import DestinationBlocked
+from services.common import http_client, document_connection
+from services.common.document_connection import connect_document
+from services.common.http_client import DestinationBlocked
 from services.client_side import document_client
 from services.discovery import content_discovery
 
@@ -71,9 +72,8 @@ class DocumentConnectionTests(unittest.TestCase):
                     "Content-Type": "text/html", "Content-Encoding": "identity"
                 }.get(name, default)
                 response.read.return_value = b"<html>"
-                with patch.object(module, "resolve_public_addresses",
-                                  return_value=[FIRST, SECOND]), patch.object(
-                    module, "PublicHTTPSConnection", side_effect=[first, second]
+                with patch.object(http_client, "resolve_public_addresses",
+                                  return_value=[FIRST, SECOND]), patch.object(http_client, "PublicHTTPSConnection", side_effect=[first, second]
                 ) as factory:
                     result = module.fetch_document(HOST, "https://" + HOST + "/", 512, ("text/html",))
                 self.assertEqual(result, (200, b"<html>", False, None))
@@ -90,9 +90,8 @@ class DocumentConnectionTests(unittest.TestCase):
                 conn = Mock()
                 conn.getresponse.return_value.status = 403
                 conn.getresponse.return_value.getheader.return_value = ""
-                with patch.object(module, "resolve_public_addresses",
-                                  return_value=[FIRST, SECOND]), patch.object(
-                    module, "PublicHTTPSConnection", return_value=conn
+                with patch.object(http_client, "resolve_public_addresses",
+                                  return_value=[FIRST, SECOND]), patch.object(http_client, "PublicHTTPSConnection", return_value=conn
                 ) as factory:
                     result = module.fetch_document(HOST, "https://" + HOST + "/", 512, ("text/html",))
                 self.assertEqual(result, (403, None, False, None))

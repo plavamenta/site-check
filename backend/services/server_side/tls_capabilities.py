@@ -1,11 +1,11 @@
 """Version-constrained handshakes on one DNS-validated public endpoint."""
-from concurrent.futures import ThreadPoolExecutor
+from services.common.cancellation import AnalysisExecutor
 from datetime import datetime, timezone
 import ssl
 import warnings
 
 from services.common.network import connect_public
-from services.server_side.http_client import resolve_public_addresses
+from services.common.http_client import resolve_public_addresses
 from services.server_side.cache import CACHE
 
 VERSIONS = (
@@ -79,12 +79,12 @@ def _fetch_tls_capabilities(domain):
         return result
     result["connected_ip"] = address
     # A maximum of four handshakes, for the same IP and SNI.
-    with ThreadPoolExecutor(max_workers=4) as executor:
+    with AnalysisExecutor(max_workers=4) as executor:
         result["versions"] = list(executor.map(
             lambda pair: probe_version(domain, address, *pair), VERSIONS))
     if any(row["version"] == "TLS 1.2" and row["status"] == "supported"
            for row in result["versions"]):
-        with ThreadPoolExecutor(max_workers=4) as executor:
+        with AnalysisExecutor(max_workers=4) as executor:
             result["cipher_samples"] = list(executor.map(
                 lambda cipher: probe_version(domain, address, "TLS 1.2",
                                              ssl.TLSVersion.TLSv1_2, cipher),

@@ -1,4 +1,3 @@
-import asyncio
 import hashlib
 from unittest.mock import patch
 
@@ -10,7 +9,7 @@ from schemas.api import APIResponse
 from schemas.script_inventory import ScriptInventoryData
 from services.threat_hunting import script_inventory as si
 from services.discovery.content_discovery import ContentUnavailable
-from services.server_side.http_client import DestinationBlocked
+from services.common.http_client import DestinationBlocked
 
 HOST = "example.com"
 TARGET = "https://example.com/products/"
@@ -128,13 +127,6 @@ def test_no_scripts_is_distinct_from_page_failure():
     with patch.object(si, "load_robots_policy", return_value=None), patch.object(si, "fetch_document", return_value=(403, None, False, None)):
         report = si.collect_page(HOST, TARGET)
     assert report["status"] == "blocked" and report["summary"] is None
-
-
-def test_crawlee_schedules_one_target_without_native_fetch():
-    with patch.object(si, "collect_page", return_value={"status": "no_data"}) as collect:
-        result = asyncio.run(si.crawl_page(HOST, TARGET, False))
-    assert result["status"] == "no_data"
-    collect.assert_called_once_with(HOST, TARGET, False)
 
 
 def test_router_contract_and_invalid_path():

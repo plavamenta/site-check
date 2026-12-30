@@ -84,18 +84,74 @@ export function unpackReport(envelope, { keepReport = false } = {}) {
   }
 }
 
+// Include the existing 60 s backend queue, the longest normal analyses, and
+// response transfer. Subfinder deliberately has a separate, longer budget.
+export const DEFAULT_REQUEST_TIMEOUT_MS = 150_000
+export const SUBFINDER_REQUEST_TIMEOUT_MS = 280_000
+
+export function requestTimeoutMs(url, method = 'GET') {
+  return method.toUpperCase() === 'GET' && /^\/api\/subdomains\/[^/?]+(?:\?|$)/.test(url)
+    ? SUBFINDER_REQUEST_TIMEOUT_MS
+    : DEFAULT_REQUEST_TIMEOUT_MS
+}
+
 export async function apiRequest(
   url,
-  { errorMessage = 'Request failed', keepReport = false, ...options } = {}
+  { errorMessage = 'Request failed', keepReport = false, timeoutMs,
+    signal: callerSignal, ...options } = {}
 ) {
   const generation = reportCacheGeneration()
   const evidenceEpoch = collectedEpoch()
-  const cacheable = !options.method || options.method === 'GET'
+  const cacheable = !options.method || options.method.toUpperCase() === 'GET'
+  const duration = timeoutMs ?? requestTimeoutMs(url, options.method)
+  const controller = new AbortController()
+  let timedOut = false
+  const onCallerAbort = () => controller.abort(callerSignal.reason)
+  if (callerSignal?.aborted) onCallerAbort()
+  else callerSignal?.addEventListener('abort', onCallerAbort, { once: true })
+
+  let onAbort
+  const cancelled = new Promise((_, reject) => {
+    onAbort = () => reject(controller.signal.reason ?? new DOMException('Aborted', 'AbortError'))
+    if (controller.signal.aborted) onAbort()
+    else controller.signal.addEventListener('abort', onAbort, { once: true })
+  })
+  const timer = setTimeout(() => {
+    timedOut = true
+    controller.abort(new DOMException('Request timed out', 'TimeoutError'))
+  }, duration)
+
+  try {
+    return await Promise.race([
+      cancelled,
+      performRequest(url, { errorMessage, keepReport, ...options, signal: controller.signal },
+        generation, evidenceEpoch, cacheable)
+    ])
+  } catch (error) {
+    if (!timedOut || callerSignal?.aborted) throw error
+    if (cacheable && generation === reportCacheGeneration()) forgetReportRequest(url)
+    const failure = new ApiError('The backend did not respond in time. Please try again.', {
+      code: 'TIMEOUT', apiStatus: 'unavailable', cause: error
+    })
+    rememberCollectedFailure(url, failure, evidenceEpoch)
+    throw failure
+  } finally {
+    clearTimeout(timer)
+    controller.signal.removeEventListener('abort', onAbort)
+    callerSignal?.removeEventListener('abort', onCallerAbort)
+  }
+}
+
+async function performRequest(
+  url, { errorMessage, keepReport, ...options }, generation, evidenceEpoch, cacheable
+) {
+  options.signal.throwIfAborted()
   if (cacheable && /[?&]refresh=true(?:&|$)/.test(url)) forgetReportRequest(url)
   let response
 
   try {
     response = await fetch(url, options)
+    options.signal.throwIfAborted()
   } catch (error) {
     if (isCancelled(error, options.signal)) {
       throw error
@@ -114,6 +170,7 @@ export async function apiRequest(
   if (isJsonResponse(response)) {
     try {
       data = await response.json()
+      options.signal.throwIfAborted()
     } catch (error) {
       if (isCancelled(error, options.signal)) {
         throw error
@@ -135,6 +192,7 @@ export async function apiRequest(
     throw failure
   }
 
+  options.signal.throwIfAborted()
   if (!response.ok) {
     if (cacheable && generation === reportCacheGeneration()) forgetReportRequest(url)
     const failure = getHttpError(response, data, errorMessage)

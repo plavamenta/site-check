@@ -2,14 +2,13 @@
 import asyncio
 import ast
 import logging
-import subprocess
 import sys
 from pathlib import Path
 
 from fastapi import FastAPI
 
 from security import RedactQuery, protect
-from services.common.worker_env import worker_env
+from services.common import process_runner
 
 BACKEND = Path(__file__).resolve().parents[1]
 
@@ -95,8 +94,8 @@ def test_access_log_keeps_full_urls_unless_redaction_is_enabled(monkeypatch):
 def test_provider_keys_do_not_reach_a_subprocess(monkeypatch):
     for name in ("VIRUSTOTAL_API_KEY", "IPINFO_TOKEN", "SOME_FUTURE_SECRET"):
         monkeypatch.setenv(name, "must-not-leak")
-    child = subprocess.run([sys.executable, "-c", "import os; print(*os.environ.values())"],
-                           env=worker_env(), capture_output=True, text=True, check=True)
+    child = process_runner.run_process([sys.executable, "-c", "import os; print(*os.environ.values())"], timeout=5)
+    assert child.returncode == 0
     assert "must-not-leak" not in child.stdout
 
 
@@ -106,8 +105,9 @@ def test_every_service_subprocess_uses_the_reduced_environment():
     for source in (BACKEND / "services").rglob("*.py"):
         for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
             if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                    and isinstance(node.func.value, ast.Name) and node.func.value.id == "subprocess"):
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "subprocess"
+                    and node.func.attr in {"Popen", "run", "call", "check_call", "check_output", "getoutput", "getstatusoutput"}):
                 env = next((k.value for k in node.keywords if k.arg == "env"), None)
                 calls.append((source.name, isinstance(env, ast.Call) and getattr(env.func, "id", "") == "worker_env"))
-    assert len(calls) >= 5
-    assert all(safe for _, safe in calls), calls
+    assert calls == [("process_runner.py", True)], calls

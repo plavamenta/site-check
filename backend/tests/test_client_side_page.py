@@ -10,7 +10,7 @@ from fastapi import HTTPException
 
 from services.client_side import page_analysis as page
 from services.common.ttl_cache import TTLCache
-from services.server_side.http_client import DestinationBlocked
+from services.common.http_client import DestinationBlocked
 from routers import client_side
 
 
@@ -42,7 +42,7 @@ class OfflineTests(unittest.TestCase):
             "socket.socket.connect", side_effect=AssertionError("Unexpected connection")
         ))
         self.enterContext(patch(
-            "subprocess.run", side_effect=AssertionError("Unexpected subprocess")
+            "services.common.process_runner.run_process", side_effect=AssertionError("Unexpected subprocess")
         ))
 
 
@@ -155,7 +155,7 @@ class WorkerTests(OfflineTests):
         self.slots = Mock()
         self.slots.acquire.return_value = True
         self.enterContext(patch.object(page, "WORKERS", self.slots))
-        self.run = self.enterContext(patch.object(page.subprocess, "run"))
+        self.run = self.enterContext(patch.object(page.process_runner, "run_process"))
 
     def test_successful_result_and_timeout_configuration(self):
         data = {**page.new_report(HOST), **parsed_result(), "status": "ok"}
@@ -334,7 +334,7 @@ class TargetWorkerTests(OfflineTests):
         self.slots = Mock()
         self.slots.acquire.return_value = True
         self.enterContext(patch.object(page, "WORKERS", self.slots))
-        self.run = self.enterContext(patch.object(page.subprocess, "run"))
+        self.run = self.enterContext(patch.object(page.process_runner, "run_process"))
 
     def test_worker_passes_path_and_scheme(self):
         target = "http://example.com/about"

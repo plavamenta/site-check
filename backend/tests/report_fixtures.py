@@ -295,7 +295,9 @@ def provider(method, url, **kwargs):
 
 
 # ---------------------------------------------------------------- processes
-real_run = subprocess.run
+from services.common import process_runner
+
+real_run = process_runner.run_process
 
 
 def run(command, *args, **kwargs):
@@ -317,7 +319,7 @@ def install():
     socket.getaddrinfo = getaddrinfo
     socket.create_connection = create_connection
     ssl.SSLContext.wrap_socket = wrap_socket
-    subprocess.run = run
+    process_runner.run_process = run
 
 
 # ---------------------------------------------------------------- requests
@@ -325,12 +327,21 @@ def call(app, path, method="GET", body=None):
     parsed = urlsplit(path)
     data = json.dumps(body).encode() if body is not None else b""
     events = []
+    sent = False
+    finished = asyncio.Event()
 
     async def receive():
-        return {"type": "http.request", "body": data, "more_body": False}
+        nonlocal sent
+        if not sent:
+            sent = True
+            return {"type": "http.request", "body": data, "more_body": False}
+        await finished.wait()
+        return {"type": "http.disconnect"}
 
     async def send(event):
         events.append(event)
+        if event["type"] == "http.response.body" and not event.get("more_body", False):
+            finished.set()
 
     asyncio.run(app({"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "scheme": "http",
                      "method": method, "path": parsed.path, "raw_path": parsed.path.encode(),

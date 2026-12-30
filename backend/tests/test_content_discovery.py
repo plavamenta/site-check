@@ -6,8 +6,9 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+from services.common import http_client, document_connection
 from services.discovery import content_discovery as content
-from services.server_side.http_client import DestinationBlocked
+from services.common.http_client import DestinationBlocked
 
 
 HOST = "example.com"
@@ -28,7 +29,7 @@ class OfflineTestCase(unittest.TestCase):
             "socket.socket.connect", side_effect=AssertionError("Unexpected connection")
         ))
         self.enterContext(patch(
-            "subprocess.run", side_effect=AssertionError("Unexpected subprocess")
+            "services.common.process_runner.run_process", side_effect=AssertionError("Unexpected subprocess")
         ))
 
 
@@ -227,13 +228,11 @@ class TargetValidationTests(OfflineTestCase):
 class DocumentFetchTests(OfflineTestCase):
     def setUp(self):
         super().setUp()
-        self.resolve = self.enterContext(patch.object(
-            content, "resolve_public_addresses",
+        self.resolve = self.enterContext(patch.object(http_client, "resolve_public_addresses",
             return_value=["2606:4700:4700::1111", "8.8.8.8"],
         ))
         self.connection = Mock()
-        self.constructor = self.enterContext(patch.object(
-            content, "PublicHTTPSConnection", return_value=self.connection,
+        self.constructor = self.enterContext(patch.object(http_client, "PublicHTTPSConnection", return_value=self.connection,
         ))
         self.response = self.connection.getresponse.return_value
 
@@ -369,7 +368,7 @@ class WorkerTests(OfflineTestCase):
         self.workers = Mock()
         self.workers.acquire.return_value = True
         self.enterContext(patch.object(content, "WORKERS", self.workers))
-        self.run = self.enterContext(patch.object(content.subprocess, "run"))
+        self.run = self.enterContext(patch.object(content.process_runner, "run_process"))
 
     def test_busy_worker_returns_without_starting_process(self):
         self.workers.acquire.return_value = False

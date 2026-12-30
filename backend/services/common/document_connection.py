@@ -2,8 +2,8 @@
 
 import ssl
 
-from services.common.network import is_public_ip
-from services.server_side.http_client import DestinationBlocked
+from services.common.network import DestinationBlocked, is_public_ip
+from services.common.deadline import remaining
 
 
 MAX_CONNECTION_ATTEMPTS = 3
@@ -27,6 +27,7 @@ def connect_document(connection_class, hostname, addresses, port):
 
     last_error = None
     for address in candidates[:MAX_CONNECTION_ATTEMPTS]:
+        remaining()
         connection = connection_class(hostname, address, port)
         try:
             connection.connect()

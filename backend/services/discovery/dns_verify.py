@@ -1,7 +1,7 @@
 import dns.resolver
 import dns.exception
 
-from concurrent.futures import ThreadPoolExecutor
+from services.common.cancellation import AnalysisExecutor
 from datetime import datetime, timezone
 
 from services.dns.resolver import DNS_RESOLVERS, create_resolver
@@ -129,7 +129,7 @@ def verify_subdomains(hostnames):
 
     hostnames = list(dict.fromkeys(hostnames))
 
-    with ThreadPoolExecutor(max_workers=5) as executor:
+    with AnalysisExecutor(max_workers=5) as executor:
 
         results = list(
             executor.map(

@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 
 from bs4 import BeautifulSoup
 
-from services.common.worker_env import worker_env
+from services.common import process_runner
 from services.common.worker_limits import limit_memory
 from services.client_side import advisory_lookup
 from services.client_side.document_client import normalize_target
@@ -25,8 +25,8 @@ from services.client_side.page_analysis import validate_page_target, HTML_MEDIA_
 from services.client_side.resource_integrity import byte_digests, verify_integrity, service_worker_references
 from services.common.api_result import utc_now
 from services.common.ttl_cache import TTLCache
-from services.discovery.content_discovery import ContentUnavailable, HTML_LIMIT
-from services.server_side.http_client import DestinationBlocked
+from services.common.document_fetch import ContentUnavailable, HTML_LIMIT
+from services.common.network import DestinationBlocked
 from services.threat_hunting.script_inventory import Collector, script_type, MAX_DOWNLOADS, MAX_ROWS, SCRIPT_LIMIT
 
 SOURCE = "Static resource intelligence"
@@ -224,21 +224,16 @@ def run_worker(hostname, target, include):
     if not WORKERS.acquire(blocking=False):
         return {**report, "error": "Resource analysis is busy"}
     try:
-        proc = subprocess.run([sys.executable, "-m", "services.client_side.resource_analysis",
+        proc = process_runner.run_process([sys.executable, "-m", "services.client_side.resource_analysis",
                                hostname, target, "1" if include else "0"],
-                              cwd=Path(__file__).resolve().parents[2], capture_output=True,
-                              text=True, encoding="utf-8", errors="replace", timeout=WORKER_TIMEOUT, check=False,
-                              env=worker_env())
-        if proc.returncode == 0:
-            for line in reversed(proc.stdout.splitlines()):
-                if line.startswith(RESULT_PREFIX):
-                    result = json.loads(line[len(RESULT_PREFIX):])
-                    if (isinstance(result, dict) and result.get("target_url") == target and
-                            result.get("hostname") == hostname and result.get("include_third_party") == include and
-                            isinstance(result.get("scripts"), list) and
-                            result.get("status") in {"ok", "partial", "no_data", "blocked", "unavailable", "rate_limited", "error"}):
-                        return result
-                    break
+                              cwd=Path(__file__).resolve().parents[2], timeout=WORKER_TIMEOUT)
+        result = process_runner.worker_result(proc, RESULT_PREFIX)
+        if (result is not None and result.get("target_url") == target
+                and result.get("hostname") == hostname
+                and result.get("include_third_party") == include
+                and isinstance(result.get("scripts"), list)
+                and result.get("status") in {"ok", "partial", "no_data", "blocked", "unavailable", "rate_limited", "error"}):
+            return result
         report["error"] = "Resource analysis worker failed"
     except subprocess.TimeoutExpired:
         report["error"] = "Resource analysis timed out"

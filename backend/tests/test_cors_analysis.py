@@ -4,9 +4,10 @@ import ssl
 import unittest
 from unittest.mock import call, patch
 
+from services.common import http_client, document_connection
 from services.common.ttl_cache import TTLCache
 from services.server_side import cors_analysis as cors
-from services.server_side.http_client import DestinationBlocked
+from services.common.http_client import DestinationBlocked
 
 
 A, B = cors.TEST_ORIGINS
@@ -134,11 +135,10 @@ class CORSTests(unittest.TestCase):
             cors.build_target("example.com", "/", "file")
 
     def test_request_uses_pinned_connections_no_credentials_or_body(self):
-        for scheme, port, cls in (("https", 443, cors.PublicHTTPSConnection),
-                                  ("http", 80, cors.PublicHTTPConnection)):
-            with self.subTest(scheme=scheme), patch.object(
-                cors, "resolve_public_addresses", return_value=["8.8.8.8"]
-            ) as resolve, patch.object(cors, "connect_document") as connect:
+        for scheme, port, cls in (("https", 443, http_client.PublicHTTPSConnection),
+                                  ("http", 80, http_client.PublicHTTPConnection)):
+            with self.subTest(scheme=scheme), patch.object(http_client, "resolve_public_addresses", return_value=["8.8.8.8"]
+            ) as resolve, patch.object(document_connection, "connect_document") as connect:
                 conn = connect.return_value
                 resp = conn.getresponse.return_value
                 resp.status = 200
@@ -158,13 +158,12 @@ class CORSTests(unittest.TestCase):
                 conn.close.assert_called_once()
 
     def test_origin_allowlist_and_blocked_dns(self):
-        with patch.object(cors, "resolve_public_addresses") as resolve:
+        with patch.object(http_client, "resolve_public_addresses") as resolve:
             with self.assertRaises(ValueError):
                 cors.fetch_cors_response(TARGET, "https://other.example")
             resolve.assert_not_called()
-        with patch.object(cors, "resolve_public_addresses",
-                          side_effect=DestinationBlocked("Private")), patch.object(
-            cors, "connect_document"
+        with patch.object(http_client, "resolve_public_addresses",
+                          side_effect=DestinationBlocked("Private")), patch.object(document_connection, "connect_document"
         ) as connect:
             with self.assertRaises(DestinationBlocked):
                 cors.fetch_cors_response(TARGET, A)
@@ -276,9 +275,8 @@ class CORSTests(unittest.TestCase):
         self.assertNotIn("lang=de", serialized)
 
     def test_validated_redirect_query_is_sent_but_not_reported(self):
-        with patch.object(cors, "resolve_public_addresses",
-                          return_value=["8.8.8.8"]), patch.object(
-            cors, "connect_document"
+        with patch.object(http_client, "resolve_public_addresses",
+                          return_value=["8.8.8.8"]), patch.object(document_connection, "connect_document"
         ) as connect:
             conn = connect.return_value
             resp = conn.getresponse.return_value
@@ -288,9 +286,9 @@ class CORSTests(unittest.TestCase):
             self.assertEqual(conn.request.call_args.args, ("GET", "/page?lang=en"))
 
     def test_every_redirect_reresolves_destination(self):
-        with patch.object(cors, "resolve_public_addresses", side_effect=[
+        with patch.object(http_client, "resolve_public_addresses", side_effect=[
             ["8.8.8.8"], DestinationBlocked("Private")
-        ]) as resolve, patch.object(cors, "connect_document") as connect:
+        ]) as resolve, patch.object(document_connection, "connect_document") as connect:
             conn = connect.return_value
             resp = conn.getresponse.return_value
             resp.status = 302

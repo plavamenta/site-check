@@ -6,7 +6,7 @@ from schemas.ioc_reputation import IOCReputationData, IOCReputationRequest
 from services.threat_hunting import ioc_reputation
 from services.client_side.page_analysis import validate_page_target
 from services.common.api_result import response
-from services.discovery.content_discovery import ContentUnavailable
+from services.common.document_fetch import ContentUnavailable
 from services.threat_hunting.script_inventory import SOURCE, get_script_inventory
 from validators import validate_domain
 

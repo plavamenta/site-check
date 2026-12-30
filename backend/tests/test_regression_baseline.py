@@ -45,7 +45,6 @@ def test_doh_non_object_payload_returns_a_structured_error():
     pytest.param("https://example.com:8443/a", id="nonstandard-port"),
     pytest.param("https://example.com/" + "a" * 3000, id="overlong-path"),
 ])
-@pytest.mark.xfail(strict=True, raises=pytest.fail.Exception, reason="R11 / Phase 3: URL validation before provider submission")
 def test_virustotal_rejects_invalid_target_before_contacting_provider(url):
     with patch.object(reputation, "get_virustotal_reputation", return_value={
         "status": "no_data", "error": None,

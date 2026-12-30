@@ -1,7 +1,7 @@
 import dns.resolver
 import dns.exception
 
-from concurrent.futures import ThreadPoolExecutor
+from services.common.cancellation import AnalysisExecutor
 
 from services.dns.resolver import (
     DNS_RESOLVERS,
@@ -67,7 +67,7 @@ def get_dns_info(domain, resolver_name="cloudflare"):
         "TXT", "CNAME", "SOA"
     ]
 
-    with ThreadPoolExecutor(max_workers=4) as executor:
+    with AnalysisExecutor(max_workers=4) as executor:
         futures = [
             executor.submit(
                 query_basic_record,

@@ -10,6 +10,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from schemas.api import APIStatus as S
 from services.common.api_result import response as api_response
+from services.common.cancellation import AnalysisCancelled
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -61,7 +62,14 @@ async def handle_validation_error(request: Request, exc: RequestValidationError)
     )
 
 
+async def handle_cancellation(request: Request, exc: AnalysisCancelled):
+    return JSONResponse(status_code=503, content=api_response(
+        None, "SiteCheck", {}, S.UNAVAILABLE, cached=False,
+        code="CANCELLED", message="Analysis cancelled."))
+
+
 def register_exception_handlers(app: FastAPI):
+    app.add_exception_handler(AnalysisCancelled, handle_cancellation)
     app.add_exception_handler(StarletteHTTPException, handle_http_error)
     app.add_exception_handler(RequestValidationError, handle_validation_error)
     app.add_exception_handler(Exception, handle_unexpected_error)

@@ -1,7 +1,7 @@
 from services.reputation.outcomes import reputation_outcome
 from schemas.api import API_ERROR_RESPONSES, APIResponse, ReportResponse, ThreatFoxData, VirusTotalData, AbuseIPDBData, URLhausData, URLScanData
 from services.common.api_result import respond, response
-from urllib.parse import urlsplit
+from services.common.web_target import validate_provider_page_url
 import ipaddress
 import os
 
@@ -47,17 +47,7 @@ def virustotal_reputation(
         return respond(domain, "VirusTotal", get_virustotal_reputation(domain, "domain", refresh=refresh), reputation_outcome)
 
     try:
-        parsed = urlsplit(url)
-
-        if (
-            parsed.scheme not in ("http", "https")
-            or parsed.hostname != domain
-            or parsed.username
-            or parsed.password
-            or parsed.query
-            or parsed.fragment
-        ):
-            raise ValueError()
+        validate_provider_page_url(domain, url)
 
     except ValueError:
         raise HTTPException(

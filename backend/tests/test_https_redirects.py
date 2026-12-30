@@ -6,7 +6,8 @@ import unittest
 from unittest.mock import call, patch
 from urllib.parse import urlsplit
 
-from services.server_side import http_client, https_redirects
+from services.common import http_client
+from services.server_side import https_redirects
 
 
 HTTP = "http://example.com/"
@@ -252,6 +253,12 @@ class RedirectTests(unittest.TestCase):
                 return [("Location", target)]
 
         class FakeConnection:
+            address = "8.8.8.8"
+            sock = None
+
+            def connect(self):
+                pass
+
             def request(self, method, path, headers):
                 pass
 

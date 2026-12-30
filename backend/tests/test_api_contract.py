@@ -26,16 +26,20 @@ def request(path, *, method="GET", body=None, application=app, return_headers=Fa
     data = json.dumps(body).encode() if body is not None else b""
     events = []
     sent = False
+    finished = asyncio.Event()
 
     async def receive():
         nonlocal sent
         if not sent:
             sent = True
             return {"type": "http.request", "body": data, "more_body": False}
+        await finished.wait()
         return {"type": "http.disconnect"}
 
     async def send(event):
         events.append(event)
+        if event["type"] == "http.response.body" and not event.get("more_body", False):
+            finished.set()
 
     async def run():
         try:

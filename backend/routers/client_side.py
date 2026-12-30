@@ -7,7 +7,7 @@ from services.client_side.page_analysis import (
     get_page_analysis,
     validate_page_target,
 )
-from services.discovery.content_discovery import ContentUnavailable
+from services.common.document_fetch import ContentUnavailable
 from validators import validate_domain
 from services.client_side.resource_analysis import get_resource_analysis, SOURCE as RESOURCE_SOURCE
 

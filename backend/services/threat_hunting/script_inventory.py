@@ -1,19 +1,17 @@
 """Bounded static script collection. Never execute, import, or serve script bytes."""
 
-import asyncio
 import hashlib
 import http.client
 import json
 import ssl
 import subprocess
 import sys
-from datetime import timedelta
 from pathlib import Path
 from threading import BoundedSemaphore
 from time import monotonic
 from urllib.parse import urlsplit
 
-from services.common.worker_env import worker_env
+from services.common import process_runner
 from services.common.worker_limits import limit_memory
 from services.client_side.document_client import (
     fetch_document, load_robots_policy, normalize_target, redirect_target,
@@ -22,10 +20,12 @@ from services.client_side.html_analysis import parse_http_url, origin_key, displ
 from services.client_side.page_analysis import validate_page_target, HTML_MEDIA_TYPES
 from services.common.api_result import utc_now
 from services.common.ttl_cache import TTLCache
-from services.discovery.content_discovery import (
-    ContentUnavailable, HTML_LIMIT, MAX_REDIRECTS, REDIRECT_CODES, check_robots,
+from services.common.document_fetch import (
+    ContentUnavailable, HTML_LIMIT, check_robots,
 )
-from services.server_side.http_client import DestinationBlocked
+from services.common.network import DestinationBlocked
+from services.common.deadline import deadline_scope
+from services.common.redirects import RedirectTrail, RedirectLimit, RedirectLoop, MAX_REDIRECTS, REDIRECT_CODES
 from services.threat_hunting.local_network import scan_local_network, summarize_local_network
 from services.threat_hunting.ast_analysis import scan_ast, summarize_ast
 from services.threat_hunting.obfuscation import summarize_obfuscation, unavailable as obfuscation_unavailable
@@ -33,7 +33,7 @@ from services.threat_hunting.yara_detection import scan_yara, summarize_yara, ru
 from services.threat_hunting.threat_findings import summarize_threat_findings
 from services.threat_hunting.ioc_extraction import scan_iocs, summarize_iocs
 
-SOURCE = "Crawlee / Static JavaScript inventory"
+SOURCE = "Static JavaScript inventory"
 SCRIPT_MEDIA_TYPES = (
     "application/javascript", "text/javascript", "application/ecmascript",
     "text/ecmascript", "application/x-javascript", "text/x-javascript",
@@ -117,37 +117,38 @@ class Collector:
     def fetch(self, hostname, url, limit, media_types, *, allow_downgrade=False,
               allowed_origin=None):
         """All actual requests use the existing pinned HTTP(S) client."""
-        current = normalize_target(hostname, url)
-        visited = {current}
-        for hop in range(MAX_REDIRECTS + 1):
-            self.ensure_time()
-            parsed = urlsplit(current)
-            if allowed_origin is not None and origin_key(parsed) != allowed_origin:
-                raise DestinationBlocked("Script redirect outside its original origin")
-            key = (hostname, parsed.scheme)
-            if key not in self.robots:
+        with deadline_scope(expires_at=self.deadline):
+            current = normalize_target(hostname, url)
+            trail = RedirectTrail(current, MAX_REDIRECTS)
+            for hop in trail:
+                self.ensure_time()
+                parsed = urlsplit(current)
+                if allowed_origin is not None and origin_key(parsed) != allowed_origin:
+                    raise DestinationBlocked("Script redirect outside its original origin")
+                key = (hostname, parsed.scheme)
+                if key not in self.robots:
+                    try:
+                        self.robots[key] = load_robots_policy(*key)
+                    except (ContentUnavailable, DestinationBlocked, OSError, http.client.HTTPException, ValueError) as exc:
+                        self.robots[key] = exc
+                policy = self.robots[key]
+                if isinstance(policy, Exception):
+                    raise policy
+                check_robots(policy, current)
+                self.ensure_time()
+                status, body, truncated, location = fetch_document(hostname, current, limit, media_types)
+                if status not in REDIRECT_CODES:
+                    return current, status, body, truncated
                 try:
-                    self.robots[key] = load_robots_policy(*key)
-                except (ContentUnavailable, DestinationBlocked, OSError, http.client.HTTPException, ValueError) as exc:
-                    self.robots[key] = exc
-            policy = self.robots[key]
-            if isinstance(policy, Exception):
-                raise policy
-            check_robots(policy, current)
-            self.ensure_time()
-            status, body, truncated, location = fetch_document(hostname, current, limit, media_types)
-            if status not in REDIRECT_CODES:
-                return current, status, body, truncated
-            if hop == MAX_REDIRECTS:
-                raise ContentUnavailable("Redirect limit reached")
-            target = redirect_target(hostname, current, location)
-            if target in visited:
-                raise ContentUnavailable("Redirect loop detected")
-            if parsed.scheme == "https" and urlsplit(target).scheme == "http" and not allow_downgrade:
-                raise DestinationBlocked("HTTPS downgrade redirect not followed")
-            visited.add(target)
-            current = target
-        raise ContentUnavailable("Redirect limit reached")
+                    target = trail.advance(redirect_target(hostname, current, location))
+                except RedirectLimit as exc:
+                    raise ContentUnavailable("Redirect limit reached", code="REDIRECT_LIMIT") from exc
+                except RedirectLoop as exc:
+                    raise ContentUnavailable("Redirect loop detected", code="REDIRECT_LOOP") from exc
+                if parsed.scheme == "https" and urlsplit(target).scheme == "http" and not allow_downgrade:
+                    raise DestinationBlocked("HTTPS downgrade redirect not followed")
+                current = target
+            raise ContentUnavailable("Redirect limit reached")
 
     def body_metadata(self, body):
         return metadata(body, "response_bytes", deadline=self.deadline, cache=self.analysis_by_hash)
@@ -309,57 +310,24 @@ def collect_page(hostname, target, third_party=False):
     return report
 
 
-async def crawl_page(hostname, target, third_party):
-    from crawlee.crawlers import BasicCrawler
-    from crawlee.storage_clients import MemoryStorageClient
-
-    report = new_report(hostname, target, third_party)
-    report["error"] = "Crawler did not complete"
-    # Crawlee schedules exactly one selected page; no native crawler fetching,
-    # auto-enqueue, session rotation, or navigation to discovered indicators.
-    crawler = BasicCrawler(
-        storage_client=MemoryStorageClient(), max_requests_per_crawl=1,
-        max_request_retries=0, max_session_rotations=0, use_session_pool=False,
-        retry_on_blocked=False, respect_robots_txt_file=False,
-        request_handler_timeout=timedelta(seconds=WORKER_TIMEOUT - 5),
-        configure_logging=False,
-    )
-
-    @crawler.router.default_handler
-    async def handler(context):
-        nonlocal report
-        if context.request.url == target:
-            report = await asyncio.to_thread(collect_page, hostname, target, third_party)
-
-    await crawler.run([target])
-    return report
-
-
 def run_worker(hostname, target, third_party):
     report = new_report(hostname, target, third_party)
     if not WORKERS.acquire(blocking=False):
         report["error"] = "Script collection is busy"
         return report
     try:
-        proc = subprocess.run(
+        proc = process_runner.run_process(
             [sys.executable, "-m", "services.threat_hunting.script_inventory",
              hostname, target, "1" if third_party else "0"],
-            cwd=Path(__file__).resolve().parents[2], capture_output=True,
-            text=True, encoding="utf-8", errors="replace", timeout=WORKER_TIMEOUT,
-            check=False,
-            env=worker_env(),
+            cwd=Path(__file__).resolve().parents[2], timeout=WORKER_TIMEOUT,
         )
-        if proc.returncode == 0:
-            for line in reversed(proc.stdout.splitlines()):
-                if line.startswith(RESULT_PREFIX):
-                    result = json.loads(line[len(RESULT_PREFIX):])
-                    if (isinstance(result, dict) and result.get("target_url") == target
-                            and result.get("hostname") == hostname
-                            and result.get("include_third_party") == third_party
-                            and isinstance(result.get("scripts"), list)
-                            and result.get("status") in {"ok", "partial", "no_data", "blocked", "unavailable", "rate_limited", "error"}):
-                        return result
-                    break
+        result = process_runner.worker_result(proc, RESULT_PREFIX)
+        if (result is not None and result.get("target_url") == target
+                and result.get("hostname") == hostname
+                and result.get("include_third_party") == third_party
+                and isinstance(result.get("scripts"), list)
+                and result.get("status") in {"ok", "partial", "no_data", "blocked", "unavailable", "rate_limited", "error"}):
+            return result
         report["error"] = "Script collection worker failed"
     except subprocess.TimeoutExpired:
         report["error"] = "Script collection timed out"
@@ -385,4 +353,4 @@ if __name__ == "__main__":
     parsed = urlsplit(target)
     if include not in {"0", "1"} or validate_page_target(host, parsed.path or "/", parsed.scheme) != target:
         sys.exit(2)
-    print(RESULT_PREFIX + json.dumps(asyncio.run(crawl_page(host, target, include == "1")), ensure_ascii=True))
+    print(RESULT_PREFIX + json.dumps(collect_page(host, target, include == "1"), ensure_ascii=True))

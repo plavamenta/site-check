@@ -4,7 +4,7 @@ import socket
 import time
 from datetime import datetime, timezone
 
-from concurrent.futures import ThreadPoolExecutor
+from services.common.cancellation import AnalysisExecutor
 
 from services.common.ttl_cache import TTLCache
 
@@ -136,7 +136,7 @@ def query_system_resolver(domain):
 
 def _compare_dns_resolvers(domain):
 
-    with ThreadPoolExecutor(max_workers=5) as executor:
+    with AnalysisExecutor(max_workers=5) as executor:
 
         futures = [
             executor.submit(

@@ -1,7 +1,7 @@
 import re
 import tldextract
 
-from concurrent.futures import ThreadPoolExecutor
+from services.common.cancellation import AnalysisExecutor
 
 from services.dns.doh_client import doh_query, get_txt_records
 
@@ -14,7 +14,7 @@ extract_domain = tldextract.TLDExtract(suffix_list_urls=())
 
 def check_dnssec(domain):
 
-    with ThreadPoolExecutor(max_workers=2) as executor:
+    with AnalysisExecutor(max_workers=2) as executor:
         soa_future = executor.submit(doh_query, domain, "SOA")
         ds_future = executor.submit(doh_query, domain, "DS")
 
@@ -326,7 +326,7 @@ def get_dns_security(domain, selector=None):
             "Invalid registered domain"
         )
 
-    with ThreadPoolExecutor(max_workers=6) as executor:
+    with AnalysisExecutor(max_workers=6) as executor:
 
         tasks = {
             "dnssec": executor.submit(

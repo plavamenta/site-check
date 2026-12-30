@@ -4,6 +4,7 @@ from fastapi import HTTPException
 
 from services.common.domains import DOMAIN_PATTERN
 from services.common.network import is_public_ip
+from services.common.web_target import build_page_target
 
 
 def validate_domain(domain: str) -> str:
@@ -28,3 +29,10 @@ def validate_public_ip(ip: str) -> str:
         )
 
     return address
+
+
+def validate_web_target(hostname, path="/", scheme="https"):
+    try:
+        return build_page_target(hostname, path, scheme)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error

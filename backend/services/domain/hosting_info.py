@@ -3,7 +3,7 @@ from services.common.outcomes import mark_failure, http_failure, json_object, op
 
 import os
 import requests
-from concurrent.futures import ThreadPoolExecutor
+from services.common.cancellation import AnalysisExecutor
 
 from services.common import provider_http
 from services.common.network import is_public_ip
@@ -97,7 +97,7 @@ def get_hosting_info(addresses):
     selected = addresses[:MAX_IP_ADDRESSES]
 
     # Look up multiple IP addresses concurrently
-    with ThreadPoolExecutor(max_workers=4) as executor:
+    with AnalysisExecutor(max_workers=4) as executor:
 
         results = list(
             executor.map(get_ip_details, selected)

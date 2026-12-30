@@ -2,6 +2,8 @@ import socket
 
 import dns.resolver
 
+from services.common.cancellation import check_cancelled
+
 
 DNS_RESOLVERS = {
     "cloudflare": {
@@ -36,6 +38,7 @@ DNS_SERVERS = {
 
 def create_resolver(nameservers=None, *, timeout=2, lifetime=5):
     """Create an independent DNS resolver with the requested settings."""
+    check_cancelled()
     resolver = dns.resolver.Resolver(configure=nameservers is None)
 
     if nameservers is not None:
@@ -59,6 +62,7 @@ def create_named_resolver(resolver_name, *, timeout=2, lifetime=5):
 
 
 def get_system_answers(domain):
+    check_cancelled()
     return socket.getaddrinfo(
         domain,
         443,

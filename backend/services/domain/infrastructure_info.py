@@ -1,5 +1,5 @@
 import ipaddress
-from concurrent.futures import ThreadPoolExecutor
+from services.common.cancellation import AnalysisExecutor
 
 from services.common.network import is_public_ip
 from services.dns.dns_comparison import compare_dns_resolvers
@@ -113,8 +113,8 @@ def get_infrastructure_info(domain):
     selected = prioritized[:MAX_ANALYZED_IPS]
 
     with (
-        ThreadPoolExecutor(max_workers=1) as hosting_executor,
-        ThreadPoolExecutor(max_workers=4) as tls_executor
+        AnalysisExecutor(max_workers=1) as hosting_executor,
+        AnalysisExecutor(max_workers=4) as tls_executor
     ):
         hosting_future = hosting_executor.submit(
             get_hosting_info,

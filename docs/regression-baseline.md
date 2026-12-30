@@ -223,3 +223,11 @@ the local Chromium/Playwright browser executable was unavailable. Before
 merging, manually verify Quick Scan/Report Builder mutual exclusion,
 cancellation, retry, CORS-only and resource-only transfer in a connected
 browser and re-run CI in its pinned environment.
+
+## Phase 2 and Phase 3 status
+
+Phase 2 resolved R09 (RDAP non-object response) and R10 (DoH non-object
+response). Phase 3 resolves R11 (the three VirusTotal URL validation
+variants). These five cases now run normally, without any expected-failure
+markers. See [backend API contract](backend-api-contract.md) and
+[shared transport](http-transport.md) for design details and limitations.

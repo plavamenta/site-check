@@ -2,7 +2,7 @@
 
 import ipaddress
 import secrets
-from concurrent.futures import ThreadPoolExecutor
+from services.common.cancellation import AnalysisExecutor
 from datetime import datetime, timezone
 from threading import BoundedSemaphore
 from time import monotonic
@@ -172,7 +172,7 @@ def run_lookup(scope):
         return report
     try:
         names = sample_names(scope)
-        with ThreadPoolExecutor(max_workers=len(RESOLVERS)) as executor:
+        with AnalysisExecutor(max_workers=len(RESOLVERS)) as executor:
             futures = [
                 executor.submit(inspect_resolver, key, label, names)
                 for key, label in RESOLVERS

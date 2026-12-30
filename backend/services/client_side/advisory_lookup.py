@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import requests
 from services.client_side.dependency_inventory import library_hint
 from services.common import provider_http
+from services.common.deadline import within_deadline, remaining
 from services.common.ttl_cache import TTLCache
 
 SOURCE = "OSV"
@@ -32,6 +33,7 @@ def dependency_hint(parsed):
             "eligible": bool(version and EXACT_VERSION.fullmatch(version)), "basis": "URL hint"}
 
 
+@within_deadline(24)
 def _query(pairs):
     base = {"source": SOURCE, "checked_at": datetime.now(timezone.utc).isoformat(),
             "results": [], "reason": None}
@@ -46,9 +48,11 @@ def _query(pairs):
                         "reason": f"OSV returned HTTP {response.status_code}"}
             data = bytearray()
             for chunk in response.iter_content(chunk_size=16384):
+                remaining()
                 data.extend(chunk)
                 if len(data) > MAX_RESPONSE:
                     return {**base, "status": "partial", "reason": "OSV response size limit reached"}
+            remaining()
             results = json.loads(data).get("results")
         if not isinstance(results, list) or len(results) != len(pairs):
             raise ValueError("Unexpected response")

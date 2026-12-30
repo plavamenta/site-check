@@ -1,9 +1,12 @@
 """Bounded, process-local TTL cache with per-key request coalescing."""
 from collections import OrderedDict
-from concurrent.futures import Future
+from concurrent.futures import Future, TimeoutError as FutureTimeout
 from copy import deepcopy
 from threading import Lock
 from time import monotonic
+
+from services.common.cancellation import (AnalysisCancelled, SharedCancellation,
+    cancellation_scope, check_cancelled, current_cancellation)
 
 
 class TTLCache:
@@ -44,37 +47,58 @@ class TTLCache:
         cached=True means a completed, unexpired snapshot was reused.
         Set mark_cached=False for internal values without report metadata.
         """
-        with self._lock:
-            now = monotonic()
-            for old_key, (expires, _) in list(self._entries.items()):
-                if expires <= now:
-                    del self._entries[old_key]
+        client = current_cancellation()
+        while True:
+            check_cancelled(client)
+            with self._lock:
+                now = monotonic()
+                for old_key, (expires, _) in list(self._entries.items()):
+                    if expires <= now:
+                        del self._entries[old_key]
 
-            future = self._pending.get(key)
-            if refresh and future is None:
-                self._entries.pop(key, None)
+                pending = self._pending.get(key)
+                if refresh and pending is None:
+                    self._entries.pop(key, None)
 
-            hit = not refresh and future is None and key in self._entries
+                hit = not refresh and pending is None and key in self._entries
+                if hit:
+                    self._entries.move_to_end(key)
+                    snapshot = self._entries[key][1]
+                else:
+                    owner = pending is None
+                    if owner:
+                        pending = (Future(), SharedCancellation())
+                        self._pending[key] = pending
+                    future, operation = pending
+                    subscriber = operation.subscribe(client)
+
             if hit:
-                self._entries.move_to_end(key)
-                snapshot = self._entries[key][1]
-            else:
-                owner = future is None
-                if owner:
-                    future = Future()
-                    self._pending[key] = future
+                result = deepcopy(snapshot)
+                if self._mark_cached:
+                    result["cached"] = True
+                return result
 
-        if hit:
-            result = deepcopy(snapshot)
-            if self._mark_cached:
-                result["cached"] = True
-            return result
+            if subscriber is not None:
+                break
+
+            # A previous worker is already being terminated. Wait for its
+            # cleanup before starting a fresh operation for the new client.
+            try:
+                self._wait(future, client)
+            except AnalysisCancelled:
+                check_cancelled(client)
 
         if not owner:
-            return deepcopy(future.result())
+            try:
+                return deepcopy(self._wait(future, client))
+            finally:
+                operation.unsubscribe(subscriber)
 
         try:
-            result = fetch()
+            with cancellation_scope(operation):
+                check_cancelled()
+                result = fetch()
+                check_cancelled()
             if self._mark_cached:
                 result = {**result, "cached": False}
             snapshot = deepcopy(result)
@@ -85,13 +109,36 @@ class TTLCache:
                     while len(self._entries) > self._max_entries:
                         self._entries.popitem(last=False)
 
-            future.set_result(snapshot)
-            return result
-
         except BaseException as error:
+            with self._lock:
+                self._pending.pop(key, None)
             future.set_exception(error)
             raise
 
-        finally:
+        else:
             with self._lock:
                 self._pending.pop(key, None)
+            future.set_result(snapshot)
+        finally:
+            operation.unsubscribe(subscriber)
+
+        # The owner may have disconnected while another client still needed
+        # the result. Publish the snapshot first; only then abandon its reply.
+        check_cancelled(client)
+        return result
+
+    @staticmethod
+    def _wait(future, client):
+        if client is None:
+            return future.result()
+        while True:
+            check_cancelled(client)
+            try:
+                result = future.result(timeout=0.1)
+            except FutureTimeout:
+                # A fetch itself can raise TimeoutError, not just the wait.
+                if future.done():
+                    return future.result()
+                continue
+            check_cancelled(client)
+            return result

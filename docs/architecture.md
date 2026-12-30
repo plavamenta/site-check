@@ -34,6 +34,27 @@ flowchart TB
 
 Connections to the analyzed website are made only to DNS-validated public addresses. Subfinder and the analysis workers run as subprocesses that do not receive provider API keys in their environment.
 
+### Analysis lifecycle
+
+- `services/common/process_runner.py` starts and reaps Subfinder, HTML content
+  discovery, client-side page analysis, resource analysis and script inventory.
+  Existing per-analysis concurrency slots and hard timeouts stay in place.
+  The HTML and script workers inspect the selected page directly using the
+  existing pinned HTTP client; no crawler scheduler or browser is involved.
+- `request_cancellation.py` observes the ASGI disconnect event while forwarding
+  the original request body. An abandoned queued request stops waiting for an
+  analysis slot. Running subprocesses are terminated and reaped; on POSIX
+  their process group is terminated as well.
+- `services/common/cancellation.py` propagates cancellation into bounded
+  parallel lookups and network checkpoints. Already running synchronous DNS
+  and HTTP calls may have to finish or reach their existing timeout; arbitrary
+  OS calls cannot be interrupted safely. Cancellation requires the reverse
+  proxy to propagate the client disconnect to Uvicorn.
+- Cancelled work is not stored as an empty or partial result. When a response
+  can still be delivered, cancellation uses HTTP 503 with the existing
+  `unavailable` status and a `CANCELLED` error code. No endpoint or new
+  user-facing analysis has been added.
+
 ### API response contract
 
 Every JSON endpoint under `/api` returns the same outer envelope (including HTTP
@@ -102,6 +123,9 @@ copies. Concurrent requests for the same key share one in-flight operation;
 different keys do not hold a shared lock while waiting on providers. Explicit
 refresh, where already supported, removes a completed entry and reuses any
 in-flight operation for that key; a failed refresh does not restore stale data.
+A shared operation continues while at least one interested caller remains.
+It is abandoned once all callers disconnect; a new caller arriving during
+cleanup waits and can start a fresh lookup.
 
 | Cache | TTL | Capacity |
 | --- | --- | --- |
@@ -156,6 +180,7 @@ site-check/
 ├── backend/
 │   ├── main.py
 │   ├── security.py
+│   ├── request_cancellation.py
 │   ├── validators.py
 │   ├── error_handlers.py
 │   ├── routers/

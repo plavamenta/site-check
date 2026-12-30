@@ -1,86 +1,22 @@
-from urllib.parse import (
-    urlsplit,
-    urljoin,
-    urlunsplit
-)
+import http.client
+from urllib.parse import urlsplit
 
-from services.common.network import MAX_REDIRECTS
-from services.server_side.http_client import (
-    fetch_http_response,
-    validate_destination,
-    DestinationBlocked,
-    DEFAULT_PORTS
-)
-
-
-# ==================== REDIRECT CONFIGURATION ====================
-
-
-REDIRECT_CODES = {
-    301, 302, 303, 307, 308
-}
-
-
-# ==================== SANITIZED URL DISPLAY ====================
-
-def display_url(url):
-
-    try:
-
-        parsed = urlsplit(url)
-
-        hostname = parsed.hostname or ""
-
-        if ":" in hostname:
-            hostname = f"[{hostname}]"
-
-        if parsed.port is not None:
-            hostname += f":{parsed.port}"
-
-        return urlunsplit((
-            parsed.scheme,
-            hostname,
-            parsed.path or "/",
-            "REDACTED" if parsed.query else "",
-            ""
-        ))
-
-    except ValueError:
-
-        return "Invalid destination"
-
-
-# ==================== URL NORMALIZATION ====================
-
-def normalize_url(url):
-
-    parsed, port = validate_destination(url)
-
-    hostname = parsed.hostname.lower()
-
-    if ":" in hostname:
-        hostname = f"[{hostname}]"
-
-    if port != DEFAULT_PORTS[parsed.scheme]:
-        hostname += f":{port}"
-
-    return urlunsplit((
-        parsed.scheme,
-        hostname,
-        parsed.path or "/",
-        parsed.query,
-        ""
-    ))
+from services.common.network import DestinationBlocked
+from services.common.http_client import fetch_http_response
+from services.common.web_target import DEFAULT_PORTS, normalize_url, display_url, resolve_location, build_page_target
+from services.common.redirects import RedirectTrail, RedirectLimit, RedirectLoop, MAX_REDIRECTS, REDIRECT_CODES
+from services.common.deadline import within_deadline, SERVER_ANALYSIS_SECONDS, DeadlineExceeded
 
 
 # ==================== REDIRECT CHAIN ====================
 
+@within_deadline(SERVER_ANALYSIS_SECONDS)
 def trace_redirects(start_url, responses):
 
     current_url = start_url
 
     chain = []
-    visited = set()
+    trail = RedirectTrail(start_url, MAX_REDIRECTS)
     findings = []
 
     last_response = None
@@ -100,26 +36,15 @@ def trace_redirects(start_url, responses):
     error = None
     completed = False
 
-    for index in range(MAX_REDIRECTS + 1):
+    # Initial canonicalization remains inside the guarded fetch loop.
+    for index in trail:
 
         try:
 
             current_url = normalize_url(current_url)
 
-            if current_url in visited:
-
-                redirect_loop = True
-                error = "Redirect loop detected"
-
-                findings.append({
-                    "type": "Redirect loop",
-                    "severity": "warning",
-                    "destination": display_url(current_url)
-                })
-
-                break
-
-            visited.add(current_url)
+            if index == 0:
+                trail = RedirectTrail(current_url, MAX_REDIRECTS)
 
             if current_url not in responses:
 
@@ -150,7 +75,11 @@ def trace_redirects(start_url, responses):
 
             break
 
-        except (OSError, ValueError):
+        except DeadlineExceeded:
+            error = "Redirect analysis time budget reached"
+            break
+
+        except (OSError, ValueError, http.client.HTTPException, UnicodeError):
 
             error = "Unable to connect to destination"
             break
@@ -191,10 +120,7 @@ def trace_redirects(start_url, responses):
 
         try:
 
-            next_url = urljoin(
-                current_url,
-                locations[0]
-            )
+            next_url = resolve_location(current_url, locations[0])
 
             current = urlsplit(current_url)
             target = urlsplit(next_url)
@@ -300,19 +226,23 @@ def trace_redirects(start_url, responses):
             error = "Invalid redirect destination"
             break
 
-        if index == MAX_REDIRECTS:
-
+        try:
+            current_url = trail.advance(next_url)
+        except RedirectLimit:
             error = "Maximum redirect limit reached"
-
             findings.append({
-                "type": "Redirect limit",
-                "severity": "warning",
-                "destination": display_url(next_url)
+                "type": "Redirect limit", "severity": "warning",
+                "destination": display_url(next_url),
             })
-
             break
-
-        current_url = next_url
+        except RedirectLoop:
+            redirect_loop = True
+            error = "Redirect loop detected"
+            findings.append({
+                "type": "Redirect loop", "severity": "warning",
+                "destination": display_url(next_url),
+            })
+            break
 
     return {
 
@@ -373,10 +303,10 @@ def trace_redirects(start_url, responses):
 
 # ==================== HTTPS AND REDIRECT ANALYSIS ====================
 
+@within_deadline(SERVER_ANALYSIS_SECONDS)
 def get_https_redirects(domain, path="/", scheme="https"):
     """Compare both entry points, returning evidence from the selected chain only."""
-    if scheme not in ("http", "https"):
-        raise ValueError("Unsupported entry scheme")
+    build_page_target(domain, path, scheme)
 
     responses = {}
 

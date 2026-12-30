@@ -15,7 +15,7 @@ The commands below are intended for Linux (Ubuntu), the development environment 
 - Internet access for DNS lookups, HTTPS observations, and external API queries.
 - API keys for the third-party services you want to use.
 
-Crawlee and BeautifulSoup are installed through the backend requirements. Playwright and browser binaries are not needed for the current HTML discovery implementation.
+BeautifulSoup is installed through the backend requirements. Playwright and browser binaries are not needed for the current HTML discovery implementation.
 
 ### 1. Clone the repository
 

@@ -1,5 +1,6 @@
 import unittest
 from unittest.mock import Mock, patch
+from services.common import http_client, document_connection
 from services.server_side import public_documents as docs
 
 
@@ -68,8 +69,7 @@ class PublicDocumentTests(unittest.TestCase):
     def test_same_host_redirect_and_release(self):
         first = self.connection(303, "/new-robots.txt")
         second = self.connection(body=b"User-agent: *")
-        with patch.object(docs, "resolve_public_addresses", return_value=["8.8.8.8"]), patch.object(
-                docs, "connect_document", side_effect=[first, second]) as connect:
+        with patch.object(http_client, "resolve_public_addresses", return_value=["8.8.8.8"]), patch.object(document_connection, "connect_document", side_effect=[first, second]) as connect:
             result = docs.fetch_document("example.com", "/robots.txt")
         self.assertEqual(result["status"], "received")
         self.assertEqual(connect.call_count, 2)
@@ -79,15 +79,13 @@ class PublicDocumentTests(unittest.TestCase):
     def test_external_http_and_query_redirects_not_connected(self):
         for target in ["https://other.example/robots.txt", "http://example.com/robots.txt",
                        "https://example.com/robots.txt?lang=en", "https://127.0.0.1/"]:
-            with self.subTest(target=target), patch.object(docs, "resolve_public_addresses", return_value=["8.8.8.8"]), patch.object(
-                    docs, "connect_document", return_value=self.connection(302, target)) as connect:
+            with self.subTest(target=target), patch.object(http_client, "resolve_public_addresses", return_value=["8.8.8.8"]), patch.object(document_connection, "connect_document", return_value=self.connection(302, target)) as connect:
                 self.assertEqual(docs.fetch_document("example.com", "/robots.txt")["status"], "unavailable")
                 self.assertEqual(connect.call_count, 1)
 
     def test_document_size_limit_and_private_dns(self):
-        with patch.object(docs, "resolve_public_addresses", return_value=["8.8.8.8"]), patch.object(
-                docs, "connect_document", return_value=self.connection(body=b"x" * (docs.MAX_BYTES + 1))):
+        with patch.object(http_client, "resolve_public_addresses", return_value=["8.8.8.8"]), patch.object(document_connection, "connect_document", return_value=self.connection(body=b"x" * (docs.MAX_BYTES + 1))):
             self.assertEqual(docs.fetch_document("example.com", "/robots.txt")["status"], "unavailable")
-        with patch.object(docs, "resolve_public_addresses", side_effect=ValueError("blocked")), patch.object(docs, "connect_document") as connect:
+        with patch.object(http_client, "resolve_public_addresses", side_effect=ValueError("blocked")), patch.object(document_connection, "connect_document") as connect:
             self.assertEqual(docs.fetch_document("example.com", "/robots.txt")["status"], "unavailable")
             connect.assert_not_called()
