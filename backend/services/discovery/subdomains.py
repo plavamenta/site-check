@@ -1,21 +1,19 @@
-from schemas.api import APIStatus as S
-from services.common.outcomes import mark_failure, ServiceFailure
-import subprocess
-import shutil
 import json
 import re
+import shutil
+import subprocess
 from collections import Counter
-
+from datetime import datetime, timezone
 from pathlib import Path
 from threading import BoundedSemaphore
-from datetime import datetime, timezone
 from uuid import uuid4
 
+from schemas.api import APIStatus as S
 from services.common import process_runner
-from services.common.ttl_cache import TTLCache
 from services.common.domains import DOMAIN_PATTERN
 from services.common.investigation_scope import describe_scope, is_in_scope
-
+from services.common.outcomes import ServiceFailure, mark_failure
+from services.common.ttl_cache import TTLCache
 
 # Bound retained snapshots, not individual table pages. Large results must
 # remain searchable; the cap is explicit and applies only above this limit.
@@ -23,11 +21,30 @@ MAX_SUBDOMAINS = 50_000
 MAX_PAGE_SIZE = 250
 PAGE_SIZE = 15
 SOURCE_PATTERN = re.compile(r"[a-z0-9_-]{1,64}")
-INTERESTING_LABELS = frozenset({
-    "dev", "development", "stage", "staging", "admin", "vpn", "test",
-    "testing", "qa", "uat", "internal",
-    "mail", "smtp", "imap", "pop", "pop3", "mx", "webmail", "autodiscover", "api",
-})
+INTERESTING_LABELS = frozenset(
+    {
+        "dev",
+        "development",
+        "stage",
+        "staging",
+        "admin",
+        "vpn",
+        "test",
+        "testing",
+        "qa",
+        "uat",
+        "internal",
+        "mail",
+        "smtp",
+        "imap",
+        "pop",
+        "pop3",
+        "mx",
+        "webmail",
+        "autodiscover",
+        "api",
+    }
+)
 
 
 class SnapshotExpired(Exception):
@@ -36,23 +53,23 @@ class SnapshotExpired(Exception):
 
 def is_dynamic_hostname(hostname, scope):
     # A DNS name label is only a heuristic; no address or service inference.
-    return "dynamic" in hostname[:-(len(scope) + 1)].split(".")
+    return "dynamic" in hostname[: -(len(scope) + 1)].split(".")
 
 
 def is_interesting_hostname(hostname, scope):
-    return bool(INTERESTING_LABELS.intersection(
-        (re.sub(r"\d+$", "", token) for token in re.split(r"[.-]+", hostname[:-(len(scope) + 1)]))
-    ))
+    return bool(
+        INTERESTING_LABELS.intersection(
+            (
+                re.sub(r"\d+$", "", token)
+                for token in re.split(r"[.-]+", hostname[: -(len(scope) + 1)])
+            )
+        )
+    )
 
-SUBFINDER_PATH = (
-    shutil.which("subfinder")
-    or str(Path.home() / ".local/bin/subfinder")
-)
 
-PROVIDER_CONFIG = str(
-    Path.home()
-    / ".config/subfinder/provider-config.yaml"
-)
+SUBFINDER_PATH = shutil.which("subfinder") or str(Path.home() / ".local/bin/subfinder")
+
+PROVIDER_CONFIG = str(Path.home() / ".config/subfinder/provider-config.yaml")
 
 scan_slots = BoundedSemaphore(2)
 
@@ -68,19 +85,25 @@ def get_or_run_subfinder(domain, *, refresh=False, snapshot_id=None):
         return report
     return CACHE.get_or_fetch(domain, lambda: run_subfinder(domain), refresh=refresh)
 
+
 def run_subfinder(domain):
 
     command = [
         SUBFINDER_PATH,
-        "-d", domain,
+        "-d",
+        domain,
         "-silent",
         "-oJ",
         "-cs",
         "-duc",
-        "-pc", PROVIDER_CONFIG,
-        "-timeout", "30",
-        "-max-time", "3",
-        "-rls", "virustotal=3/m"
+        "-pc",
+        PROVIDER_CONFIG,
+        "-timeout",
+        "30",
+        "-max-time",
+        "3",
+        "-rls",
+        "virustotal=3/m",
     ]
 
     # For a nested scope, query only providers that support recursive names.
@@ -88,17 +111,17 @@ def run_subfinder(domain):
         command.append("-recursive")
 
     if not scan_slots.acquire(blocking=False):
-        raise ServiceFailure("Discovery service is busy. Try again later.", S.UNAVAILABLE, "BUSY")
+        raise ServiceFailure(
+            "Discovery service is busy. Try again later.", S.UNAVAILABLE, "BUSY"
+        )
 
     try:
-
         process = process_runner.run_process(
             command,
             timeout=200,
         )
 
     finally:
-
         scan_slots.release()
 
     if process.returncode != 0:
@@ -115,7 +138,6 @@ def parse_subfinder_output(output, domain):
     discovered = {}
 
     for line in output.splitlines():
-
         try:
             item = json.loads(line)
 
@@ -149,14 +171,17 @@ def parse_subfinder_output(output, domain):
             sources = [item["source"]]
 
         valid_sources = {
-            name.strip().lower() for name in sources
+            name.strip().lower()
+            for name in sources
             if isinstance(name, str) and SOURCE_PATTERN.fullmatch(name.strip().lower())
         }
         discovered.setdefault(hostname, set()).update(valid_sources)
 
     # Keep likely dynamic endpoint names accessible, but put other names
     # first. No hostname is removed based on this heuristic.
-    names = sorted(discovered, key=lambda name: (is_dynamic_hostname(name, domain), name))
+    names = sorted(
+        discovered, key=lambda name: (is_dynamic_hostname(name, domain), name)
+    )
     selected = names[:MAX_SUBDOMAINS]
     source_counts = Counter(source for name in selected for source in discovered[name])
 
@@ -171,11 +196,14 @@ def parse_subfinder_output(output, domain):
     }
 
 
-def paginate_snapshot(data, domain, *, page, page_size, search, provider, hide_dynamic, interesting):
+def paginate_snapshot(
+    data, domain, *, page, page_size, search, provider, hide_dynamic, interesting
+):
     search = search.strip().lower()
     details = data["details"]
     matched = [
-        name for name in data["subdomains"]
+        name
+        for name in data["subdomains"]
         if (not search or search in name)
         and (not provider or provider in details.get(name, ()))
         and (not hide_dynamic or not is_dynamic_hostname(name, domain))
@@ -184,9 +212,13 @@ def paginate_snapshot(data, domain, *, page, page_size, search, provider, hide_d
     total_pages = max(1, (len(matched) + page_size - 1) // page_size)
     page = min(page, total_pages)
     offset = (page - 1) * page_size
-    selected = matched[offset:offset + page_size]
+    selected = matched[offset : offset + page_size]
     return {
-        **{key: value for key, value in data.items() if key not in {"subdomains", "details"}},
+        **{
+            key: value
+            for key, value in data.items()
+            if key not in {"subdomains", "details"}
+        },
         "subdomains": selected,
         "details": {name: details.get(name, []) for name in selected},
         "total_matching": len(matched),
@@ -197,8 +229,16 @@ def paginate_snapshot(data, domain, *, page, page_size, search, provider, hide_d
 
 
 def get_subdomains(
-    hostname, *, page=1, page_size=PAGE_SIZE, search="", provider="",
-    hide_dynamic=False, interesting=False, refresh=False, snapshot_id=None,
+    hostname,
+    *,
+    page=1,
+    page_size=PAGE_SIZE,
+    search="",
+    provider="",
+    hide_dynamic=False,
+    interesting=False,
+    refresh=False,
+    snapshot_id=None,
 ):
 
     domain = hostname.lower().strip().rstrip(".")
@@ -219,40 +259,50 @@ def get_subdomains(
         "truncated": False,
         "source": "Subfinder",
         "cached": False,
-        "error": None
+        "error": None,
     }
 
     try:
-
         metadata = describe_scope(domain)
         result["registered_domain"] = metadata["registered_domain"]
         result["recursive"] = domain != metadata["registered_domain"]
 
         data = get_or_run_subfinder(domain, refresh=refresh, snapshot_id=snapshot_id)
 
-        result.update(paginate_snapshot(
-            data, domain, page=page, page_size=page_size, search=search,
-            provider=provider, hide_dynamic=hide_dynamic, interesting=interesting,
-        ))
+        result.update(
+            paginate_snapshot(
+                data,
+                domain,
+                page=page,
+                page_size=page_size,
+                search=search,
+                provider=provider,
+                hide_dynamic=hide_dynamic,
+                interesting=interesting,
+            )
+        )
 
     except FileNotFoundError:
-
-        mark_failure(result, S.UNAVAILABLE, "NOT_INSTALLED", "Subfinder is not installed")
+        result = mark_failure(
+            result, S.UNAVAILABLE, "NOT_INSTALLED", "Subfinder is not installed"
+        )
 
     except subprocess.TimeoutExpired:
-
-        mark_failure(result, S.UNAVAILABLE, "WORKER_TIMEOUT", "Subfinder discovery timed out")
+        result = mark_failure(
+            result, S.UNAVAILABLE, "WORKER_TIMEOUT", "Subfinder discovery timed out"
+        )
 
     except OSError:
-
-        mark_failure(result, S.UNAVAILABLE, "WORKER_UNAVAILABLE", "Unable to execute Subfinder")
+        result = mark_failure(
+            result, S.UNAVAILABLE, "WORKER_UNAVAILABLE", "Unable to execute Subfinder"
+        )
 
     except ServiceFailure as error:
-
-        mark_failure(result, error.status, error.code, str(error))
+        result = mark_failure(result, error.status, error.code, str(error))
 
     except ValueError:
-
-        mark_failure(result, S.ERROR, "INVALID_TARGET", "Invalid discovery target")
+        result = mark_failure(
+            result, S.ERROR, "INVALID_TARGET", "Invalid discovery target"
+        )
 
     return result

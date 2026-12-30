@@ -1,4 +1,5 @@
 """Translate client side observations into API outcomes."""
+
 from schemas.api import APIStatus as S
 from services.common.outcomes import failure_status
 

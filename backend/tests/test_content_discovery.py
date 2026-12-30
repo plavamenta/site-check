@@ -6,10 +6,9 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from services.common import http_client, document_connection
+from services.common import http_client
+from services.common.network import DestinationBlocked
 from services.discovery import content_discovery as content
-from services.common.http_client import DestinationBlocked
-
 
 HOST = "example.com"
 HOME = "https://example.com/"
@@ -19,18 +18,30 @@ HTML_TYPES = ("text/html", "application/xhtml+xml")
 class OfflineTestCase(unittest.TestCase):
     def setUp(self):
         # No real DNS, connections, or child process in any test.
-        self.enterContext(patch(
-            "socket.getaddrinfo", side_effect=AssertionError("Unexpected DNS lookup")
-        ))
-        self.enterContext(patch(
-            "socket.create_connection", side_effect=AssertionError("Unexpected connection")
-        ))
-        self.enterContext(patch(
-            "socket.socket.connect", side_effect=AssertionError("Unexpected connection")
-        ))
-        self.enterContext(patch(
-            "services.common.process_runner.run_process", side_effect=AssertionError("Unexpected subprocess")
-        ))
+        self.enterContext(
+            patch(
+                "socket.getaddrinfo",
+                side_effect=AssertionError("Unexpected DNS lookup"),
+            )
+        )
+        self.enterContext(
+            patch(
+                "socket.create_connection",
+                side_effect=AssertionError("Unexpected connection"),
+            )
+        )
+        self.enterContext(
+            patch(
+                "socket.socket.connect",
+                side_effect=AssertionError("Unexpected connection"),
+            )
+        )
+        self.enterContext(
+            patch(
+                "services.common.process_runner.run_process",
+                side_effect=AssertionError("Unexpected subprocess"),
+            )
+        )
 
 
 class StorageReferenceTests(OfflineTestCase):
@@ -38,15 +49,18 @@ class StorageReferenceTests(OfflineTestCase):
         result = content.storage_reference(
             "https://demo-assets.s3.eu-west-1.amazonaws.com/logo.png", HOME
         )
-        self.assertEqual(result, {
-            "provider": "Amazon S3",
-            "bucket": "demo-assets",
-            "region": "eu-west-1",
-            "endpoint_type": "REST API",
-            "endpoint": "demo-assets.s3.eu-west-1.amazonaws.com",
-            "source": "HTML reference",
-            "access_status": "not_verified",
-        })
+        self.assertEqual(
+            result,
+            {
+                "provider": "Amazon S3",
+                "bucket": "demo-assets",
+                "region": "eu-west-1",
+                "endpoint_type": "REST API",
+                "endpoint": "demo-assets.s3.eu-west-1.amazonaws.com",
+                "source": "HTML reference",
+                "access_status": "not_verified",
+            },
+        )
 
     def test_s3_path_style_reference(self):
         for host in ("s3.amazonaws.com", "s3.eu-west-1.amazonaws.com"):
@@ -76,7 +90,13 @@ class StorageReferenceTests(OfflineTestCase):
         self.assertEqual(result["bucket"], "demo-assets")
 
     def test_generic_endpoint_does_not_invent_bucket_from_api_prefix(self):
-        for path in ("", "/storage/v1/b", "/upload/storage/v1", "/download/x", "/api/v1"):
+        for path in (
+            "",
+            "/storage/v1/b",
+            "/upload/storage/v1",
+            "/download/x",
+            "/api/v1",
+        ):
             with self.subTest(path=path):
                 result = content.storage_reference(
                     "https://storage.googleapis.com" + path, HOME
@@ -86,22 +106,31 @@ class StorageReferenceTests(OfflineTestCase):
     def test_query_fragment_and_object_path_are_not_returned(self):
         result = content.storage_reference(
             "https://demo-assets.s3.amazonaws.com/private-object.png"
-            "?signature=synthetic-secret#fragment", HOME
+            "?signature=synthetic-secret#fragment",
+            HOME,
         )
         output = json.dumps(result)
-        for value in ("private-object.png", "synthetic-secret", "fragment", "signature"):
+        for value in (
+            "private-object.png",
+            "synthetic-secret",
+            "fragment",
+            "signature",
+        ):
             self.assertNotIn(value, output)
         self.assertEqual(result["access_status"], "not_verified")
 
     def test_unsupported_and_lookalike_references_are_rejected(self):
         for url in (
-            "", "/images/logo.png", "https://example.net/logo.png",
+            "",
+            "/images/logo.png",
+            "https://example.net/logo.png",
             "https://demo-assets.s3.amazonaws.com.example.net/logo.png",
             "https://user@demo-assets.s3.amazonaws.com/",
             "https://demo-assets.s3.amazonaws.com:8443/",
             "https://demo-assets.s3.amazonaws.com:bad/",
             "ftp://demo-assets.s3.amazonaws.com/logo.png",
-            "javascript:void(0)", "data:text/plain,example",
+            "javascript:void(0)",
+            "data:text/plain,example",
             "https://demo-assets.s3.amazonaws.com/" + "x" * 4096,
         ):
             with self.subTest(url=url[:100]):
@@ -144,8 +173,9 @@ class HTMLExtractionTests(OfflineTestCase):
                 https://large-assets.s3.amazonaws.com/two.png 2x">
         """
         references, limited = content.extract_references(html, HOME)
-        self.assertEqual({item["bucket"] for item in references},
-                         {"small-assets", "large-assets"})
+        self.assertEqual(
+            {item["bucket"] for item in references}, {"small-assets", "large-assets"}
+        )
         self.assertTrue(all(item["evidence"] == "img[srcset]" for item in references))
         self.assertFalse(limited)
 
@@ -202,8 +232,10 @@ class TargetValidationTests(OfflineTestCase):
 
     def test_direct_storage_endpoints_are_not_fetched(self):
         for host in (
-            "demo-assets.s3.amazonaws.com", "s3.amazonaws.com",
-            "storage.googleapis.com", "demo-assets.storage.googleapis.com",
+            "demo-assets.s3.amazonaws.com",
+            "s3.amazonaws.com",
+            "storage.googleapis.com",
+            "demo-assets.storage.googleapis.com",
         ):
             with self.subTest(host=host):
                 with self.assertRaises(content.ContentUnavailable):
@@ -217,8 +249,14 @@ class TargetValidationTests(OfflineTestCase):
 
     def test_unsafe_redirect_locations_are_blocked(self):
         for location in (
-            None, "", "//example.net/", "http://example.com/",
-            "/path\\other", "/path\n", "/path\x7f", "/" + "x" * 4096,
+            None,
+            "",
+            "//example.net/",
+            "http://example.com/",
+            "/path\\other",
+            "/path\n",
+            "/path\x7f",
+            "/" + "x" * 4096,
         ):
             with self.subTest(location=repr(location)[:100]):
                 with self.assertRaises(content.ContentUnavailable):
@@ -228,26 +266,36 @@ class TargetValidationTests(OfflineTestCase):
 class DocumentFetchTests(OfflineTestCase):
     def setUp(self):
         super().setUp()
-        self.resolve = self.enterContext(patch.object(http_client, "resolve_public_addresses",
-            return_value=["2606:4700:4700::1111", "8.8.8.8"],
-        ))
+        self.resolve = self.enterContext(
+            patch.object(
+                http_client,
+                "resolve_public_addresses",
+                return_value=["2606:4700:4700::1111", "8.8.8.8"],
+            )
+        )
         self.connection = Mock()
-        self.constructor = self.enterContext(patch.object(http_client, "PublicHTTPSConnection", return_value=self.connection,
-        ))
+        self.constructor = self.enterContext(
+            patch.object(
+                http_client,
+                "PublicHTTPSConnection",
+                return_value=self.connection,
+            )
+        )
         self.response = self.connection.getresponse.return_value
 
     def fixture(self, status=200, headers=(), body=b""):
         self.response.status = status
         header_values = {name.lower(): value for name, value in headers}
-        self.response.getheader.side_effect = (
-            lambda name, default=None: header_values.get(name.lower(), default)
+        self.response.getheader.side_effect = lambda name, default=None: (
+            header_values.get(name.lower(), default)
         )
         self.response.getheaders.return_value = list(headers)
         self.response.read.side_effect = lambda limit: body[:limit]
 
     def test_fetch_pins_public_address_and_limits_response_size(self):
-        self.fixture(headers=(("Content-Type", "text/html; charset=utf-8"),),
-                     body=b"123456789")
+        self.fixture(
+            headers=(("Content-Type", "text/html; charset=utf-8"),), body=b"123456789"
+        )
         result = content.fetch_document(HOST, HOME, 5, HTML_TYPES)
         self.assertEqual(result, (200, b"12345", True, None))
         self.resolve.assert_called_once_with(HOST, 443)
@@ -257,15 +305,18 @@ class DocumentFetchTests(OfflineTestCase):
 
     def test_redirect_returns_location_without_reading_body(self):
         self.fixture(303, (("Location", "/home"),))
-        self.assertEqual(content.fetch_document(HOST, HOME, 5, HTML_TYPES),
-                         (303, None, False, "/home"))
+        self.assertEqual(
+            content.fetch_document(HOST, HOME, 5, HTML_TYPES),
+            (303, None, False, "/home"),
+        )
         self.response.read.assert_not_called()
         self.connection.close.assert_called_once()
 
     def test_ambiguous_location_is_not_selected(self):
         self.fixture(302, (("Location", "/one"), ("location", "/two")))
-        self.assertEqual(content.fetch_document(HOST, HOME, 5, HTML_TYPES),
-                         (302, None, False, None))
+        self.assertEqual(
+            content.fetch_document(HOST, HOME, 5, HTML_TYPES), (302, None, False, None)
+        )
         self.response.read.assert_not_called()
 
     def test_unexpected_type_encoding_and_challenge_are_rejected(self):
@@ -283,7 +334,9 @@ class DocumentFetchTests(OfflineTestCase):
                 self.connection.close.assert_called_once()
 
     def test_private_dns_result_prevents_connection(self):
-        self.resolve.side_effect = DestinationBlocked("Blocked destination", "127.0.0.1")
+        self.resolve.side_effect = DestinationBlocked(
+            "Blocked destination", "127.0.0.1"
+        )
         with self.assertRaises(DestinationBlocked):
             content.fetch_document(HOST, HOME, 5, HTML_TYPES)
         self.constructor.assert_not_called()
@@ -296,11 +349,13 @@ class PageAnalysisTests(OfflineTestCase):
         self.robots.can_fetch.return_value = True
         self.robots.crawl_delay.return_value = None
         self.robots.request_rate.return_value = None
-        self.enterContext(patch.object(content, "load_robots_policy", return_value=self.robots))
+        self.enterContext(
+            patch.object(content, "load_robots_policy", return_value=self.robots)
+        )
         self.fetch = self.enterContext(patch.object(content, "fetch_document"))
-        self.extract = self.enterContext(patch.object(
-            content, "extract_references", return_value=([], False)
-        ))
+        self.extract = self.enterContext(
+            patch.object(content, "extract_references", return_value=([], False))
+        )
 
     def test_same_host_redirect_rechecks_robots_and_parses_final_page(self):
         self.fetch.side_effect = [
@@ -341,8 +396,7 @@ class PageAnalysisTests(OfflineTestCase):
 
     def test_redirect_hop_limit_is_enforced(self):
         self.fetch.side_effect = [
-            (302, None, False, f"/hop-{i}")
-            for i in range(content.MAX_REDIRECTS + 1)
+            (302, None, False, f"/hop-{i}") for i in range(content.MAX_REDIRECTS + 1)
         ]
         report = content.analyze_page(HOST)
         self.assertEqual(report["error"], "Page redirect limit reached")
@@ -368,7 +422,9 @@ class WorkerTests(OfflineTestCase):
         self.workers = Mock()
         self.workers.acquire.return_value = True
         self.enterContext(patch.object(content, "WORKERS", self.workers))
-        self.run = self.enterContext(patch.object(content.process_runner, "run_process"))
+        self.run = self.enterContext(
+            patch.object(content.process_runner, "run_process")
+        )
 
     def test_busy_worker_returns_without_starting_process(self):
         self.workers.acquire.return_value = False
@@ -387,7 +443,9 @@ class WorkerTests(OfflineTestCase):
     def test_worker_result_must_match_requested_hostname(self):
         bad_result = content.new_report("other.example.com")
         self.run.return_value = SimpleNamespace(
-            returncode=0, stdout=content.RESULT_PREFIX + json.dumps(bad_result)
+            returncode=0,
+            stdout=content.RESULT_PREFIX
+            + content.process_runner.encode_worker_result(bad_result),
         )
         report = content.get_content_discovery(HOST)
         self.assertEqual(report["error"], "Content discovery worker failed")

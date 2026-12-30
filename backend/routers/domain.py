@@ -1,19 +1,24 @@
-from services.dns.outcomes import dns_address_statuses
-from services.domain.outcomes import domain_outcome, privacy_outcome
-from schemas.api import API_ERROR_RESPONSES, APIResponse, DomainData, PrivacyData, ReportResponse
-from schemas.domain_history import CertificateHistoryData, DNSHistoryData
-from services.common.api_result import respond
-from fastapi import APIRouter, HTTPException
-
 from concurrent.futures import ThreadPoolExecutor
 
-from services.domain.domain_info import get_domain_info
+from fastapi import APIRouter, HTTPException
+
+from schemas.api import (
+    API_ERROR_RESPONSES,
+    APIResponse,
+    DomainData,
+    PrivacyData,
+)
+from schemas.domain_history import CertificateHistoryData, DNSHistoryData
+from services.common.api_result import respond
+from services.common.investigation_scope import describe_scope
+from services.dns.dns_info import get_dns_info
+from services.dns.outcomes import dns_address_statuses
 from services.domain.certificate_history import get_certificate_history
 from services.domain.dns_history import get_dns_history
-from services.common.investigation_scope import describe_scope
+from services.domain.domain_info import get_domain_info
 from services.domain.infrastructure_info import get_infrastructure_info
 from services.domain.ip_privacy import get_ip_privacy
-from services.dns.dns_info import get_dns_info
+from services.domain.outcomes import domain_outcome, privacy_outcome
 from validators import validate_domain, validate_public_ip
 
 router = APIRouter(responses=API_ERROR_RESPONSES, prefix="/api")
@@ -24,17 +29,11 @@ def domain_info(domain: str):
     domain = validate_domain(domain)
 
     with ThreadPoolExecutor(max_workers=3) as executor:
-        registration_future = executor.submit(
-            get_domain_info, domain
-        )
+        registration_future = executor.submit(get_domain_info, domain)
 
-        dns_future = executor.submit(
-            get_dns_info, domain, "cloudflare"
-        )
+        dns_future = executor.submit(get_dns_info, domain, "cloudflare")
 
-        infrastructure_future = executor.submit(
-            get_infrastructure_info, domain
-        )
+        infrastructure_future = executor.submit(get_infrastructure_info, domain)
 
         registration_data = registration_future.result()
         dns_data = dns_future.result()
@@ -46,12 +45,18 @@ def domain_info(domain: str):
         "registration": registration_data,
         "resolution_source": "Multi-resolver",
         "dns_records_source": "Cloudflare",
-        "dns_address_status": dns_address_statuses(infrastructure["dns_comparison"])
+        "dns_address_status": dns_address_statuses(infrastructure["dns_comparison"]),
     }
-    return respond(domain, "DNS / RDAP / WHOIS / TLS / IPinfo", data, domain_outcome, cached=False)
+    return respond(
+        domain, "DNS / RDAP / WHOIS / TLS / IPinfo", data, domain_outcome, cached=False
+    )
 
 
-@router.get("/ip-privacy/{ip}", response_model=APIResponse[PrivacyData], response_model_exclude_unset=True)
+@router.get(
+    "/ip-privacy/{ip}",
+    response_model=APIResponse[PrivacyData],
+    response_model_exclude_unset=True,
+)
 def ip_privacy(ip: str):
     ip = validate_public_ip(ip)
     return respond(ip, "ProxyCheck.io", get_ip_privacy(ip), privacy_outcome)
@@ -65,7 +70,10 @@ def validate_history_hostname(domain):
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
-@router.get("/domain/{domain}/certificate-history", response_model=APIResponse[CertificateHistoryData])
+@router.get(
+    "/domain/{domain}/certificate-history",
+    response_model=APIResponse[CertificateHistoryData],
+)
 def certificate_history(domain: str, refresh: bool = False):
     return get_certificate_history(validate_history_hostname(domain), refresh=refresh)
 

@@ -1,5 +1,4 @@
-// Regression guards for the original Phase 0 frontend defects.
-// All eight now run as ordinary assertions after Phase 1 fixes.
+// Regression checks for report status, retry, evidence freshness and cancellation.
 // All input is synthetic. No real provider, API or network call is made.
 import test from 'node:test'
 import assert from 'node:assert/strict'

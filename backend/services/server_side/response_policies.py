@@ -1,13 +1,22 @@
 """Passive observations of cache and cross-origin headers."""
+
 import re
+
 from services.server_side.response_insights import values_for
 
 TOKEN = r"[!#$%&'*+.^_`|~0-9A-Za-z-]+"
 QUOTED = r'"(?:[^"\\]|\\.)*"'
 DIRECTIVE = re.compile(rf"^({TOKEN})(?:\s*=\s*({TOKEN}|{QUOTED}))?$")
 DELTA = {"max-age", "s-maxage", "stale-while-revalidate", "stale-if-error"}
-FLAGS = {"no-store", "public", "must-revalidate", "proxy-revalidate",
-         "immutable", "no-transform", "must-understand"}
+FLAGS = {
+    "no-store",
+    "public",
+    "must-revalidate",
+    "proxy-revalidate",
+    "immutable",
+    "no-transform",
+    "must-understand",
+}
 
 
 def split_directives(value):
@@ -58,47 +67,73 @@ def analyze_cache(headers):
                 issues.append(f"{name} should not have a value.")
                 continue
             elif name in {"private", "no-cache"} and raw is not None:
-                if not raw.startswith('"') or not all(re.fullmatch(TOKEN, field.strip()) for field in argument.split(",")):
+                if not raw.startswith('"') or not all(
+                    re.fullmatch(TOKEN, field.strip()) for field in argument.split(",")
+                ):
                     issues.append(f"Review the field-name list for {name}.")
                     continue
             directives[name] = argument
 
     if not values:
-        notes.append("Cache-Control absent. Heuristic caching or other headers may still apply.")
+        notes.append(
+            "Cache-Control absent. Heuristic caching or other headers may still apply."
+        )
     elif not directives:
         issues.append("No recognizable cache directive.")
     if "no-store" in directives:
         notes.append("no-store directs caches not to store this response.")
         if "public" in directives or "s-maxage" in directives:
-            issues.append("no-store appears alongside explicit shared-cache directives; review intent.")
+            issues.append(
+                "no-store appears alongside explicit shared-cache directives; review intent."
+            )
     else:
         if "private" in directives:
-            notes.append("private disallows shared-cache storage; private caches may store the response."
-                         if directives["private"] is None else
-                         "Qualified private restricts shared-cache storage of named fields, not necessarily the entire response.")
+            notes.append(
+                "private disallows shared-cache storage; private caches may store the response."
+                if directives["private"] is None
+                else "Qualified private restricts shared-cache storage of named fields, not necessarily the entire response."
+            )
             if "public" in directives or "s-maxage" in directives:
-                issues.append("private appears alongside shared-cache directives; review intent.")
+                issues.append(
+                    "private appears alongside shared-cache directives; review intent."
+                )
         if "no-cache" in directives:
-            notes.append("no-cache requires revalidation before reuse (qualified forms can apply to named fields); it is not no-store.")
+            notes.append(
+                "no-cache requires revalidation before reuse (qualified forms can apply to named fields); it is not no-store."
+            )
         if "max-age" in directives:
-            notes.append(f"Advertised freshness lifetime: {directives['max-age']} seconds.")
+            notes.append(
+                f"Advertised freshness lifetime: {directives['max-age']} seconds."
+            )
         if "s-maxage" in directives:
-            notes.append(f"Shared-cache freshness: {directives['s-maxage']} seconds; overrides max-age for shared caches.")
+            notes.append(
+                f"Shared-cache freshness: {directives['s-maxage']} seconds; overrides max-age for shared caches."
+            )
         if "public" in directives or "s-maxage" in directives:
-            notes.append("Explicit shared-cache directives observed; public resources may intentionally use them.")
+            notes.append(
+                "Explicit shared-cache directives observed; public resources may intentionally use them."
+            )
             if values_for(headers, "set-cookie"):
-                issues.append("Shared-cache directives and Set-Cookie coexist; review personalization. No sensitive caching is established.")
+                issues.append(
+                    "Shared-cache directives and Set-Cookie coexist; review personalization. No sensitive caching is established."
+                )
         if "must-revalidate" in directives:
             notes.append("Once stale, the response must be revalidated before reuse.")
         if "immutable" in directives:
-            notes.append("immutable signals the representation will not change while fresh.")
+            notes.append(
+                "immutable signals the representation will not change while fresh."
+            )
     return {
         "status": "review" if issues else "observed" if values else "not_observed",
         "values": display(values),
-        "directives": [{"name": k, "value": v} for k, v in list(directives.items())[:50]],
-        "notes": notes, "issues": list(dict.fromkeys(issues)),
+        "directives": [
+            {"name": k, "value": v} for k, v in list(directives.items())[:50]
+        ],
+        "notes": notes,
+        "issues": list(dict.fromkeys(issues)),
         "set_cookie_observed": bool(values_for(headers, "set-cookie")),
-        "vary": display(values_for(headers, "vary")), "age": display(values_for(headers, "age")),
+        "vary": display(values_for(headers, "vary")),
+        "age": display(values_for(headers, "age")),
         "expires": display(values_for(headers, "expires")),
     }
 
@@ -127,14 +162,29 @@ POLICY = re.compile(r'([a-z-]+)(?:\s*;\s*report-to\s*=\s*"(?:[^"\\]|\\.)*")?')
 def cross_origin_row(headers, name, choices, report_only=False):
     field = name + ("-Report-Only" if report_only else "")
     values = values_for(headers, field.lower())
-    result = {"header": field, "mode": "report_only" if report_only else "enforce",
-              "values": display(values), "policy": None}
+    result = {
+        "header": field,
+        "mode": "report_only" if report_only else "enforce",
+        "values": display(values),
+        "policy": None,
+    }
     if not values:
-        return {**result, "status": "not_observed", "detail": "Not observed; absence is context-dependent."}
+        return {
+            **result,
+            "status": "not_observed",
+            "detail": "Not observed; absence is context-dependent.",
+        }
     match = POLICY.fullmatch(values[0]) if len(values) == 1 else None
-    if (not match or match[1] not in choices
-            or (name == "Cross-Origin-Resource-Policy" and values[0] != match[1])):
-        return {**result, "status": "review", "detail": "Multiple, unknown or unsupported policy values; enforcement not established."}
+    if (
+        not match
+        or match[1] not in choices
+        or (name == "Cross-Origin-Resource-Policy" and values[0] != match[1])
+    ):
+        return {
+            **result,
+            "status": "review",
+            "detail": "Multiple, unknown or unsupported policy values; enforcement not established.",
+        }
     detail = choices[match[1]]
     if report_only:
         detail += " Reporting only; does not enforce this policy."
@@ -142,13 +192,24 @@ def cross_origin_row(headers, name, choices, report_only=False):
 
 
 def analyze_response_policies(headers, *, https):
-    rows = [cross_origin_row(headers, name, choices) for name, choices in CROSS_ORIGIN.items()]
-    rows += [cross_origin_row(headers, name, choices, report_only=True)
-             for name, choices in CROSS_ORIGIN.items()
-             if name != "Cross-Origin-Resource-Policy" and values_for(headers, (name + "-Report-Only").lower())]
+    rows = [
+        cross_origin_row(headers, name, choices)
+        for name, choices in CROSS_ORIGIN.items()
+    ]
+    rows += [
+        cross_origin_row(headers, name, choices, report_only=True)
+        for name, choices in CROSS_ORIGIN.items()
+        if name != "Cross-Origin-Resource-Policy"
+        and values_for(headers, (name + "-Report-Only").lower())
+    ]
     enforced = {r["header"]: r["policy"] for r in rows if r["mode"] == "enforce"}
     return {
-        "cache_control": analyze_cache(headers), "cross_origin": rows,
-        "isolation_candidate": (https and enforced["Cross-Origin-Opener-Policy"] == "same-origin"
-                                and enforced["Cross-Origin-Embedder-Policy"] in {"require-corp", "credentialless"}),
+        "cache_control": analyze_cache(headers),
+        "cross_origin": rows,
+        "isolation_candidate": (
+            https
+            and enforced["Cross-Origin-Opener-Policy"] == "same-origin"
+            and enforced["Cross-Origin-Embedder-Policy"]
+            in {"require-corp", "credentialless"}
+        ),
     }

@@ -1,19 +1,26 @@
-from fastapi import FastAPI
 from pathlib import Path
+
 from dotenv import load_dotenv
+from fastapi import FastAPI
 
-load_dotenv(
-    Path(__file__).resolve().parent / ".env",
-    override=False
-)
-
-from routers import domain, dns, discovery, reputation, server_side, client_side, network, threat_hunting
+# Load configuration before importing application modules.
+load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
 
 from error_handlers import register_exception_handlers
-from security import protect
-from request_logging import RequestLogMiddleware
 from request_cancellation import RequestCancellationMiddleware
-from schemas.api import APIResponse, HealthData, API_ERROR_RESPONSES
+from request_logging import RequestLogMiddleware
+from routers import (
+    client_side,
+    discovery,
+    dns,
+    domain,
+    network,
+    reputation,
+    server_side,
+    threat_hunting,
+)
+from schemas.api import API_ERROR_RESPONSES, APIResponse, HealthData
+from security import protect
 from services.common.api_result import response
 
 app = FastAPI()
@@ -24,7 +31,9 @@ app.add_middleware(RequestCancellationMiddleware)
 app.add_middleware(RequestLogMiddleware)
 
 
-@app.get("/api/status", response_model=APIResponse[HealthData], responses=API_ERROR_RESPONSES)
+@app.get(
+    "/api/status", response_model=APIResponse[HealthData], responses=API_ERROR_RESPONSES
+)
 def status():
     return response(None, "SiteCheck", {"message": "Backend is working!"}, cached=False)
 

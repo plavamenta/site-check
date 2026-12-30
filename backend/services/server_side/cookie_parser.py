@@ -1,10 +1,9 @@
 import re
-
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 
-
 # ==================== COOKIE PARSING ====================
+
 
 def parse_cookie(header, hostname, request_path="/", https=None):
 
@@ -25,32 +24,24 @@ def parse_cookie(header, hostname, request_path="/", https=None):
     ):
         cookie_value = cookie_value[1:-1]
 
-    if not re.fullmatch(
-        r"[!#$%&'*+\-.^_`|~0-9a-zA-Z]+",
-        name
-    ):
+    if not re.fullmatch(r"[!#$%&'*+\-.^_`|~0-9a-zA-Z]+", name):
         return None
 
     attributes = {}
     duplicates = set()
 
     for part in parts[1:]:
-
         key, separator, value = part.strip().partition("=")
 
         if key:
             if key.lower() in attributes:
                 duplicates.add(key.lower())
-            attributes[key.lower()] = (
-                value.strip() if separator else True
-            )
+            attributes[key.lower()] = value.strip() if separator else True
 
     secure = "secure" in attributes
     http_only = "httponly" in attributes
 
-    same_site = str(
-        attributes.get("samesite", "")
-    ).lower()
+    same_site = str(attributes.get("samesite", "")).lower()
 
     if same_site in ("strict", "lax", "none"):
         same_site = same_site.capitalize()
@@ -67,9 +58,7 @@ def parse_cookie(header, hostname, request_path="/", https=None):
     default_path = request_path.rsplit("/", 1)[0] or "/"
 
     effective_path = (
-        path
-        if isinstance(path, str) and path.startswith("/")
-        else default_path
+        path if isinstance(path, str) and path.startswith("/") else default_path
     )
 
     expires = attributes.get("expires")
@@ -79,23 +68,18 @@ def parse_cookie(header, hostname, request_path="/", https=None):
     parsed_max_age = None
 
     if isinstance(expires, str):
-
         try:
-
             date = parsedate_to_datetime(expires)
 
             if date.tzinfo is None:
                 date = date.replace(tzinfo=timezone.utc)
 
-            parsed_expires = date.astimezone(
-                timezone.utc
-            ).isoformat()
+            parsed_expires = date.astimezone(timezone.utc).isoformat()
 
         except (ValueError, TypeError, OverflowError):
             pass
 
     if isinstance(max_age, str):
-
         try:
             if re.fullmatch(r"-?[0-9]+", max_age):
                 parsed_max_age = int(max_age)
@@ -105,26 +89,26 @@ def parse_cookie(header, hostname, request_path="/", https=None):
 
     cookie_type = (
         "Persistent"
-        if parsed_expires is not None
-        or parsed_max_age is not None
+        if parsed_expires is not None or parsed_max_age is not None
         else "Session"
     )
 
     expired = False
 
     if parsed_max_age is not None:
-
         expired = parsed_max_age <= 0
 
     elif parsed_expires is not None:
+        expired = datetime.fromisoformat(parsed_expires) <= datetime.now(timezone.utc)
 
-        expired = (
-            datetime.fromisoformat(parsed_expires)
-            <= datetime.now(timezone.utc)
-        )
-
-    prefix = next((p for p in ("__Host-Http-", "__Host-", "__Http-", "__Secure-")
-                   if name.startswith(p)), None)
+    prefix = next(
+        (
+            p
+            for p in ("__Host-Http-", "__Host-", "__Http-", "__Secure-")
+            if name.startswith(p)
+        ),
+        None,
+    )
     requirements = []
     if prefix:
         if not secure:
@@ -139,62 +123,85 @@ def parse_cookie(header, hostname, request_path="/", https=None):
         if prefix in ("__Http-", "__Host-Http-") and not http_only:
             requirements.append("HttpOnly")
     normalized_domain = domain.lstrip(".").lower() if isinstance(domain, str) else ""
-    domain_matches = None if "domain" not in attributes else bool(
-        normalized_domain and (hostname.lower() == normalized_domain or hostname.lower().endswith("." + normalized_domain))
+    domain_matches = (
+        None
+        if "domain" not in attributes
+        else bool(
+            normalized_domain
+            and (
+                hostname.lower() == normalized_domain
+                or hostname.lower().endswith("." + normalized_domain)
+            )
+        )
     )
     return {
         "name": name,
         "prefix": prefix,
         "prefix_requirements_missing": requirements,
-        "prefix_status": ("Not applicable" if not prefix else "Requirements missing" if requirements
-                          else "HTTPS not verified" if https is None else "Observed requirements met"),
+        "prefix_status": (
+            "Not applicable"
+            if not prefix
+            else "Requirements missing"
+            if requirements
+            else "HTTPS not verified"
+            if https is None
+            else "Observed requirements met"
+        ),
         "partitioned": "partitioned" in attributes,
-        "duplicate_attributes": sorted(duplicates & {"secure", "httponly", "samesite", "domain", "path", "expires", "max-age", "partitioned"}),
+        "duplicate_attributes": sorted(
+            duplicates
+            & {
+                "secure",
+                "httponly",
+                "samesite",
+                "domain",
+                "path",
+                "expires",
+                "max-age",
+                "partitioned",
+            }
+        ),
         "domain_matches_host": domain_matches,
-        "path_source": "Explicit" if isinstance(path, str) and path.startswith("/") else "Default",
-        "invalid_path": "path" in attributes and not (isinstance(path, str) and path.startswith("/")),
+        "path_source": "Explicit"
+        if isinstance(path, str) and path.startswith("/")
+        else "Default",
+        "invalid_path": "path" in attributes
+        and not (isinstance(path, str) and path.startswith("/")),
         "invalid_expires": "expires" in attributes and parsed_expires is None,
         "invalid_max_age": "max-age" in attributes and parsed_max_age is None,
-        "expiry_source": "Max-Age" if parsed_max_age is not None else "Expires" if parsed_expires is not None else "Session",
+        "expiry_source": "Max-Age"
+        if parsed_max_age is not None
+        else "Expires"
+        if parsed_expires is not None
+        else "Session",
         "https_response": https,
         "purpose": identify_cookie_purpose(name),
         "value_analysis": analyze_cookie_value(cookie_value),
         "secure": secure,
         "http_only": http_only,
         "same_site": same_site,
-
-        "domain": (
-            domain
-            if isinstance(domain, str) and domain
-            else hostname
-        ),
-
+        "domain": (domain if isinstance(domain, str) and domain else hostname),
         "host_only": "domain" not in attributes,
-
         "path": effective_path,
         "path_explicit_root": path == "/",
-
         "expires": parsed_expires,
         "max_age": parsed_max_age,
         "type": cookie_type,
-        "expired": expired
+        "expired": expired,
     }
 
+
 # ==================== COOKIE VALUE ANALYSIS ====================
+
 
 def analyze_cookie_value(value):
 
     value = value or ""
 
     if not value:
-
         value_format = "Empty"
 
-    elif re.fullmatch(
-        r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+",
-        value
-    ):
-
+    elif re.fullmatch(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", value):
         value_format = "JWT-like"
 
     elif (
@@ -202,11 +209,9 @@ def analyze_cookie_value(value):
         and len(value) % 2 == 0
         and re.fullmatch(r"[0-9a-fA-F]+", value)
     ):
-
         value_format = "Hexadecimal-like"
 
     elif value.isascii() and value.isdigit():
-
         value_format = "Numeric"
 
     elif re.fullmatch(
@@ -215,40 +220,27 @@ def analyze_cookie_value(value):
         r"[0-9a-fA-F]{4}-"
         r"[0-9a-fA-F]{4}-"
         r"[0-9a-fA-F]{12}",
-        value
+        value,
     ):
-
         value_format = "UUID-like"
 
-    elif (
-        len(value) >= 16
-        and re.fullmatch(
-            r"[A-Za-z0-9+/_-]+={0,2}",
-            value
-        )
-    ):
-
+    elif len(value) >= 16 and re.fullmatch(r"[A-Za-z0-9+/_-]+={0,2}", value):
         value_format = "Token / Base64-like"
 
     elif value.startswith(("{", "[")):
-
         value_format = "JSON-like"
 
     elif re.search(r"%[0-9a-fA-F]{2}", value):
-
         value_format = "URL-encoded-like"
 
     else:
-
         value_format = "Other / Unclassified"
 
-    return {
-        "length": len(value),
-        "format": value_format,
-        "empty": not bool(value)
-    }
+    return {"length": len(value), "format": value_format, "empty": not bool(value)}
+
 
 # ==================== COOKIE PURPOSE DETECTION ====================
+
 
 def identify_cookie_purpose(name):
 
@@ -266,78 +258,56 @@ def identify_cookie_purpose(name):
     elif name.startswith("__secure-"):
         name = name[9:]
 
-    if (
-        "csrf" in name
-        or "xsrf" in name
-    ):
-
+    if "csrf" in name or "xsrf" in name:
         return "CSRF protection"
 
-    if (
-        name.startswith(("cf_", "__cf", "cf-"))
-        or name in ("ak_bmsc", "bm_sz", "_abck")
-    ):
-
+    if name.startswith(("cf_", "__cf", "cf-")) or name in ("ak_bmsc", "bm_sz", "_abck"):
         return "Security / Bot protection"
 
     if (
-        name in (
+        name
+        in (
             "phpsessid",
             "jsessionid",
             "asp.net_sessionid",
             "connect.sid",
             "sessionid",
             "session_id",
-            "sid"
+            "sid",
         )
         or "session" in name
         or "sessid" in name
     ):
-
         return "Session management"
 
-    if any(word in name for word in (
-        "auth", "access_token",
-        "refresh_token", "jwt", "login"
-    )):
-
+    if any(
+        word in name
+        for word in ("auth", "access_token", "refresh_token", "jwt", "login")
+    ):
         return "Possible authentication"
 
-    if any(word in name for word in (
-        "consent", "cookie_policy",
-        "gdpr", "cookie_notice"
-    )):
-
+    if any(
+        word in name for word in ("consent", "cookie_policy", "gdpr", "cookie_notice")
+    ):
         return "Consent management"
 
     if (
         name in ("_ga", "_gid", "_gat", "_fbp", "_gcl_au")
         or name.startswith(("_ga_", "_gat_"))
-        or any(word in name for word in (
-            "analytics", "tracking", "visitor"
-        ))
+        or any(word in name for word in ("analytics", "tracking", "visitor"))
     ):
-
         return "Analytics / Tracking"
 
-    if any(word in name for word in (
-        "cart", "basket", "checkout"
-    )):
-
+    if any(word in name for word in ("cart", "basket", "checkout")):
         return "E-commerce"
 
-    if any(word in name for word in (
-        "language", "locale", "theme",
-        "preference", "currency"
-    )):
-
+    if any(
+        word in name
+        for word in ("language", "locale", "theme", "preference", "currency")
+    ):
         return "User preferences"
 
-    if any(word in name for word in (
-        "affinity", "route", "loadbalancer",
-        "awsalb"
-    )):
-
+    if any(word in name for word in ("affinity", "route", "loadbalancer", "awsalb")):
         return "Load balancing"
 
     return "Unknown"

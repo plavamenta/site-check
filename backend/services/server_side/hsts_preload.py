@@ -1,27 +1,38 @@
 """Read-only Chromium preload-list status, not a submission or active probe."""
+
 import http.client
 import json
 from datetime import datetime, timezone
 from urllib.parse import urlencode
 
+from services.common.deadline import HTTP_HOP_SECONDS, within_deadline
 from services.common.domains import DOMAIN_PATTERN
+from services.common.http_client import (
+    PublicHTTPSConnection,
+    resolve_public_addresses,
+    response_budget,
+)
 from services.common.ttl_cache import TTLCache
-from services.common.http_client import PublicHTTPSConnection, resolve_public_addresses, response_budget
-from services.common.deadline import within_deadline, HTTP_HOP_SECONDS
 
 HOST = "hstspreload.org"
 LIMIT = 16 * 1024
 VALID_STATUSES = {"preloaded", "pending", "unknown", "removed", "pending-removal"}
-CACHE = TTLCache(ttl=3600, max_entries=256,
-                 cacheable=lambda result: result["status"] != "unavailable")
+CACHE = TTLCache(
+    ttl=3600,
+    max_entries=256,
+    cacheable=lambda result: result["status"] != "unavailable",
+)
 
 
 @within_deadline(HTTP_HOP_SECONDS)
 def _lookup(domain):
     base = {
-        "domain": domain, "source": "hstspreload.org",
+        "domain": domain,
+        "source": "hstspreload.org",
         "checked_at": datetime.now(timezone.utc).isoformat(),
-        "status": "unavailable", "preloaded_domain": None, "error": None,
+        "status": "unavailable",
+        "preloaded_domain": None,
+        "error": None,
     }
     connection = None
     try:
@@ -32,9 +43,13 @@ def _lookup(domain):
         connection.connect()
         with response_budget(connection):
             connection.request(
-                "GET", "/api/v2/status?" + urlencode({"domain": domain}),
-                headers={"Accept": "application/json", "User-Agent": "SiteCheck/1.0",
-                         "Connection": "close"},
+                "GET",
+                "/api/v2/status?" + urlencode({"domain": domain}),
+                headers={
+                    "Accept": "application/json",
+                    "User-Agent": "SiteCheck/1.0",
+                    "Connection": "close",
+                },
             )
             response = connection.getresponse()
             if response.status != 200:
@@ -58,7 +73,10 @@ def _lookup(domain):
             raise ValueError("Missing preload domain")
         return {**base, "status": status, "preloaded_domain": parent or None}
     except (OSError, ValueError, TypeError, IndexError, http.client.HTTPException):
-        return {**base, "error": "Preload status service unavailable or returned an invalid response."}
+        return {
+            **base,
+            "error": "Preload status service unavailable or returned an invalid response.",
+        }
     finally:
         if connection is not None:
             connection.close()

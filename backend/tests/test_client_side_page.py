@@ -1,6 +1,5 @@
 """Offline regression tests for page retrieval, worker, cache and API route."""
 
-import json
 import subprocess
 import unittest
 from types import SimpleNamespace
@@ -8,11 +7,10 @@ from unittest.mock import Mock, patch
 
 from fastapi import HTTPException
 
-from services.client_side import page_analysis as page
-from services.common.ttl_cache import TTLCache
-from services.common.http_client import DestinationBlocked
 from routers import client_side
-
+from services.client_side import page_analysis as page
+from services.common.network import DestinationBlocked
+from services.common.ttl_cache import TTLCache
 
 HOST = "example.com"
 HOME = "https://example.com/"
@@ -32,18 +30,27 @@ def parsed_result(limited=False):
 
 class OfflineTests(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch(
-            "socket.getaddrinfo", side_effect=AssertionError("Unexpected DNS")
-        ))
-        self.enterContext(patch(
-            "socket.create_connection", side_effect=AssertionError("Unexpected connection")
-        ))
-        self.enterContext(patch(
-            "socket.socket.connect", side_effect=AssertionError("Unexpected connection")
-        ))
-        self.enterContext(patch(
-            "services.common.process_runner.run_process", side_effect=AssertionError("Unexpected subprocess")
-        ))
+        self.enterContext(
+            patch("socket.getaddrinfo", side_effect=AssertionError("Unexpected DNS"))
+        )
+        self.enterContext(
+            patch(
+                "socket.create_connection",
+                side_effect=AssertionError("Unexpected connection"),
+            )
+        )
+        self.enterContext(
+            patch(
+                "socket.socket.connect",
+                side_effect=AssertionError("Unexpected connection"),
+            )
+        )
+        self.enterContext(
+            patch(
+                "services.common.process_runner.run_process",
+                side_effect=AssertionError("Unexpected subprocess"),
+            )
+        )
 
 
 class AnalyzePageTests(OfflineTests):
@@ -54,13 +61,13 @@ class AnalyzePageTests(OfflineTests):
         self.robots.crawl_delay.return_value = None
         self.robots.request_rate.return_value = None
 
-        self.enterContext(patch.object(
-            page, "load_robots_policy", return_value=self.robots
-        ))
+        self.enterContext(
+            patch.object(page, "load_robots_policy", return_value=self.robots)
+        )
         self.fetch = self.enterContext(patch.object(page, "fetch_document"))
-        self.parse = self.enterContext(patch.object(
-            page, "analyze_html", return_value=parsed_result()
-        ))
+        self.parse = self.enterContext(
+            patch.object(page, "analyze_html", return_value=parsed_result())
+        )
 
     def test_successful_html_report(self):
         self.fetch.return_value = (200, b"<script></script>", False, None)
@@ -113,8 +120,7 @@ class AnalyzePageTests(OfflineTests):
 
         self.fetch.reset_mock()
         self.fetch.side_effect = [
-            (302, None, False, f"/hop-{i}")
-            for i in range(page.MAX_REDIRECTS + 1)
+            (302, None, False, f"/hop-{i}") for i in range(page.MAX_REDIRECTS + 1)
         ]
         result = page.analyze_page(HOST)
         self.assertEqual(result["error"], "Page redirect limit reached")
@@ -135,7 +141,9 @@ class AnalyzePageTests(OfflineTests):
         result = page.analyze_page(HOST)
         self.assertEqual(result["status"], "partial")
         self.assertIsNone(result["summary"])
-        self.assertEqual(result["error"], "Blocked non-public or unsupported destination")
+        self.assertEqual(
+            result["error"], "Blocked non-public or unsupported destination"
+        )
 
     def test_truncated_body_or_result_is_marked_partial(self):
         for body_limited, list_limited in ((True, False), (False, True)):
@@ -160,7 +168,8 @@ class WorkerTests(OfflineTests):
     def test_successful_result_and_timeout_configuration(self):
         data = {**page.new_report(HOST), **parsed_result(), "status": "ok"}
         self.run.return_value = SimpleNamespace(
-            returncode=0, stdout=page.RESULT_PREFIX + json.dumps(data)
+            returncode=0,
+            stdout=page.RESULT_PREFIX + page.process_runner.encode_worker_result(data),
         )
         self.assertEqual(page.run_worker(HOST), data)
         self.assertEqual(self.run.call_args.kwargs["timeout"], page.WORKER_TIMEOUT)
@@ -181,7 +190,8 @@ class WorkerTests(OfflineTests):
     def test_worker_rejects_result_for_another_hostname(self):
         self.run.return_value = SimpleNamespace(
             returncode=0,
-            stdout=page.RESULT_PREFIX + json.dumps(page.new_report("example.net")),
+            stdout=page.RESULT_PREFIX
+            + page.process_runner.encode_worker_result(page.new_report("example.net")),
         )
         with self.assertLogs("uvicorn.error", level="ERROR"):
             result = page.run_worker(HOST)
@@ -192,10 +202,17 @@ class WorkerTests(OfflineTests):
 class CacheAndRouteTests(OfflineTests):
     def setUp(self):
         super().setUp()
-        self.enterContext(patch.object(page, "CACHE", TTLCache(
-            ttl=page.CACHE_TTL, max_entries=10,
-            cacheable=lambda result: result.get("status") == "ok",
-        )))
+        self.enterContext(
+            patch.object(
+                page,
+                "CACHE",
+                TTLCache(
+                    ttl=page.CACHE_TTL,
+                    max_entries=10,
+                    cacheable=lambda result: result.get("status") == "ok",
+                ),
+            )
+        )
         self.worker = self.enterContext(patch.object(page, "run_worker"))
 
     def test_complete_results_are_cached(self):
@@ -213,8 +230,9 @@ class CacheAndRouteTests(OfflineTests):
         self.assertEqual(self.worker.call_count, 2)
 
     def test_invalid_hostname_is_rejected_without_worker(self):
-        self.assertEqual(page.get_page_analysis("https://example.com")["error"],
-                         "Invalid hostname")
+        self.assertEqual(
+            page.get_page_analysis("https://example.com")["error"], "Invalid hostname"
+        )
         self.worker.assert_not_called()
 
     def test_route_validates_and_normalizes_domain(self):
@@ -223,7 +241,9 @@ class CacheAndRouteTests(OfflineTests):
             result = client_side.client_side_analysis("EXAMPLE.COM.")
             self.assertEqual(result["data"], {"status": "ok"})
             self.assertEqual(result["target"], "https://example.com/")
-            lookup.assert_called_once_with(HOST, path="/", scheme="https", refresh=False)
+            lookup.assert_called_once_with(
+                HOST, path="/", scheme="https", refresh=False
+            )
 
     def test_route_rejects_invalid_domain(self):
         with patch.object(client_side, "get_page_analysis") as lookup:
@@ -235,8 +255,11 @@ class CacheAndRouteTests(OfflineTests):
 
 class TargetURLTests(OfflineTests):
     def test_initial_targets(self):
-        for path, scheme in (("/", "https"), ("/about", "http"),
-                             ("/some%20page", "https")):
+        for path, scheme in (
+            ("/", "https"),
+            ("/about", "http"),
+            ("/some%20page", "https"),
+        ):
             with self.subTest(path=path, scheme=scheme):
                 self.assertEqual(
                     page.validate_page_target(HOST, path, scheme),
@@ -244,9 +267,20 @@ class TargetURLTests(OfflineTests):
                 )
 
     def test_rejects_invalid_paths_and_schemes(self):
-        for path in ("", "about", "//example.net/", "/a?x=1", "/a#fragment",
-                     "/a\\b", "/a\n", "/a b", "/a%GG", "/a%2",
-                     "/" + "a" * 2048, "/ć"):
+        for path in (
+            "",
+            "about",
+            "//example.net/",
+            "/a?x=1",
+            "/a#fragment",
+            "/a\\b",
+            "/a\n",
+            "/a b",
+            "/a%GG",
+            "/a%2",
+            "/" + "a" * 2048,
+            "/ć",
+        ):
             with self.subTest(path=path):
                 with self.assertRaises(ValueError):
                     page.validate_page_target(HOST, path)
@@ -275,8 +309,11 @@ class TargetURLTests(OfflineTests):
 
     def test_analysis_uses_the_requested_path_and_protocol(self):
         with patch.object(page, "load_robots_policy", return_value=None):
-            with patch.object(page, "fetch_document",
-                              return_value=(200, b"<html></html>", False, None)) as fetch:
+            with patch.object(
+                page,
+                "fetch_document",
+                return_value=(200, b"<html></html>", False, None),
+            ) as fetch:
                 with patch.object(page, "analyze_html", return_value=parsed_result()):
                     result = page.analyze_page(HOST, path="/about", scheme="http")
         self.assertEqual(result["target_url"], "http://example.com/about")
@@ -287,22 +324,31 @@ class TargetURLTests(OfflineTests):
 
     def test_https_fallback_preserves_selected_path(self):
         with patch.object(page, "load_robots_policy", return_value=None):
-            with patch.object(page, "fetch_document", side_effect=[
-                ConnectionRefusedError(), (200, b"<html></html>", False, None),
-            ]) as fetch:
+            with patch.object(
+                page,
+                "fetch_document",
+                side_effect=[
+                    ConnectionRefusedError(),
+                    (200, b"<html></html>", False, None),
+                ],
+            ) as fetch:
                 with patch.object(page, "analyze_html", return_value=parsed_result()):
                     result = page.analyze_page(HOST, path="/about")
         self.assertEqual(result["target_url"], "https://example.com/about")
         self.assertTrue(result["http_fallback"])
-        self.assertEqual([c.args[1] for c in fetch.call_args_list], [
-            "https://example.com/about", "http://example.com/about"
-        ])
+        self.assertEqual(
+            [c.args[1] for c in fetch.call_args_list],
+            ["https://example.com/about", "http://example.com/about"],
+        )
 
     def test_cache_keys_include_path_and_protocol_and_refresh(self):
-        cache = TTLCache(ttl=60, max_entries=10,
-                         cacheable=lambda r: r["status"] == "ok")
+        cache = TTLCache(
+            ttl=60, max_entries=10, cacheable=lambda r: r["status"] == "ok"
+        )
         with patch.object(page, "CACHE", cache):
-            with patch.object(page, "run_worker", return_value={"status": "ok"}) as worker:
+            with patch.object(
+                page, "run_worker", return_value={"status": "ok"}
+            ) as worker:
                 page.get_page_analysis(HOST, path="/about")
                 page.get_page_analysis(HOST, path="/about")
                 self.assertEqual(worker.call_count, 1)
@@ -315,13 +361,16 @@ class TargetURLTests(OfflineTests):
                 self.assertEqual(worker.call_count, 4)
 
     def test_refresh_replaces_completed_cache_entry(self):
-        cache = TTLCache(ttl=60, max_entries=10,
-                         cacheable=lambda r: r["status"] == "ok")
+        cache = TTLCache(
+            ttl=60, max_entries=10, cacheable=lambda r: r["status"] == "ok"
+        )
         first = {"status": "ok", "version": 1}
         second = {"status": "ok", "version": 2}
         fetch = Mock(side_effect=[first, second])
         self.assertEqual(cache.get_or_fetch("key", fetch), {**first, "cached": False})
-        self.assertEqual(cache.get_or_fetch("key", fetch, refresh=True), {**second, "cached": False})
+        self.assertEqual(
+            cache.get_or_fetch("key", fetch, refresh=True), {**second, "cached": False}
+        )
         self.assertEqual(cache.get_or_fetch("key", fetch), {**second, "cached": True})
         self.assertEqual(fetch.call_count, 2)
 
@@ -340,7 +389,8 @@ class TargetWorkerTests(OfflineTests):
         target = "http://example.com/about"
         data = {**page.new_report(HOST, target), **parsed_result(), "status": "ok"}
         self.run.return_value = SimpleNamespace(
-            returncode=0, stdout=page.RESULT_PREFIX + json.dumps(data)
+            returncode=0,
+            stdout=page.RESULT_PREFIX + page.process_runner.encode_worker_result(data),
         )
         self.assertEqual(page.run_worker(HOST, path="/about", scheme="http"), data)
         self.assertEqual(self.run.call_args.args[0][-3:], [HOST, "/about", "http"])
@@ -348,7 +398,8 @@ class TargetWorkerTests(OfflineTests):
     def test_worker_rejects_result_for_wrong_target(self):
         data = {**page.new_report(HOST), **parsed_result(), "status": "ok"}
         self.run.return_value = SimpleNamespace(
-            returncode=0, stdout=page.RESULT_PREFIX + json.dumps(data)
+            returncode=0,
+            stdout=page.RESULT_PREFIX + page.process_runner.encode_worker_result(data),
         )
         with self.assertLogs("uvicorn.error", level="ERROR"):
             result = page.run_worker(HOST, path="/about")

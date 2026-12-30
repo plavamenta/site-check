@@ -1,8 +1,9 @@
-from services.client_side.html_analysis import analyze_html, MAX_ITEMS
+from services.client_side.html_analysis import MAX_ITEMS, analyze_html
 
 
 def test_new_static_inventory_is_bounded_and_redacted():
-    report = analyze_html(b"""
+    report = analyze_html(
+        b"""
         <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js?token=secret"></script>
         <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
         <script src="/lodash.min.js"></script>
@@ -13,9 +14,13 @@ def test_new_static_inventory_is_bounded_and_redacted():
         <iframe src="https://other.example.net/ignored" srcdoc="private text"></iframe>
         <form action="https://other.example.net/submit" method="post"></form>
         <script>const socket = "wss://socket.example.net/events?token=secret";</script>
-        """, "https://example.com/")
+        """,
+        "https://example.com/",
+    )
     assert {(r["name"], r["version_hint"]) for r in report["libraries"]} == {
-        ("jQuery", "3.7.1"), ("React", "18.2.0"), ("Lodash", None)
+        ("jQuery", "3.7.1"),
+        ("React", "18.2.0"),
+        ("Lodash", None),
     }
     assert report["summary"]["cross_origin_forms"] == 1
     assert report["summary"]["cross_origin_iframes"] == 1
@@ -30,7 +35,7 @@ def test_new_static_inventory_is_bounded_and_redacted():
 
 
 def test_external_reference_limit_and_same_host_different_origin():
-    body = '<img src="http://example.com/a">-' + ''.join(
+    body = '<img src="http://example.com/a">-' + "".join(
         f'<img src="https://cdn.example.net/{i}">' for i in range(MAX_ITEMS + 4)
     )
     report = analyze_html(body.encode(), "https://example.com/")
@@ -40,7 +45,10 @@ def test_external_reference_limit_and_same_host_different_origin():
 
 
 def test_duplicate_references_and_styled_link():
-    report = analyze_html(b'<img src="https://cdn.example.net/a?x=1"><img src="https://cdn.example.net/a?x=2">'
-                          b'<link rel="canonical" href="https://other.example.net/">', "https://example.com/")
+    report = analyze_html(
+        b'<img src="https://cdn.example.net/a?x=1"><img src="https://cdn.example.net/a?x=2">'
+        b'<link rel="canonical" href="https://other.example.net/">',
+        "https://example.com/",
+    )
     assert len(report["dependencies"]) == 1
     assert report["dependencies"][0]["references"] == 2

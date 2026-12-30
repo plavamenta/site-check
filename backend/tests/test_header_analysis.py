@@ -4,12 +4,11 @@ import unittest
 from unittest.mock import patch
 
 from services.common.ttl_cache import TTLCache
+from services.server_side import security_headers
 from services.server_side.header_analysis import (
     analyze_headers,
     summarize_headers,
 )
-from services.server_side import security_headers
-
 
 EXPECTED_HEADERS = {
     "Content-Security-Policy",
@@ -43,19 +42,31 @@ class HeaderAnalysisTests(unittest.TestCase):
 
     def test_unrelated_headers_do_not_count(self):
         report = analyze_headers({"server": ["example"], "content-type": ["text/html"]})
-        self.assertEqual(summarize_headers(report), {
-            "present": 0, "missing": 6, "review": 0, "covered": 0,
-        })
+        self.assertEqual(
+            summarize_headers(report),
+            {
+                "present": 0,
+                "missing": 6,
+                "review": 0,
+                "covered": 0,
+            },
+        )
 
     def test_csp_weak_or_incomplete_policy_requires_review(self):
-        for policy in ("default-src 'self'", "default-src *", "script-src 'unsafe-inline' 'unsafe-eval' *"):
+        for policy in (
+            "default-src 'self'",
+            "default-src *",
+            "script-src 'unsafe-inline' 'unsafe-eval' *",
+        ):
             with self.subTest(policy=policy):
                 self.assert_header_status(
                     "Content-Security-Policy", [policy], "Review required"
                 )
 
     def csp_report(self, *policies):
-        return by_name({"content-security-policy": list(policies)})["Content-Security-Policy"]
+        return by_name({"content-security-policy": list(policies)})[
+            "Content-Security-Policy"
+        ]
 
     def test_restrictive_csp_passes_selected_checks(self):
         for policy in (
@@ -71,24 +82,39 @@ class HeaderAnalysisTests(unittest.TestCase):
                 self.assertIn("not a complete", report["assessment"])
 
     def test_csp_reports_actual_check_reasons(self):
-        report = self.csp_report("default-src *; script-src * 'unsafe-inline' 'unsafe-eval'; object-src *")
+        report = self.csp_report(
+            "default-src *; script-src * 'unsafe-inline' 'unsafe-eval'; object-src *"
+        )
         self.assertEqual(report["status"], "Review required")
         codes = {item["code"] for item in report["findings"]}
-        self.assertTrue({"csp_unsafe_inline", "csp_unsafe_eval", "csp_broad_scripts",
-                         "csp_broad_default", "csp_object_src"}.issubset(codes))
+        self.assertTrue(
+            {
+                "csp_unsafe_inline",
+                "csp_unsafe_eval",
+                "csp_broad_scripts",
+                "csp_broad_default",
+                "csp_object_src",
+            }.issubset(codes)
+        )
         self.assertTrue(all(item["recommendation"] for item in report["findings"]))
 
     def test_csp_fallback_and_overrides(self):
-        report = self.csp_report("default-src 'none'; script-src 'self'; script-src-elem *; script-src-attr 'unsafe-inline'")
+        report = self.csp_report(
+            "default-src 'none'; script-src 'self'; script-src-elem *; script-src-attr 'unsafe-inline'"
+        )
         codes = {item["code"] for item in report["findings"]}
         self.assertIn("csp_broad_scripts", codes)
         self.assertIn("csp_unsafe_inline", codes)
         self.assertNotIn("csp_object_src", codes)
-        report = self.csp_report("default-src 'none'; script-src-elem 'self'; script-src 'unsafe-eval'")
+        report = self.csp_report(
+            "default-src 'none'; script-src-elem 'self'; script-src 'unsafe-eval'"
+        )
         self.assertIn("csp_unsafe_eval", {i["code"] for i in report["findings"]})
 
     def test_csp_multiple_enforced_policies_intersect(self):
-        broad = "default-src *; script-src * 'unsafe-inline' 'unsafe-eval'; object-src *"
+        broad = (
+            "default-src *; script-src * 'unsafe-inline' 'unsafe-eval'; object-src *"
+        )
         strict = "default-src 'none'; object-src 'none'"
         for policies in ((broad, strict), (broad + ", " + strict,)):
             with self.subTest(policies=policies):
@@ -97,36 +123,54 @@ class HeaderAnalysisTests(unittest.TestCase):
     def test_csp_duplicate_directives_first_wins(self):
         report = self.csp_report("default-src 'none'; script-src *; script-src 'none'")
         self.assertIn("csp_broad_scripts", {i["code"] for i in report["findings"]})
-        report = self.csp_report("default-src 'none'; script-src 'none'; script-src *; frame-ancestors *; frame-ancestors 'none'")
+        report = self.csp_report(
+            "default-src 'none'; script-src 'none'; script-src *; frame-ancestors *; frame-ancestors 'none'"
+        )
         self.assertNotIn("csp_broad_scripts", {i["code"] for i in report["findings"]})
-        self.assertIn("csp_duplicate_directive", {i["code"] for i in report["findings"]})
+        self.assertIn(
+            "csp_duplicate_directive", {i["code"] for i in report["findings"]}
+        )
         headers = by_name({"content-security-policy": [report["value"]]})
         self.assertEqual(headers["X-Frame-Options"]["status"], "Missing")
 
     def test_csp_missing_fallback_and_empty_source_list(self):
         report = self.csp_report("script-src 'self'; object-src 'none'")
         self.assertIn("csp_missing_default", {i["code"] for i in report["findings"]})
-        self.assertEqual(self.csp_report("default-src; object-src")["status"], "Present")
+        self.assertEqual(
+            self.csp_report("default-src; object-src")["status"], "Present"
+        )
 
     def test_csp_style_inline_not_script_inline(self):
-        report = self.csp_report("default-src 'none'; style-src 'unsafe-inline'; object-src 'none'")
-        self.assertEqual({i["code"] for i in report["findings"]}, {"csp_unsafe_inline_style"})
+        report = self.csp_report(
+            "default-src 'none'; style-src 'unsafe-inline'; object-src 'none'"
+        )
+        self.assertEqual(
+            {i["code"] for i in report["findings"]}, {"csp_unsafe_inline_style"}
+        )
         self.assertEqual(report["findings"][0]["severity"], "info")
 
     def test_csp_nonce_hash_and_exact_tokens(self):
-        report = self.csp_report("default-src 'none'; script-src 'nonce-dGVzdA==' 'unsafe-inline'; object-src 'none'")
+        report = self.csp_report(
+            "default-src 'none'; script-src 'nonce-dGVzdA==' 'unsafe-inline'; object-src 'none'"
+        )
         self.assertEqual(report["status"], "Present")
-        report = self.csp_report("default-src 'none'; script-src 'nonce-' 'unsafe-inline'; object-src 'none'")
+        report = self.csp_report(
+            "default-src 'none'; script-src 'nonce-' 'unsafe-inline'; object-src 'none'"
+        )
         self.assertIn("csp_unsafe_inline", {i["code"] for i in report["findings"]})
-        report = self.csp_report("default-src 'none'; script-src https://example.com/unsafe-eval.js; object-src 'none'")
+        report = self.csp_report(
+            "default-src 'none'; script-src https://example.com/unsafe-eval.js; object-src 'none'"
+        )
         self.assertEqual(report["status"], "Present")
 
     def test_report_only_csp_does_not_provide_enforced_protection(self):
-        report = by_name({
-            "content-security-policy-report-only": ["frame-ancestors 'none'"]
-        })
+        report = by_name(
+            {"content-security-policy-report-only": ["frame-ancestors 'none'"]}
+        )
         self.assertEqual(report["Content-Security-Policy"]["status"], "Missing")
-        self.assertEqual(report["Content-Security-Policy"]["findings"][0]["code"], "csp_report_only")
+        self.assertEqual(
+            report["Content-Security-Policy"]["findings"][0]["code"], "csp_report_only"
+        )
         self.assertEqual(report["X-Frame-Options"]["status"], "Missing")
 
     def test_restrictive_frame_ancestors_covers_missing_xfo(self):
@@ -177,14 +221,23 @@ class HeaderAnalysisTests(unittest.TestCase):
     def test_short_positive_hsts_is_valid_but_requires_review(self):
         for value in ("max-age=1", "MAX-AGE = 3600", 'max-age="31535999"'):
             with self.subTest(value=value):
-                report = by_name({"strict-transport-security": [value]})["Strict-Transport-Security"]
+                report = by_name({"strict-transport-security": [value]})[
+                    "Strict-Transport-Security"
+                ]
                 self.assertEqual(report["status"], "Review required")
                 self.assertEqual(report["findings"][0]["code"], "hsts_short_max_age")
 
     def test_hsts_http_does_not_establish_enforcement(self):
-        report = next(item for item in analyze_headers({
-            "strict-transport-security": ['max-age="31536000"'],
-        }, https=False) if item["name"] == "Strict-Transport-Security")
+        report = next(
+            item
+            for item in analyze_headers(
+                {
+                    "strict-transport-security": ['max-age="31536000"'],
+                },
+                https=False,
+            )
+            if item["name"] == "Strict-Transport-Security"
+        )
         self.assertEqual(report["status"], "Review required")
         self.assertEqual(report["findings"][0]["code"], "hsts_insecure_response")
 
@@ -231,9 +284,17 @@ class HeaderAnalysisTests(unittest.TestCase):
                 self.assert_header_status("Referrer-Policy", values, expected)
 
     def test_referrer_uses_last_recognized_policy(self):
-        report = by_name({"referrer-policy": ["no-referrer, strict-origin-when-cross-origin, future-policy"]})["Referrer-Policy"]
+        report = by_name(
+            {
+                "referrer-policy": [
+                    "no-referrer, strict-origin-when-cross-origin, future-policy"
+                ]
+            }
+        )["Referrer-Policy"]
         self.assertEqual(report["status"], "Present")
-        self.assertIn("Effective policy: strict-origin-when-cross-origin", report["assessment"])
+        self.assertIn(
+            "Effective policy: strict-origin-when-cross-origin", report["assessment"]
+        )
         self.assertIn("Unrecognized tokens are ignored", report["assessment"])
 
     def test_permissions_policy_requires_manual_review(self):
@@ -242,16 +303,26 @@ class HeaderAnalysisTests(unittest.TestCase):
         )
 
     def test_summary_counts_every_status(self):
-        report = analyze_headers({
-            "content-security-policy": ["default-src 'self'; frame-ancestors 'none'"],
-            "strict-transport-security": ["max-age=31536000"],
-            "x-content-type-options": ["nosniff"],
-            "referrer-policy": ["unsafe-url"],
-        })
+        report = analyze_headers(
+            {
+                "content-security-policy": [
+                    "default-src 'self'; frame-ancestors 'none'"
+                ],
+                "strict-transport-security": ["max-age=31536000"],
+                "x-content-type-options": ["nosniff"],
+                "referrer-policy": ["unsafe-url"],
+            }
+        )
         summary = summarize_headers(report)
-        self.assertEqual(summary, {
-            "present": 2, "missing": 1, "review": 2, "covered": 1,
-        })
+        self.assertEqual(
+            summary,
+            {
+                "present": 2,
+                "missing": 1,
+                "review": 2,
+                "covered": 1,
+            },
+        )
         self.assertEqual(sum(summary.values()), len(report))
 
 
@@ -261,12 +332,18 @@ class ResponseAccessTests(unittest.TestCase):
         self.redirect_mock = self.enterContext(
             patch.object(security_headers, "get_https_redirects")
         )
-        self.enterContext(patch(
-            "socket.getaddrinfo", side_effect=AssertionError("Unexpected DNS lookup")
-        ))
-        self.enterContext(patch(
-            "socket.create_connection", side_effect=AssertionError("Unexpected connection")
-        ))
+        self.enterContext(
+            patch(
+                "socket.getaddrinfo",
+                side_effect=AssertionError("Unexpected DNS lookup"),
+            )
+        )
+        self.enterContext(
+            patch(
+                "socket.create_connection",
+                side_effect=AssertionError("Unexpected connection"),
+            )
+        )
 
     def mock_response(self, status=200, headers=None, completed=True, downgrade=False):
         response = {
@@ -321,16 +398,24 @@ class ResponseAccessTests(unittest.TestCase):
                 self.assert_partial_without_analysis(result, "Challenge detected")
 
     def test_normal_cloudflare_response_is_analyzed(self):
-        self.mock_response(headers={
-            "server": ["cloudflare"],
-            "strict-transport-security": ["max-age=31536000"],
-        })
+        self.mock_response(
+            headers={
+                "server": ["cloudflare"],
+                "strict-transport-security": ["max-age=31536000"],
+            }
+        )
         result = security_headers._fetch_security_headers("example.com")
         self.assertEqual(result["status"], "ok")
         self.assertEqual(result["access_status"], "Response received")
-        self.assertEqual(result["summary"], {
-            "present": 1, "missing": 5, "review": 0, "covered": 0,
-        })
+        self.assertEqual(
+            result["summary"],
+            {
+                "present": 1,
+                "missing": 5,
+                "review": 0,
+                "covered": 0,
+            },
+        )
         self.assertIsNone(result["analysis_warning"])
 
     def test_incomplete_or_downgraded_chain_is_marked_partial(self):
@@ -348,16 +433,22 @@ class ResponseAccessTests(unittest.TestCase):
 
     def test_partial_results_are_not_cached(self):
         self.mock_response(429)
-        cache = TTLCache(ttl=1200, max_entries=10, cacheable=lambda r: r["status"] == "ok")
+        cache = TTLCache(
+            ttl=1200, max_entries=10, cacheable=lambda r: r["status"] == "ok"
+        )
         with patch.object(security_headers, "CACHE", cache):
             result = security_headers.get_security_headers("example.com")
             self.assert_partial_without_analysis(result, "Rate limited")
             self.assertFalse(result["cached"])
-            self.assertFalse(security_headers.get_security_headers("example.com")["cached"])
+            self.assertFalse(
+                security_headers.get_security_headers("example.com")["cached"]
+            )
 
     def test_successful_results_can_be_cached(self):
         self.mock_response()
-        cache = TTLCache(ttl=1200, max_entries=10, cacheable=lambda r: r["status"] == "ok")
+        cache = TTLCache(
+            ttl=1200, max_entries=10, cacheable=lambda r: r["status"] == "ok"
+        )
         with patch.object(security_headers, "CACHE", cache):
             result = security_headers.get_security_headers("example.com")
             self.assertEqual(result["status"], "ok")

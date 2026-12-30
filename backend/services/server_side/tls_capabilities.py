@@ -1,11 +1,12 @@
 """Version-constrained handshakes on one DNS-validated public endpoint."""
-from services.common.cancellation import AnalysisExecutor
-from datetime import datetime, timezone
+
 import ssl
 import warnings
+from datetime import datetime, timezone
 
-from services.common.network import connect_public
+from services.common.cancellation import AnalysisExecutor
 from services.common.http_client import resolve_public_addresses
+from services.common.network import connect_public
 from services.server_side.cache import CACHE
 
 VERSIONS = (
@@ -45,15 +46,28 @@ def probe_version(domain, address, label, version, offered_cipher=None):
         with connect_public(address, 443, 4) as raw:
             with context.wrap_socket(raw, server_hostname=domain) as tls:
                 cipher = tls.cipher()
-                row.update(status="supported", cipher=cipher[0], bits=cipher[2],
-                           negotiated_version=tls.version())
+                row.update(
+                    status="supported",
+                    cipher=cipher[0],
+                    bits=cipher[2],
+                    negotiated_version=tls.version(),
+                )
     except ssl.SSLCertVerificationError:
-        row["reason"] = "Certificate verification failed; protocol support not established"
+        row["reason"] = (
+            "Certificate verification failed; protocol support not established"
+        )
     except ssl.SSLError as error:
-        if error.reason in {"TLSV1_ALERT_PROTOCOL_VERSION", "SSLV3_ALERT_PROTOCOL_VERSION"}:
-            row.update(status="rejected", reason="Peer rejected the offered protocol version")
+        if error.reason in {
+            "TLSV1_ALERT_PROTOCOL_VERSION",
+            "SSLV3_ALERT_PROTOCOL_VERSION",
+        }:
+            row.update(
+                status="rejected", reason="Peer rejected the offered protocol version"
+            )
         else:
-            row["reason"] = "Handshake failed; server or local TLS policy may be responsible"
+            row["reason"] = (
+                "Handshake failed; server or local TLS policy may be responsible"
+            )
     except (OSError, ValueError):
         row["reason"] = "Connection unavailable or local TLS version unsupported"
     return row
@@ -62,13 +76,22 @@ def probe_version(domain, address, label, version, offered_cipher=None):
 def get_tls_capabilities(domain, refresh=False):
     domain = domain.lower().rstrip(".")
     key = ("tls-capabilities-v2", domain)
-    return CACHE.get_or_fetch(key, lambda: _fetch_tls_capabilities(domain), refresh=refresh)
+    return CACHE.get_or_fetch(
+        key, lambda: _fetch_tls_capabilities(domain), refresh=refresh
+    )
 
 
 def _fetch_tls_capabilities(domain):
-    result = {"domain": domain, "connected_ip": None, "port": 443,
-              "checked_at": datetime.now(timezone.utc).isoformat(), "cached": False,
-              "versions": [], "cipher_samples": [], "status": "unavailable"}
+    result = {
+        "domain": domain,
+        "connected_ip": None,
+        "port": 443,
+        "checked_at": datetime.now(timezone.utc).isoformat(),
+        "cached": False,
+        "versions": [],
+        "cipher_samples": [],
+        "status": "unavailable",
+    }
     try:
         addresses = resolve_public_addresses(domain, 443)
         if not addresses:
@@ -80,15 +103,22 @@ def _fetch_tls_capabilities(domain):
     result["connected_ip"] = address
     # A maximum of four handshakes, for the same IP and SNI.
     with AnalysisExecutor(max_workers=4) as executor:
-        result["versions"] = list(executor.map(
-            lambda pair: probe_version(domain, address, *pair), VERSIONS))
-    if any(row["version"] == "TLS 1.2" and row["status"] == "supported"
-           for row in result["versions"]):
+        result["versions"] = list(
+            executor.map(lambda pair: probe_version(domain, address, *pair), VERSIONS)
+        )
+    if any(
+        row["version"] == "TLS 1.2" and row["status"] == "supported"
+        for row in result["versions"]
+    ):
         with AnalysisExecutor(max_workers=4) as executor:
-            result["cipher_samples"] = list(executor.map(
-                lambda cipher: probe_version(domain, address, "TLS 1.2",
-                                             ssl.TLSVersion.TLSv1_2, cipher),
-                TLS12_SAMPLE))
+            result["cipher_samples"] = list(
+                executor.map(
+                    lambda cipher: probe_version(
+                        domain, address, "TLS 1.2", ssl.TLSVersion.TLSv1_2, cipher
+                    ),
+                    TLS12_SAMPLE,
+                )
+            )
     complete = all(row["status"] != "inconclusive" for row in result["versions"])
     result["status"] = "ok" if complete else "partial"
     return result

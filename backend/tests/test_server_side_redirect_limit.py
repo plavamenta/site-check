@@ -1,9 +1,9 @@
 """Check the shared ten-redirect limit with offline response fixtures."""
+
 import unittest
 from unittest.mock import patch
 
 from services.server_side import https_redirects
-
 
 URL = "https://example.com/"
 
@@ -23,12 +23,12 @@ class RedirectLimitTests(unittest.TestCase):
     def test_ten_redirects_can_complete(self):
         self.assertEqual(https_redirects.MAX_REDIRECTS, 10)
         responses = [
-            response(URL + (str(i) if i else ""), 302, f"/{i + 1}")
-            for i in range(10)
+            response(URL + (str(i) if i else ""), 302, f"/{i + 1}") for i in range(10)
         ] + [response(URL + "10", 200)]
 
-        with patch.object(https_redirects, "fetch_http_response",
-                          side_effect=responses) as fetch:
+        with patch.object(
+            https_redirects, "fetch_http_response", side_effect=responses
+        ) as fetch:
             report = https_redirects.trace_redirects(URL, {})
 
         self.assertTrue(report["completed"])
@@ -38,12 +38,12 @@ class RedirectLimitTests(unittest.TestCase):
 
     def test_eleventh_redirect_is_observed_but_not_followed(self):
         responses = [
-            response(URL + (str(i) if i else ""), 302, f"/{i + 1}")
-            for i in range(11)
+            response(URL + (str(i) if i else ""), 302, f"/{i + 1}") for i in range(11)
         ]
 
-        with patch.object(https_redirects, "fetch_http_response",
-                          side_effect=responses) as fetch:
+        with patch.object(
+            https_redirects, "fetch_http_response", side_effect=responses
+        ) as fetch:
             report = https_redirects.trace_redirects(URL, {})
 
         self.assertFalse(report["completed"])

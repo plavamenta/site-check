@@ -1,4 +1,5 @@
 """Offline tests for DNS-only dangling CNAME indicators."""
+
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -31,9 +32,7 @@ class RRSet(list):
 
 
 def alias(name, target):
-    return SimpleNamespace(
-        canonical_name=name + ".", rrset=RRSet(name, target)
-    )
+    return SimpleNamespace(canonical_name=name + ".", rrset=RRSet(name, target))
 
 
 def nodata(name):
@@ -43,15 +42,21 @@ def nodata(name):
 class ResolverTests(unittest.TestCase):
     def setUp(self):
         self.resolver = Mock()
-        self.enterContext(patch.object(
-            audit, "create_named_resolver", return_value=self.resolver
-        ))
-        self.enterContext(patch(
-            "socket.getaddrinfo", side_effect=AssertionError("Unexpected system DNS")
-        ))
-        self.enterContext(patch(
-            "socket.create_connection", side_effect=AssertionError("Unexpected connection")
-        ))
+        self.enterContext(
+            patch.object(audit, "create_named_resolver", return_value=self.resolver)
+        )
+        self.enterContext(
+            patch(
+                "socket.getaddrinfo",
+                side_effect=AssertionError("Unexpected system DNS"),
+            )
+        )
+        self.enterContext(
+            patch(
+                "socket.create_connection",
+                side_effect=AssertionError("Unexpected connection"),
+            )
+        )
 
     def inspect(self, *answers):
         self.resolver.resolve.side_effect = list(answers)
@@ -114,15 +119,20 @@ class ResolverTests(unittest.TestCase):
         self.assertEqual(self.resolver.resolve.call_count, audit.MAX_HOPS + 1)
 
     def test_wrong_owner_is_rejected(self):
-        result = self.inspect(SimpleNamespace(
-            canonical_name=HOST + ".", rrset=RRSet("other.example.com", TARGET)
-        ))
+        result = self.inspect(
+            SimpleNamespace(
+                canonical_name=HOST + ".", rrset=RRSet("other.example.com", TARGET)
+            )
+        )
         self.assertEqual(result["status"], "incomplete")
 
     def test_ambiguous_cname_is_rejected(self):
-        result = self.inspect(SimpleNamespace(
-            canonical_name=HOST + ".", rrset=RRSet(HOST, TARGET, "other.example.net")
-        ))
+        result = self.inspect(
+            SimpleNamespace(
+                canonical_name=HOST + ".",
+                rrset=RRSet(HOST, TARGET, "other.example.net"),
+            )
+        )
         self.assertEqual(result["status"], "incomplete")
 
 
@@ -138,10 +148,14 @@ def observation(label, status, target=None):
 
 class AssessmentTests(unittest.TestCase):
     def assess(self, status1, status2, target1=None, target2=None):
-        return audit.assess_reports(DOMAIN, HOST, [
-            observation("Cloudflare", status1, target1),
-            observation("Google", status2, target2),
-        ])
+        return audit.assess_reports(
+            DOMAIN,
+            HOST,
+            [
+                observation("Cloudflare", status1, target1),
+                observation("Google", status2, target2),
+            ],
+        )
 
     def test_dual_agreement_for_dangling_indicator(self):
         result = self.assess("nxdomain", "nxdomain", TARGET, TARGET)
@@ -186,14 +200,19 @@ class AssessmentTests(unittest.TestCase):
 class ScopeAndCacheTests(unittest.TestCase):
     def setUp(self):
         cache = TTLCache(
-            ttl=60, max_entries=4,
+            ttl=60,
+            max_entries=4,
             cacheable=lambda report: report["status"] != "inconclusive",
         )
         self.enterContext(patch.object(audit, "CACHE", cache))
         self.lookup = self.enterContext(patch.object(audit, "run_lookup"))
 
     def test_out_of_scope_never_looked_up(self):
-        for host in ("notexample.com", "example.com.example.net", "https://example.com"):
+        for host in (
+            "notexample.com",
+            "example.com.example.net",
+            "https://example.com",
+        ):
             with self.subTest(host=host):
                 with self.assertRaises(ValueError):
                     audit.get_dangling_dns(DOMAIN, host)

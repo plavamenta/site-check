@@ -48,10 +48,13 @@ class ErrorHandlerTests(unittest.IsolatedAsyncioTestCase):
         body = json.loads(response.body)
         self.assertEqual(body["status"], "error")
         self.assertEqual(body["data"], {})
-        self.assertEqual(body["error"], {
-            "code": "INTERNAL_ERROR",
-            "message": "Unexpected server error. Please try again later."
-        })
+        self.assertEqual(
+            body["error"],
+            {
+                "code": "INTERNAL_ERROR",
+                "message": "Unexpected server error. Please try again later.",
+            },
+        )
         self.assertIsNone(body["target"])
 
     async def test_missing_route_is_handled(self):

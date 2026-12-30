@@ -5,12 +5,14 @@ links, executes JavaScript, or submits forms.
 """
 
 import re
-
-from services.client_side.dependency_inventory import library_hint, tracking_services, iframe_attributes
-from services.threat_hunting.ioc_extraction import parse_url
-
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
+from services.client_side.dependency_inventory import (
+    iframe_attributes,
+    library_hint,
+    tracking_services,
+)
+from services.threat_hunting.ioc_extraction import parse_url
 
 MAX_ITEMS = 100
 MAX_URL_LENGTH = 4096
@@ -32,25 +34,68 @@ RESOURCE_ATTRIBUTES = {
 }
 
 RESOURCE_LINK_RELS = {
-    "stylesheet", "icon", "preload", "modulepreload",
+    "stylesheet",
+    "icon",
+    "preload",
+    "modulepreload",
 }
 
 
 # Recognize common event-handler attributes, not every attribute beginning "on".
 # Store attribute names only, never the inline JavaScript or attribute values.
-EVENT_ATTRIBUTES = frozenset({
-    "onabort", "onanimationend", "onanimationstart", "onbeforeunload",
-    "onblur", "onchange", "onclick", "oncontextmenu", "oncopy", "oncut",
-    "ondblclick", "ondrag", "ondragend", "ondragover", "ondragstart", "ondrop",
-    "onerror", "onfocus", "onfocusin", "onfocusout", "oninput",
-    "onkeydown", "onkeypress", "onkeyup", "onload", "onmousedown",
-    "onmouseenter", "onmouseleave", "onmousemove", "onmouseout",
-    "onmouseover", "onmouseup", "onpaste", "onpointerdown",
-    "onpointerenter", "onpointerleave", "onpointermove", "onpointerup",
-    "onreset", "onresize", "onscroll", "onselect", "onsubmit",
-    "ontouchend", "ontouchmove", "ontouchstart", "ontransitionend",
-    "onunload", "onwheel",
-})
+EVENT_ATTRIBUTES = frozenset(
+    {
+        "onabort",
+        "onanimationend",
+        "onanimationstart",
+        "onbeforeunload",
+        "onblur",
+        "onchange",
+        "onclick",
+        "oncontextmenu",
+        "oncopy",
+        "oncut",
+        "ondblclick",
+        "ondrag",
+        "ondragend",
+        "ondragover",
+        "ondragstart",
+        "ondrop",
+        "onerror",
+        "onfocus",
+        "onfocusin",
+        "onfocusout",
+        "oninput",
+        "onkeydown",
+        "onkeypress",
+        "onkeyup",
+        "onload",
+        "onmousedown",
+        "onmouseenter",
+        "onmouseleave",
+        "onmousemove",
+        "onmouseout",
+        "onmouseover",
+        "onmouseup",
+        "onpaste",
+        "onpointerdown",
+        "onpointerenter",
+        "onpointerleave",
+        "onpointermove",
+        "onpointerup",
+        "onreset",
+        "onresize",
+        "onscroll",
+        "onselect",
+        "onsubmit",
+        "ontouchend",
+        "ontouchmove",
+        "ontouchstart",
+        "ontransitionend",
+        "onunload",
+        "onwheel",
+    }
+)
 
 
 def parse_http_url(value, base_url):
@@ -90,9 +135,9 @@ def origin_key(parsed):
     return (
         parsed.scheme,
         parsed.hostname.lower(),
-        parsed.port if parsed.port is not None else (
-            443 if parsed.scheme == "https" else 80
-        ),
+        parsed.port
+        if parsed.port is not None
+        else (443 if parsed.scheme == "https" else 80),
     )
 
 
@@ -119,20 +164,14 @@ def srcset_candidates(value):
     if not isinstance(value, str) or "data:" in value.lower():
         return []
 
-    return [
-        part.strip().split()[0]
-        for part in value.split(",")
-        if part.strip()
-    ]
+    return [part.strip().split()[0] for part in value.split(",") if part.strip()]
 
 
 def is_resource_link(tag):
     rel = tag.get("rel") or []
     if isinstance(rel, str):
         rel = rel.split()
-    return bool(RESOURCE_LINK_RELS.intersection(
-        str(value).lower() for value in rel
-    ))
+    return bool(RESOURCE_LINK_RELS.intersection(str(value).lower() for value in rel))
 
 
 def parse_meta_refresh(value, page, base_url):
@@ -154,7 +193,8 @@ def parse_meta_refresh(value, page, base_url):
 
     match = re.fullmatch(
         r"\s*([0-9]{1,9}(?:\.[0-9]{1,3})?)\s*(?:[;,]\s*(.*))?",
-        value, re.DOTALL,
+        value,
+        re.DOTALL,
     )
 
     if not match:
@@ -164,13 +204,15 @@ def parse_meta_refresh(value, page, base_url):
     result["delay_seconds"] = float(delay) if "." in delay else int(delay)
 
     if destination is None or not destination.strip():
-        result.update({
-            "status": "reload",
-            "url": display_reference(page),
-            "hostname": origin_key(page)[1],
-            "scope": "same_origin",
-            "protocol": page.scheme.upper(),
-        })
+        result.update(
+            {
+                "status": "reload",
+                "url": display_reference(page),
+                "hostname": origin_key(page)[1],
+                "scope": "same_origin",
+                "protocol": page.scheme.upper(),
+            }
+        )
         return result
 
     destination = re.sub(r"^url\s*=\s*", "", destination.strip(), flags=re.I)
@@ -184,13 +226,17 @@ def parse_meta_refresh(value, page, base_url):
         result["status"] = "unsupported_reference"
         return result
 
-    result.update({
-        "status": "redirect",
-        "url": display_reference(target),
-        "hostname": origin_key(target)[1],
-        "scope": "same_origin" if origin_key(target) == origin_key(page) else "cross_origin",
-        "protocol": target.scheme.upper(),
-    })
+    result.update(
+        {
+            "status": "redirect",
+            "url": display_reference(target),
+            "hostname": origin_key(target)[1],
+            "scope": "same_origin"
+            if origin_key(target) == origin_key(page)
+            else "cross_origin",
+            "protocol": target.scheme.upper(),
+        }
+    )
     return result
 
 
@@ -291,35 +337,61 @@ def analyze_elements(elements, page_url):
         scope = "cross_origin" if origin_key(parsed) != page_origin else "same_origin"
         rel = tag.get("rel") or []
         stylesheet = tag_name == "link" and "stylesheet" in rel
-        integrity = ("declared" if str(tag.get("integrity") or "").strip() else "not_declared") if (
-            tag_name == "script" or stylesheet
-        ) else "not_applicable"
+        integrity = (
+            ("declared" if str(tag.get("integrity") or "").strip() else "not_declared")
+            if (tag_name == "script" or stylesheet)
+            else "not_applicable"
+        )
         if scope == "cross_origin":
             summary["cross_origin_resource_references"] += 1
-            add_reference(dependencies, (url, tag_name, attribute, integrity), {
-                "url": url, "hostname": host, "tag": tag_name,
-                "attribute": attribute, "integrity": integrity,
-            })
+            add_reference(
+                dependencies,
+                (url, tag_name, attribute, integrity),
+                {
+                    "url": url,
+                    "hostname": host,
+                    "tag": tag_name,
+                    "attribute": attribute,
+                    "integrity": integrity,
+                },
+            )
         if tag_name == "script":
             hint = library_hint(parsed)
             if hint:
                 name, version = hint
-                add_reference(libraries, (name, version, url), {
-                    "name": name, "version_hint": version, "url": url,
-                    "scope": scope, "confidence": "url_hint",
-                })
+                add_reference(
+                    libraries,
+                    (name, version, url),
+                    {
+                        "name": name,
+                        "version_hint": version,
+                        "url": url,
+                        "scope": scope,
+                        "confidence": "url_hint",
+                    },
+                )
         for service in tracking_services(parsed):
-            add_reference(tracking, (service, url, tag_name), {
-                "service": service, "hostname": host, "url": url, "tag": tag_name,
-            })
+            add_reference(
+                tracking,
+                (service, url, tag_name),
+                {
+                    "service": service,
+                    "hostname": host,
+                    "url": url,
+                    "tag": tag_name,
+                },
+            )
         if page.scheme == "https" and parsed.scheme == "http":
             summary["mixed_content_references"] += 1
-            append_bounded(mixed_content, {
-                "tag": tag_name,
-                "attribute": attribute,
-                "url": display_reference(parsed),
-                "hostname": origin_key(parsed)[1],
-            })
+            append_bounded(
+                mixed_content,
+                {
+                    "tag": tag_name,
+                    "attribute": attribute,
+                    "url": display_reference(parsed),
+                    "hostname": origin_key(parsed)[1],
+                },
+            )
 
     for tag in elements:
         name = tag.name
@@ -327,10 +399,13 @@ def analyze_elements(elements, page_url):
         for attribute in sorted(tag.attrs):
             if attribute.lower() in EVENT_ATTRIBUTES:
                 summary["event_handlers"] += 1
-                append_bounded(event_handlers, {
-                    "tag": name,
-                    "attribute": attribute.lower(),
-                })
+                append_bounded(
+                    event_handlers,
+                    {
+                        "tag": name,
+                        "attribute": attribute.lower(),
+                    },
+                )
 
         if (
             name == "meta"
@@ -346,10 +421,16 @@ def analyze_elements(elements, page_url):
             summary["script_tags"] += 1
             script_type = str(tag.get("type") or "").strip().lower()
             kind = (
-                "module" if script_type == "module"
-                else "classic" if script_type in (
-                    "", "text/javascript", "application/javascript",
-                    "text/ecmascript", "application/ecmascript",
+                "module"
+                if script_type == "module"
+                else "classic"
+                if script_type
+                in (
+                    "",
+                    "text/javascript",
+                    "application/javascript",
+                    "text/ecmascript",
+                    "application/ecmascript",
                 )
                 else "other"
             )
@@ -360,30 +441,38 @@ def analyze_elements(elements, page_url):
                     summary["inline_js_tags"] += 1
                     # Only literal references in inline classic/module script text.
                     # Reuse the threat-hunting URL redaction and classification.
-                    for match in WEBSOCKET_LITERAL.finditer(str(getattr(tag, "string", None) or "")):
+                    for match in WEBSOCKET_LITERAL.finditer(
+                        str(getattr(tag, "string", None) or "")
+                    ):
                         for item, _ in parse_url(match.group()):
                             if item["type"] == "websocket":
                                 add_reference(websockets, item["value"], item)
-                append_bounded(scripts, {
-                    "kind": "inline",
-                    "script_type": kind,
-                    "url": None,
-                    "hostname": None,
-                    "scope": None,
-                    "integrity": "not_applicable",
-                })
-            else:
-                source = parse_http_url(tag.get("src"), effective_base)
-
-                if source is None:
-                    append_bounded(scripts, {
-                        "kind": "unsupported_reference",
+                append_bounded(
+                    scripts,
+                    {
+                        "kind": "inline",
                         "script_type": kind,
                         "url": None,
                         "hostname": None,
                         "scope": None,
                         "integrity": "not_applicable",
-                    })
+                    },
+                )
+            else:
+                source = parse_http_url(tag.get("src"), effective_base)
+
+                if source is None:
+                    append_bounded(
+                        scripts,
+                        {
+                            "kind": "unsupported_reference",
+                            "script_type": kind,
+                            "url": None,
+                            "hostname": None,
+                            "scope": None,
+                            "integrity": "not_applicable",
+                        },
+                    )
                 else:
                     summary["external_script_references"] += 1
                     cross_origin = origin_key(source) != page_origin
@@ -394,14 +483,17 @@ def analyze_elements(elements, page_url):
                     if not declared:
                         summary["scripts_without_sri"] += 1
 
-                    append_bounded(scripts, {
-                        "kind": "external",
-                        "script_type": kind,
-                        "url": display_reference(source),
-                        "hostname": origin_key(source)[1],
-                        "scope": "cross_origin" if cross_origin else "same_origin",
-                        "integrity": "declared" if declared else "not_declared",
-                    })
+                    append_bounded(
+                        scripts,
+                        {
+                            "kind": "external",
+                            "script_type": kind,
+                            "url": display_reference(source),
+                            "hostname": origin_key(source)[1],
+                            "scope": "cross_origin" if cross_origin else "same_origin",
+                            "integrity": "declared" if declared else "not_declared",
+                        },
+                    )
 
         if name == "form":
             summary["forms"] += 1
@@ -410,9 +502,14 @@ def analyze_elements(elements, page_url):
                 method = "get"
 
             raw_action = tag.get("action")
-            action = None if method == "dialog" else (
-                page if not isinstance(raw_action, str) or not raw_action.strip()
-                else parse_http_url(raw_action, effective_base)
+            action = (
+                None
+                if method == "dialog"
+                else (
+                    page
+                    if not isinstance(raw_action, str) or not raw_action.strip()
+                    else parse_http_url(raw_action, effective_base)
+                )
             )
 
             if action is None:
@@ -428,32 +525,52 @@ def analyze_elements(elements, page_url):
                 if origin_key(action) != page_origin:
                     summary["cross_origin_forms"] += 1
 
-            append_bounded(forms, {
-                "method": method.upper(),
-                "action": display_reference(action) if action else None,
-                "hostname": origin_key(action)[1] if action else None,
-                "status": status,
-                "cross_origin": (
-                    origin_key(action) != page_origin if action else None
-                ),
-            })
+            append_bounded(
+                forms,
+                {
+                    "method": method.upper(),
+                    "action": display_reference(action) if action else None,
+                    "hostname": origin_key(action)[1] if action else None,
+                    "status": status,
+                    "cross_origin": (
+                        origin_key(action) != page_origin if action else None
+                    ),
+                },
+            )
 
         if name == "iframe":
             summary["iframe_tags"] += 1
             source = parse_http_url(tag.get("src"), effective_base)
             # srcdoc takes precedence over src; neither is loaded by this analysis.
             has_srcdoc = tag.has_attr("srcdoc")
-            cross_origin = not has_srcdoc and source is not None and origin_key(source) != page_origin
+            cross_origin = (
+                not has_srcdoc
+                and source is not None
+                and origin_key(source) != page_origin
+            )
             if cross_origin:
                 summary["cross_origin_iframes"] += 1
-            append_bounded(iframes, {
-                "kind": "srcdoc" if has_srcdoc else "url" if source else (
-                    "unsupported_reference" if tag.has_attr("src") else "missing"
-                ),
-                "url": display_reference(source) if source and not has_srcdoc else None,
-                "scope": "cross_origin" if cross_origin else "same_origin" if source and not has_srcdoc else None,
-                **iframe_attributes(tag),
-            })
+            append_bounded(
+                iframes,
+                {
+                    "kind": "srcdoc"
+                    if has_srcdoc
+                    else "url"
+                    if source
+                    else (
+                        "unsupported_reference" if tag.has_attr("src") else "missing"
+                    ),
+                    "url": display_reference(source)
+                    if source and not has_srcdoc
+                    else None,
+                    "scope": "cross_origin"
+                    if cross_origin
+                    else "same_origin"
+                    if source and not has_srcdoc
+                    else None,
+                    **iframe_attributes(tag),
+                },
+            )
 
         # Analyze resource references (anchors are not subresources).
         if name not in RESOURCE_ATTRIBUTES:
@@ -465,10 +582,7 @@ def analyze_elements(elements, page_url):
 
         for attribute in RESOURCE_ATTRIBUTES[name]:
             value = tag.get(attribute)
-            candidates = (
-                srcset_candidates(value) if attribute == "srcset"
-                else [value]
-            )
+            candidates = srcset_candidates(value) if attribute == "srcset" else [value]
             for candidate in candidates:
                 parsed = parse_http_url(candidate, effective_base)
                 if parsed is not None:

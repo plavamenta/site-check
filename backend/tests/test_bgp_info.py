@@ -5,7 +5,6 @@ import requests
 
 from services.network import bgp_info as bgp
 
-
 IP = "8.8.8.8"
 IPV6 = "2001:4860::8888"
 
@@ -26,7 +25,7 @@ class BGPInfoTests(unittest.TestCase):
     def test_ipv6_prefix(self):
         report = bgp.parse_network_info(IPV6, payload("2001:4860::/32", [15169]))
         self.assertEqual(report["address_family"], 6)
-        self.assertEqual(report["address_count"], str(2 ** 96))
+        self.assertEqual(report["address_count"], str(2**96))
         self.assertEqual(report["origin_asns"], ["AS15169"])
 
     def test_multiple_origin_asns(self):
@@ -53,8 +52,11 @@ class BGPInfoTests(unittest.TestCase):
                 bgp.normalize_asns(values)
 
     def test_incomplete_routing_data(self):
-        for data in (payload(None, [15169]), payload("8.8.8.0/24", []),
-                     {"status": "ok", "data": {}}):
+        for data in (
+            payload(None, [15169]),
+            payload("8.8.8.0/24", []),
+            {"status": "ok", "data": {}},
+        ):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 bgp.parse_network_info(IP, data)
 
@@ -108,13 +110,17 @@ class BGPInfoTests(unittest.TestCase):
         fetch.assert_not_called()
 
     def test_success_cached_and_errors_not_cached(self):
-        cache = bgp.TTLCache(ttl=900, max_entries=10,
-                             cacheable=lambda item: item["status"] == "observed")
-        with patch.object(bgp, "CACHE", cache), patch.object(
-            bgp, "fetch_bgp_info", side_effect=[
-                {"status": "unavailable"}, {"status": "observed"}
-            ]
-        ) as fetch:
+        cache = bgp.TTLCache(
+            ttl=900, max_entries=10, cacheable=lambda item: item["status"] == "observed"
+        )
+        with (
+            patch.object(bgp, "CACHE", cache),
+            patch.object(
+                bgp,
+                "fetch_bgp_info",
+                side_effect=[{"status": "unavailable"}, {"status": "observed"}],
+            ) as fetch,
+        ):
             self.assertEqual(bgp.get_bgp_info(IP)["status"], "unavailable")
             self.assertEqual(bgp.get_bgp_info(IP)["status"], "observed")
             self.assertEqual(bgp.get_bgp_info(IP)["status"], "observed")

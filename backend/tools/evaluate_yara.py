@@ -4,6 +4,7 @@ Run from backend: python -m tools.evaluate_yara DATASET_DIR manifest.csv
 Only read labeled local files. Never import/execute JavaScript, fetch samples,
 send samples to providers or output raw matched bytes.
 """
+
 import argparse
 import csv
 import hashlib
@@ -11,7 +12,11 @@ import json
 from collections import Counter
 from pathlib import Path
 
-from services.threat_hunting.yara_detection import MAX_SCRIPT_BYTES, scan_yara, worker_ruleset
+from services.threat_hunting.yara_detection import (
+    MAX_SCRIPT_BYTES,
+    scan_yara,
+    worker_ruleset,
+)
 
 MAX_SAMPLES = 10000
 LABELS = {"benign", "malicious"}
@@ -24,8 +29,12 @@ def ratio(numerator, denominator):
 def metrics(counts):
     tp, fp, tn, fn = (counts[k] for k in ("tp", "fp", "tn", "fn"))
     return {
-        "tp": tp, "fp": fp, "tn": tn, "fn": fn,
-        "precision": ratio(tp, tp + fp), "recall": ratio(tp, tp + fn),
+        "tp": tp,
+        "fp": fp,
+        "tn": tn,
+        "fn": fn,
+        "precision": ratio(tp, tp + fp),
+        "recall": ratio(tp, tp + fn),
         "f1": ratio(2 * tp, 2 * tp + fp + fn),
         "false_positive_rate": ratio(fp, fp + tn),
         "false_negative_rate": ratio(fn, fn + tp),
@@ -76,41 +85,70 @@ def evaluate(dataset, manifest):
             digest = hashlib.sha256(body).hexdigest()
             if digest in seen:
                 if seen[digest] != label:
-                    raise ValueError(f"Conflicting labels for duplicate content at row {index + 1}.")
+                    raise ValueError(
+                        f"Conflicting labels for duplicate content at row {index + 1}."
+                    )
                 duplicates[label] += 1
                 continue
             seen[digest] = label
             result = scan_yara(body)
-            if result["status"] != "ok" or result["ruleset_sha256"] != ruleset["ruleset_sha256"]:
+            if (
+                result["status"] != "ok"
+                or result["ruleset_sha256"] != ruleset["ruleset_sha256"]
+            ):
                 skipped[label + ":scan_unavailable"] += 1
-                samples.append({"sha256": digest, "label": label, "status": "unavailable"})
+                samples.append(
+                    {"sha256": digest, "label": label, "status": "unavailable"}
+                )
                 continue
             matches = {(r["namespace"], r["rule"]) for r in result["matches"]}
             if not matches.issubset(catalog):
                 raise ValueError("Unexpected rule outside the evaluated bundle.")
             complete[label] += 1
             positive = label == "malicious"
-            counts[("tp" if matches else "fn") if positive else ("fp" if matches else "tn")] += 1
+            counts[
+                ("tp" if matches else "fn") if positive else ("fp" if matches else "tn")
+            ] += 1
             for rule in matches:
                 per_rule[rule][label] += 1
-            samples.append({"sha256": digest, "label": label, "status": "ok",
-                            "matched_rules": [f"{a}:{b}" for a, b in sorted(matches)]})
+            samples.append(
+                {
+                    "sha256": digest,
+                    "label": label,
+                    "status": "ok",
+                    "matched_rules": [f"{a}:{b}" for a, b in sorted(matches)],
+                }
+            )
     return {
         "schema_version": 1,
         "decision": "Any local rule match is a review flag; not a confirmed malware verdict.",
         "ruleset": ruleset,
-        "completed_by_label": dict(complete), "excluded_by_reason": dict(skipped),
+        "completed_by_label": dict(complete),
+        "excluded_by_reason": dict(skipped),
         "duplicate_rows_by_label": dict(duplicates),
-        "coverage": ratio(sum(complete.values()), sum(complete.values()) + sum(skipped.values())),
+        "coverage": ratio(
+            sum(complete.values()), sum(complete.values()) + sum(skipped.values())
+        ),
         "metrics_completed_only": metrics(counts),
         "per_rule": [
-            {"namespace": key[0], "rule": key[1], "classification": catalog[key]["classification"],
-             "author": catalog[key].get("author"), "reference": catalog[key].get("reference"),
-             "license": catalog[key].get("license"), "license_url": catalog[key].get("license_url"),
-             "category": catalog[key].get("category"),
-             **metrics(Counter(tp=hits["malicious"], fp=hits["benign"],
-                               fn=complete["malicious"] - hits["malicious"],
-                               tn=complete["benign"] - hits["benign"]))}
+            {
+                "namespace": key[0],
+                "rule": key[1],
+                "classification": catalog[key]["classification"],
+                "author": catalog[key].get("author"),
+                "reference": catalog[key].get("reference"),
+                "license": catalog[key].get("license"),
+                "license_url": catalog[key].get("license_url"),
+                "category": catalog[key].get("category"),
+                **metrics(
+                    Counter(
+                        tp=hits["malicious"],
+                        fp=hits["benign"],
+                        fn=complete["malicious"] - hits["malicious"],
+                        tn=complete["benign"] - hits["benign"],
+                    )
+                ),
+            }
             for key, hits in sorted(per_rule.items())
         ],
         "samples": samples,

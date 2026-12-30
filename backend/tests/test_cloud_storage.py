@@ -51,9 +51,7 @@ class IdentifyStorageTests(unittest.TestCase):
                 self.assertEqual(result["endpoint_type"], "Website")
 
     def test_s3_endpoint_normalizes_case_and_trailing_dot(self):
-        result = cloud_storage.identify_storage(
-            "DEMO-ASSETS.S3.AMAZONAWS.COM."
-        )
+        result = cloud_storage.identify_storage("DEMO-ASSETS.S3.AMAZONAWS.COM.")
         self.assertEqual(result["bucket"], "demo-assets")
 
     def test_gcs_generic_endpoint_does_not_invent_bucket(self):
@@ -98,7 +96,9 @@ class IdentifyStorageTests(unittest.TestCase):
         for bucket in ("abc", "a" * 63):
             with self.subTest(bucket=bucket):
                 self.assertEqual(
-                    cloud_storage.identify_storage(f"{bucket}.s3.amazonaws.com")["bucket"],
+                    cloud_storage.identify_storage(f"{bucket}.s3.amazonaws.com")[
+                        "bucket"
+                    ],
                     bucket,
                 )
 
@@ -134,15 +134,22 @@ class CloudStorageDNSTests(unittest.TestCase):
         self.assertIsNone(report["error"])
         self.assertEqual(report["references"][0]["bucket"], "demo-assets")
         self.assert_no_access_claim(report)
-        self.assertEqual(report["cname_chain"], [{
-            "hostname": "assets.example.com",
-            "target": "demo-assets.s3.amazonaws.com",
-        }])
+        self.assertEqual(
+            report["cname_chain"],
+            [
+                {
+                    "hostname": "assets.example.com",
+                    "target": "demo-assets.s3.amazonaws.com",
+                }
+            ],
+        )
         self.resolver_factory.assert_called_once_with(
             "cloudflare", timeout=2, lifetime=cloud_storage.DNS_BUDGET
         )
         self.resolver.resolve.assert_called_once_with(
-            "assets.example.com", "CNAME", search=False,
+            "assets.example.com",
+            "CNAME",
+            search=False,
             lifetime=cloud_storage.DNS_BUDGET,
         )
 
@@ -214,8 +221,7 @@ class CloudStorageDNSTests(unittest.TestCase):
 
     def test_cname_hop_limit(self):
         answers = [
-            cname_answer(f"hop-{i}.example.com.")
-            for i in range(cloud_storage.MAX_HOPS)
+            cname_answer(f"hop-{i}.example.com.") for i in range(cloud_storage.MAX_HOPS)
         ]
         report = self.lookup(*answers)
         self.assertEqual(report["status"], "incomplete")

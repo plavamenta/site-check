@@ -1,11 +1,14 @@
 """Contracts for opt-in reputation lookups of extracted indicators."""
+
 from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
 Provider = Literal["VirusTotal", "ThreatFox", "URLhaus", "AbuseIPDB"]
-IndicatorType = Literal["domain", "ipv4", "ipv6", "url", "websocket", "md5", "sha1", "sha256"]
+IndicatorType = Literal[
+    "domain", "ipv4", "ipv6", "url", "websocket", "md5", "sha1", "sha256"
+]
 
 
 class IOCReputationCandidate(BaseModel):
@@ -14,7 +17,9 @@ class IOCReputationCandidate(BaseModel):
     value: str
     providers: list[Provider]
     origin: Literal["extracted", "collected_script", "both"]
-    hash_bases: list[Literal["response_bytes", "inline_utf8"]] = Field(default_factory=list)
+    hash_bases: list[Literal["response_bytes", "inline_utf8"]] = Field(
+        default_factory=list
+    )
     reason: str | None = None
 
 

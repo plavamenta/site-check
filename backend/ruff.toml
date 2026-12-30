@@ -1,0 +1,11 @@
+# Keep formatting compatible with Python 3.12+; CI runs on Python 3.14.
+target-version = "py312"
+line-length = 88
+src = ["."]
+
+[lint]
+select = ["E4", "E7", "E9", "F", "I", "B904"]
+
+[lint.per-file-ignores]
+# The application must load .env before importing configuration consumers.
+"main.py" = ["E402"]

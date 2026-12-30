@@ -1,4 +1,5 @@
 """Request-scoped cooperative cancellation, including coalesced operations."""
+
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -27,6 +28,7 @@ class SharedCancellation:
 
     A cancellation observed by the operation cannot be reversed by a late join.
     """
+
     def __init__(self):
         self._lock = Lock()
         self._subscribers = {}
@@ -47,8 +49,10 @@ class SharedCancellation:
     def cancelled(self):
         with self._lock:
             if not self._cancelled:
-                self._cancelled = all(token is not None and token.cancelled()
-                                      for token in self._subscribers.values())
+                self._cancelled = all(
+                    token is not None and token.cancelled()
+                    for token in self._subscribers.values()
+                )
             return self._cancelled
 
 
@@ -78,6 +82,7 @@ class AnalysisExecutor(ThreadPoolExecutor):
     Running OS/library calls still finish according to their own timeouts.
     Queued calls do not start after cancellation.
     """
+
     def submit(self, fn, /, *args, **kwargs):
         token = current_cancellation()
 

@@ -1,19 +1,13 @@
-import dns.resolver
-import dns.exception
 import socket
 import time
 from datetime import datetime, timezone
 
+import dns.exception
+import dns.resolver
+
 from services.common.cancellation import AnalysisExecutor
-
 from services.common.ttl_cache import TTLCache
-
-
-from services.dns.resolver import (
-    DNS_SERVERS,
-    create_resolver,
-    get_system_answers
-)
+from services.dns.resolver import DNS_SERVERS, create_resolver, get_system_answers
 
 
 def create_comparison_cache():
@@ -43,28 +37,16 @@ def query_resolver(domain, name, server):
         "ipv4": [],
         "ipv6": [],
         "errors": {},
-        "response_time": None
+        "response_time": None,
     }
 
-    record_types = {
-        "A": "ipv4",
-        "AAAA": "ipv6"
-    }
+    record_types = {"A": "ipv4", "AAAA": "ipv6"}
 
     for record_type, field in record_types.items():
-
         try:
+            answers = resolver.resolve(domain, record_type, search=False)
 
-            answers = resolver.resolve(
-                domain,
-                record_type,
-                search=False
-            )
-
-            result[field] = sorted({
-                answer.to_text()
-                for answer in answers
-            })
+            result[field] = sorted({answer.to_text() for answer in answers})
 
         except dns.resolver.NoAnswer:
             result[field] = []
@@ -76,14 +58,9 @@ def query_resolver(domain, name, server):
             result["errors"][record_type] = "Timeout"
 
         except dns.exception.DNSException:
-            result["errors"][record_type] = (
-                "DNS lookup failed"
-            )
+            result["errors"][record_type] = "DNS lookup failed"
 
-    result["response_time"] = round(
-        (time.perf_counter() - start) * 1000,
-        2
-    )
+    result["response_time"] = round((time.perf_counter() - start) * 1000, 2)
 
     return result
 
@@ -98,38 +75,32 @@ def query_system_resolver(domain):
         "ipv4": [],
         "ipv6": [],
         "errors": {},
-        "response_time": None
+        "response_time": None,
     }
 
     try:
-
         answers = get_system_answers(domain)
 
-        result["ipv4"] = sorted({
-            item[4][0]
-            for item in answers
-            if item[0] == socket.AF_INET
-        })
+        result["ipv4"] = sorted(
+            {item[4][0] for item in answers if item[0] == socket.AF_INET}
+        )
 
-        result["ipv6"] = sorted({
-            item[4][0]
-            for item in answers
-            if item[0] == socket.AF_INET6
-        })
+        result["ipv6"] = sorted(
+            {item[4][0] for item in answers if item[0] == socket.AF_INET6}
+        )
 
     except socket.gaierror as error:
-
         # getaddrinfo's EAI_NONAME/EAI_NODATA is a negative result, not
         # a confirmed NXDOMAIN. Preserve that distinction.
-        if error.errno in {socket.EAI_NONAME, getattr(socket, "EAI_NODATA", socket.EAI_NONAME)}:
+        if error.errno in {
+            socket.EAI_NONAME,
+            getattr(socket, "EAI_NODATA", socket.EAI_NONAME),
+        }:
             result["errors"]["system"] = "No address"
         else:
             result["errors"]["system"] = "System DNS lookup failed"
 
-    result["response_time"] = round(
-        (time.perf_counter() - start) * 1000,
-        2
-    )
+    result["response_time"] = round((time.perf_counter() - start) * 1000, 2)
 
     return result
 
@@ -137,52 +108,23 @@ def query_system_resolver(domain):
 def _compare_dns_resolvers(domain):
 
     with AnalysisExecutor(max_workers=5) as executor:
-
         futures = [
-            executor.submit(
-                query_resolver,
-                domain,
-                name,
-                server
-            )
+            executor.submit(query_resolver, domain, name, server)
             for name, server in DNS_SERVERS.items()
         ]
 
-        futures.append(
-            executor.submit(
-                query_system_resolver,
-                domain
-            )
-        )
+        futures.append(executor.submit(query_system_resolver, domain))
 
-        results = [
-            future.result()
-            for future in futures
-        ]
+        results = [future.result() for future in futures]
 
-    unique_ipv4 = sorted({
-        ip
-        for result in results
-        for ip in result["ipv4"]
-    })
+    unique_ipv4 = sorted({ip for result in results for ip in result["ipv4"]})
 
-    unique_ipv6 = sorted({
-        ip
-        for result in results
-        for ip in result["ipv6"]
-    })
+    unique_ipv6 = sorted({ip for result in results for ip in result["ipv6"]})
 
-    successful = [
-        result for result in results
-        if not result["errors"]
-    ]
+    successful = [result for result in results if not result["errors"]]
 
     address_sets = {
-        (
-            tuple(result["ipv4"]),
-            tuple(result["ipv6"])
-        )
-        for result in successful
+        (tuple(result["ipv4"]), tuple(result["ipv6"])) for result in successful
     }
 
     return {
@@ -192,12 +134,12 @@ def _compare_dns_resolvers(domain):
         "unique_ipv4": unique_ipv4,
         "unique_ipv6": unique_ipv6,
         "different_responses": (
-            len(address_sets) > 1
-            if len(successful) >= 2
-            else None
-        )
+            len(address_sets) > 1 if len(successful) >= 2 else None
+        ),
     }
 
 
 def compare_dns_resolvers(domain):
-    return _comparison_cache.get_or_fetch(domain, lambda: _compare_dns_resolvers(domain))
+    return _comparison_cache.get_or_fetch(
+        domain, lambda: _compare_dns_resolvers(domain)
+    )

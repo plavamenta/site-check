@@ -1,18 +1,13 @@
-import socket
 import re
+import socket
 import time
-
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
+
+from services.common.http_client import resolve_public_addresses
 from services.common.network import connect_public
 from services.common.ttl_cache import TTLCache
-from services.common.http_client import resolve_public_addresses
-
-from services.domain.registration_utils import (
-    empty_registration,
-    calculate_domain_age
-)
-
+from services.domain.registration_utils import calculate_domain_age, empty_registration
 
 WHOIS_SERVER = "whois.rnids.rs"
 WHOIS_PORT = 43
@@ -27,25 +22,17 @@ def parse_whois_date(value):
     if not value:
         return None
 
-    formats = [
-        "%d.%m.%Y %H:%M:%S",
-        "%d.%m.%Y"
-    ]
+    formats = ["%d.%m.%Y %H:%M:%S", "%d.%m.%Y"]
 
     for date_format in formats:
-
         try:
+            parsed = datetime.strptime(value.strip(), date_format)
 
-            parsed = datetime.strptime(
-                value.strip(),
-                date_format
+            return (
+                parsed.replace(tzinfo=SERBIAN_TIMEZONE)
+                .astimezone(timezone.utc)
+                .isoformat()
             )
-
-            return parsed.replace(
-                tzinfo=SERBIAN_TIMEZONE
-            ).astimezone(
-                timezone.utc
-            ).isoformat()
 
         except ValueError:
             continue
@@ -63,7 +50,7 @@ def query_whois(domain):
         r"(?=.{1,253}$)"
         r"(?:[a-z0-9](?:[a-z0-9-]{0,61}"
         r"[a-z0-9])?\.)+rs",
-        domain
+        domain,
     ):
         raise ValueError("Invalid .rs domain")
 
@@ -74,13 +61,9 @@ def query_whois(domain):
     address = resolve_public_addresses(WHOIS_SERVER, WHOIS_PORT)[0]
 
     with connect_public(address, WHOIS_PORT, 5) as sock:
-
-        sock.sendall(
-            f"{domain}\r\n".encode("ascii")
-        )
+        sock.sendall(f"{domain}\r\n".encode("ascii"))
 
         while True:
-
             remaining = deadline - time.monotonic()
 
             if remaining <= 0:
@@ -96,14 +79,9 @@ def query_whois(domain):
             response.extend(chunk)
 
             if len(response) > MAX_RESPONSE_SIZE:
-                raise ValueError(
-                    "WHOIS response exceeds size limit"
-                )
+                raise ValueError("WHOIS response exceeds size limit")
 
-    return response.decode(
-        "utf-8",
-        errors="replace"
-    )
+    return response.decode("utf-8", errors="replace")
 
 
 def parse_whois(raw_data):
@@ -111,7 +89,6 @@ def parse_whois(raw_data):
     fields = {}
 
     for line in raw_data.splitlines():
-
         line = line.strip()
 
         if not line or line.startswith("%"):
@@ -131,14 +108,11 @@ def parse_whois(raw_data):
             "registration date",
             "modification date",
             "expiration date",
-            "registrar"
+            "registrar",
         }
 
         if key in allowed_fields:
-
-            fields.setdefault(
-                key, []
-            ).append(value)
+            fields.setdefault(key, []).append(value)
 
     def first(key):
 
@@ -149,42 +123,23 @@ def parse_whois(raw_data):
     statuses = []
 
     for status in fields.get("domain status", []):
-
         # Remove explanatory URLs from status values
 
-        status = re.split(
-            r"\s+https?://",
-            status,
-            maxsplit=1
-        )[0].strip()
+        status = re.split(r"\s+https?://", status, maxsplit=1)[0].strip()
 
         if status and status not in statuses:
             statuses.append(status)
 
-    registration_date = parse_whois_date(
-        first("registration date")
-    )
+    registration_date = parse_whois_date(first("registration date"))
 
     return {
         "registered_domain": first("domain name"),
-
         "registration_date": registration_date,
-
-        "expiration_date": parse_whois_date(
-            first("expiration date")
-        ),
-
-        "last_updated": parse_whois_date(
-            first("modification date")
-        ),
-
-        "domain_age": calculate_age(
-            registration_date
-        ),
-
+        "expiration_date": parse_whois_date(first("expiration date")),
+        "last_updated": parse_whois_date(first("modification date")),
+        "domain_age": calculate_age(registration_date),
         "registrar": first("registrar"),
-
-        "domain_status": statuses
+        "domain_status": statuses,
     }
 
 
@@ -202,17 +157,10 @@ def _fetch_rs_registration(domain):
     parsed = parse_whois(raw_data)
 
     if not parsed["registered_domain"]:
-
-        raise ValueError(
-            "No usable domain registration "
-            "record returned by RNIDS"
-        )
+        raise ValueError("No usable domain registration record returned by RNIDS")
 
     if parsed["registered_domain"].lower().rstrip(".") != domain:
-
-        raise ValueError(
-            "WHOIS returned an unexpected domain"
-        )
+        raise ValueError("WHOIS returned an unexpected domain")
 
     return parsed
 
@@ -226,27 +174,21 @@ def get_rs_whois_info(domain):
         "whois_server": WHOIS_SERVER,
         "registration_source": "WHOIS (RNIDS)",
         "cached": False,
-        "error": None
+        "error": None,
     }
 
     try:
-
         parsed = lookup_rs_registration(domain)
 
         result.update(parsed)
 
     except socket.timeout:
-
         result["error"] = "RNIDS WHOIS request timed out"
 
     except OSError:
-
-        result["error"] = (
-            "Unable to connect to RNIDS WHOIS server"
-        )
+        result["error"] = "Unable to connect to RNIDS WHOIS server"
 
     except ValueError as error:
-
         result["error"] = str(error)
 
     return result

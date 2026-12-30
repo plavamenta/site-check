@@ -1,4 +1,5 @@
 """Shared URL syntax and redirect policy for analyzed public destinations."""
+
 import ipaddress
 import re
 from urllib.parse import parse_qsl, urljoin, urlsplit, urlunsplit
@@ -11,7 +12,14 @@ DEFAULT_PORTS = {"http": 80, "https": 443}
 MAX_URL_LENGTH = 4096
 MAX_PATH_LENGTH = 2048
 ALLOWED_QUERY_PARAMETERS = {
-    "lang", "language", "locale", "hl", "page", "sort", "order", "view",
+    "lang",
+    "language",
+    "locale",
+    "hl",
+    "page",
+    "sort",
+    "order",
+    "view",
 }
 INVALID_ESCAPE = re.compile(r"%(?![0-9a-fA-F]{2})")
 
@@ -25,16 +33,27 @@ class ScopeBlocked(DestinationBlocked):
 
 
 def safe_url_text(value):
-    return (isinstance(value, str) and bool(value) and len(value) <= MAX_URL_LENGTH
-            and value.isascii() and "\\" not in value
-            and not any(ord(char) <= 32 or ord(char) == 127 for char in value))
+    return (
+        isinstance(value, str)
+        and bool(value)
+        and len(value) <= MAX_URL_LENGTH
+        and value.isascii()
+        and "\\" not in value
+        and not any(ord(char) <= 32 or ord(char) == 127 for char in value)
+    )
 
 
 def valid_path(path):
-    return (isinstance(path, str) and len(path) <= MAX_PATH_LENGTH
-            and path.startswith("/") and not path.startswith("//")
-            and safe_url_text(path) and not INVALID_ESCAPE.search(path)
-            and "?" not in path and "#" not in path)
+    return (
+        isinstance(path, str)
+        and len(path) <= MAX_PATH_LENGTH
+        and path.startswith("/")
+        and not path.startswith("//")
+        and safe_url_text(path)
+        and not INVALID_ESCAPE.search(path)
+        and "?" not in path
+        and "#" not in path
+    )
 
 
 def build_page_target(hostname, path="/", scheme="https"):
@@ -55,8 +74,9 @@ def validate_query(parsed):
     if INVALID_ESCAPE.search(parsed.query):
         raise DestinationBlocked("Invalid query parameters")
     try:
-        parameters = parse_qsl(parsed.query, keep_blank_values=True,
-                               strict_parsing=True, max_num_fields=20)
+        parameters = parse_qsl(
+            parsed.query, keep_blank_values=True, strict_parsing=True, max_num_fields=20
+        )
     except ValueError:
         raise DestinationBlocked("Invalid query parameters") from None
     for key, value in parameters:
@@ -119,12 +139,18 @@ def normalize_url(url):
     return canonical_url(*validate_destination(url))
 
 
-def normalize_same_host(hostname, url, *, https_only=False, allow_query=True,
-                        allow_fragment=True):
+def normalize_same_host(
+    hostname, url, *, https_only=False, allow_query=True, allow_fragment=True
+):
     parsed, port = validate_destination(url)
-    if (parsed.hostname != hostname or port != DEFAULT_PORTS[parsed.scheme]
-            or (https_only and parsed.scheme != "https")):
-        raise ScopeBlocked("Redirect outside the selected hostname or allowed scheme/port")
+    if (
+        parsed.hostname != hostname
+        or port != DEFAULT_PORTS[parsed.scheme]
+        or (https_only and parsed.scheme != "https")
+    ):
+        raise ScopeBlocked(
+            "Redirect outside the selected hostname or allowed scheme/port"
+        )
     if (not allow_query and parsed.query) or (not allow_fragment and parsed.fragment):
         raise ScopeBlocked("Outside document scope")
     return canonical_url(parsed, port)
@@ -145,8 +171,15 @@ def display_url(url):
             hostname = f"[{hostname}]"
         if parsed.port is not None:
             hostname += f":{parsed.port}"
-        return urlunsplit((parsed.scheme, hostname, parsed.path or "/",
-                           "REDACTED" if parsed.query else "", ""))
+        return urlunsplit(
+            (
+                parsed.scheme,
+                hostname,
+                parsed.path or "/",
+                "REDACTED" if parsed.query else "",
+                "",
+            )
+        )
     except (ValueError, TypeError):
         return "Invalid destination"
 
@@ -154,7 +187,13 @@ def display_url(url):
 def validate_provider_page_url(hostname, url):
     """VirusTotal receives the original URL, never DNS-resolves the submitted URL locally."""
     parsed, port = validate_destination(url)
-    if (parsed.hostname != hostname or port != DEFAULT_PORTS[parsed.scheme]
-            or parsed.query or parsed.fragment or "?" in url or "#" in url):
+    if (
+        parsed.hostname != hostname
+        or port != DEFAULT_PORTS[parsed.scheme]
+        or parsed.query
+        or parsed.fragment
+        or "?" in url
+        or "#" in url
+    ):
         raise ValueError("Invalid provider page URL")
     return url

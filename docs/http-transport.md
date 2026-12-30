@@ -1,73 +1,99 @@
-# Shared HTTP transport and request deadlines (Phase 3)
+# HTTP transport and request deadlines
 
-The existing API endpoints, tabs and findings are unchanged. The public
-destination policy is now in `services/common/web_target.py`, pinned connection
-classes and one-hop HTTP requests in `services/common/http_client.py`, and
-connection retries in `services/common/document_connection.py`. All HTTP
-target observations (headers, CORS/OPTIONS, public documents, HTML, cloud
-content and script/resource collection) use the shared transport.
+[← Architecture](architecture.md)
 
-## URL and redirect policy
+SiteCheck separates requests to analyzed websites from requests to trusted
+intelligence providers. Target connections use an IP-pinned HTTP client;
+provider APIs use a pooled Requests transport.
 
-- Initial page paths are ASCII, at most 2,048 characters, without user
-  credentials, raw query parameters, fragments, invalid percent escapes,
-  whitespace, or control characters. Validate before URL joining/parsing,
-  and before contacting VirusTotal. The VirusTotal page lookup accepts
-  only the selected hostname and default HTTP/HTTPS port.
-- Server-side redirect analysis still reports cross-host, scheme and allowed
-  alternative-port changes. Client-side and CORS stay on the selected
-  hostname/default ports. Cloud content discovery remains HTTPS-only and
-  does not fetch storage endpoints directly. Public documents stay on
-  same-host HTTPS without query parameters or fragments. Script/resource
-  collection still enforces its original origin and robots policies.
-- `RedirectTrail` checks canonical URLs, detects loops and bounds transitions
-  to ten. Per-analysis evidence and redirect display remain separate.
-  A redirect's DNS answers are resolved and checked before its next request;
-  a mixed public/private answer set is refused.
-- Target connections use one validated numeric address, original Host/SNI
-  and normal TLS verification. Up to three connection attempts are allowed,
-  preferring IPv4 with an IPv6 attempt where available. No retry after a
-  certificate failure or HTTP response, and no automatic redirects or target
-  connection pooling. This unifies the previously different header-fetch
-  retry behavior with the document-fetch policy.
+## Target HTTP and TLS connections
 
-## Deadlines
+`backend/services/common/web_target.py` validates URLs, paths and redirect
+destinations. `http_client.py` opens pinned connections and retrieves one
+HTTP hop; `document_connection.py` controls connection attempts,
+`redirects.py` tracks redirect traversal and `document_fetch.py` handles
+bounded document retrieval and robots policy.
 
-`services/common/deadline.py` uses monotonic absolute time and nested scopes
-that can shorten, but cannot extend, the enclosing deadline.
+- Initial page paths must be ASCII, start with a single slash and be at most
+  2,048 characters; whitespace, invalid percent escapes, backslashes, raw
+  query parameters and fragments are rejected. Credentials are not accepted.
+  VirusTotal page lookups accept the selected hostname, default HTTP/HTTPS
+  port and no query or fragment.
+- Redirect analysis validates each destination and can report cross-host,
+  scheme and allowed alternative-port changes (HTTP 80/8080, HTTPS 443/8443).
+  CORS GET and ordinary HTML retrieval stay on the selected hostname and
+  default ports. OPTIONS/preflight does not follow redirects. Public documents
+  stay on same-host HTTPS without query parameters or fragments; cloud content
+  discovery stays on same-host HTTPS and does not fetch bucket contents.
+- Script/resource collection uses same-origin redirects for external resources,
+  checks robots policy and requires opt-in for cross-origin collection.
+  HTTPS-to-HTTP resource downgrades are rejected. Where query parameters are
+  permitted, only a bounded allowlist with short non-sensitive values is
+  accepted over HTTPS. Displayed URLs redact query values.
+- Redirect trails detect loops and allow at most ten transitions. Every
+  destination is resolved and checked before connecting. A DNS answer set
+  containing any non-public address is rejected.
+- Connections use one validated numeric address, preserve Host/SNI and verify
+  TLS certificates. Up to three connection attempts prefer IPv4 while allowing
+  an IPv6 attempt when available. TLS errors are not retried. The target
+  transport does not pool connections or automatically retry HTTP responses
+  or follow redirects.
+
+## Provider connections
+
+`backend/services/common/provider_http.py` shares an HTTPAdapter and urllib3
+connection pools across trusted API calls: VirusTotal, crt.sh, IANA/RDAP,
+IPinfo, RIPEstat, ProxyCheck, AbuseIPDB, URLhaus, urlscan.io, ThreatFox,
+Google DNS-over-HTTPS and OSV. Each call uses a fresh Session, isolating
+cookies, credentials and other per-request state.
+
+The adapter maintains pools for up to 32 origins, eight reusable connections
+per origin (per pool manager, including configured proxies). It can open extra
+connections rather than waiting for pool capacity; this is not a rate or
+concurrency limiter. Provider integrations disable automatic redirects;
+the adapter has no automatic retries. Non-streamed responses are limited to
+10 MiB and streamed callers enforce their own bounds and close the response.
+The transport closes at process exit.
+
+Target HTTP/TLS, the fixed-host HSTS preload client, DNS sockets and WHOIS
+do not use the provider pool.
+
+## Deadlines and cancellation
+
+`backend/services/common/deadline.py` uses monotonic absolute deadlines.
+Nested scopes can shorten, but cannot extend, their enclosing deadline.
 
 | Scope | Budget |
 | --- | --- |
-| Pinned target DNS wait | 5 seconds maximum |
-| Target connection / idle socket timeout | 5 seconds maximum |
+| Pinned target DNS wait | Up to 5 seconds |
+| Target connection / idle socket timeout | Up to 5 seconds |
 | Individual target HTTP hop (DNS, connection, headers, body) | 12 seconds |
-| Header/redirect or CORS analysis | 35 seconds |
+| Header/redirect trace, CORS and OPTIONS analysis | 35 seconds |
 | Client-side HTML network analysis | 17 seconds |
-| HTTPS content discovery | 13 seconds (inside existing 15 s crawler handler) |
+| HTTPS content discovery network analysis | 13 seconds |
+| HTML and content discovery worker hard limit | 20 seconds |
 | Each public document, including legacy security.txt fallback | 20 seconds |
-| Script/resource collection | Existing 35 s collector budget now propagated to HTTP |
-| Frontend request guard | 150 seconds |
-| Frontend Subfinder discovery guard | 280 seconds (existing 200 s scan plus queue allowance) |
+| Script/resource collector soft budget | 35 seconds |
+| Script/resource worker hard limit | 50 seconds |
+| Subfinder process hard limit | 200 seconds |
+| Frontend request guard (fetch and response parsing) | 150 seconds |
+| Frontend Subfinder request guard (including admission) | 280 seconds |
+
+These scopes do not all have the same start time. A network budget is not
+the total time spent waiting for API admission or all analysis work.
 
 A per-connection timer interrupts target sockets at the deadline, including
-a peer that sends header/body bytes slowly enough to avoid an inactivity
-timeout. Responses that arrive after the deadline are not accepted as
-successful observations. The DNS wait is bounded by a small shared pool;
-OS getaddrinfo calls already executing cannot be forcibly interrupted. New
-network work stops after the deadline and the existing subprocess timeout
-still bounds worker processes.
+slow header/body delivery that avoids an inactivity timeout. Responses
+arriving after the deadline are not accepted as successful observations.
+Pinned DNS waits use a bounded pool; an executing OS resolver call cannot
+be forcibly interrupted. Provider requests use connect/read timeouts and
+monotonic budget checks; individual Requests/OS calls may still block until
+they return or reach their own timeout. WHOIS, DNS query lifetimes, TLS-only
+probes and subprocesses have protocol-specific limits.
 
-Trusted provider APIs retain their separate pooled Requests transport,
-explicit connect/read timeouts and response-size limits. The common monotonic
-budget additionally checks provider results and streamed chunks; underlying
-Requests/OS resolver calls may still block until their own timeout or return.
-WHOIS, DNS query lifetimes, TLS-only probes and worker subprocess timeouts
-retain their protocol-specific limits. A universal end-to-end backend hard
-deadline, interrupting operating-system DNS, cancellation of worker processes
-upon browser disconnect, and cache-wait cancellation are not claimed.
-
-The browser guard covers fetch and JSON parsing together. TIMEOUT is an
-unavailable outcome rather than a user cancellation, and a late response
-cannot populate the report cache. The browser timeout does not by itself
-terminate an active backend worker: Phase 4 handles worker lifecycle and
-cancellation. No rate limiting has been added.
+Frontend timeouts surface as `TIMEOUT` / `unavailable`, distinct from user
+cancellation. Late results cannot populate the report cache. The backend
+observes ASGI disconnects, abandons queued work and terminates active analysis
+subprocesses; cache lookups share work while an interested caller remains.
+See [request lifecycle](architecture.md#backend-structure-and-lifecycle).
+There is no universal end-to-end backend hard deadline or rate limiter.

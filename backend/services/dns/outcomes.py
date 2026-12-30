@@ -1,4 +1,5 @@
 """Translate dns observations into API outcomes."""
+
 from schemas.api import APIStatus as S
 
 
@@ -61,9 +62,16 @@ def dns_address_statuses(report):
 
 def records_outcome(report):
     records = report.get("records", [])
-    complete = [row for row in records if row.get("status") in {"Resolved", "No records", "NXDOMAIN"}]
-    warnings = [f"{row.get('type', 'DNS')}: {row.get('error') or 'Lookup incomplete'}"
-                for row in records if row not in complete]
+    complete = [
+        row
+        for row in records
+        if row.get("status") in {"Resolved", "No records", "NXDOMAIN"}
+    ]
+    warnings = [
+        f"{row.get('type', 'DNS')}: {row.get('error') or 'Lookup incomplete'}"
+        for row in records
+        if row not in complete
+    ]
     if not complete:
         return S.UNAVAILABLE, warnings
     if warnings:
@@ -73,25 +81,43 @@ def records_outcome(report):
 
 def verification_outcome(report):
     rows = report.get("results", [])
-    complete = [row for row in rows if row.get("status") in {"Resolved", "NXDOMAIN", "No A/AAAA"}
-                and not row.get("errors")]
-    warnings = [f"{row.get('domain', 'Hostname')}: DNS verification incomplete."
-                for row in rows if row not in complete]
+    complete = [
+        row
+        for row in rows
+        if row.get("status") in {"Resolved", "NXDOMAIN", "No A/AAAA"}
+        and not row.get("errors")
+    ]
+    warnings = [
+        f"{row.get('domain', 'Hostname')}: DNS verification incomplete."
+        for row in rows
+        if row not in complete
+    ]
     if not complete and not any(row.get("ipv4") or row.get("ipv6") for row in rows):
         return S.UNAVAILABLE, warnings
     if warnings:
         return S.PARTIAL, warnings
-    return (S.OK if any(row.get("ipv4") or row.get("ipv6") for row in rows) else S.NO_DATA), warnings
+    return (
+        S.OK if any(row.get("ipv4") or row.get("ipv6") for row in rows) else S.NO_DATA
+    ), warnings
 
 
 def dns_security_outcome(report):
     fields = ("dnssec", "spf", "dmarc", "caa", "dkim", "mx")
     checks = [(name, report.get(name, {})) for name in fields]
     # DKIM requires a selector. Not verified without one is not provider failure.
-    attempted = [(name, row) for name, row in checks if row.get("status") != "Not verified"]
-    incomplete = [(name, row) for name, row in attempted
-                  if row.get("error") or row.get("status") in {"Unknown", "Unavailable", "Search incomplete", None}]
-    warnings = [f"{name.upper()}: {row.get('error') or 'Check incomplete'}" for name, row in incomplete]
+    attempted = [
+        (name, row) for name, row in checks if row.get("status") != "Not verified"
+    ]
+    incomplete = [
+        (name, row)
+        for name, row in attempted
+        if row.get("error")
+        or row.get("status") in {"Unknown", "Unavailable", "Search incomplete", None}
+    ]
+    warnings = [
+        f"{name.upper()}: {row.get('error') or 'Check incomplete'}"
+        for name, row in incomplete
+    ]
     if attempted and len(incomplete) == len(attempted):
         return S.UNAVAILABLE, warnings
     return (S.PARTIAL if incomplete else S.OK), warnings

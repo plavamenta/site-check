@@ -1,6 +1,7 @@
 """Protections for the API and its analysis subprocesses."""
-import asyncio
+
 import ast
+import asyncio
 import logging
 import sys
 from pathlib import Path
@@ -23,10 +24,22 @@ def call(app, path="/api/ping", **headers):
     async def send(message):
         messages.append(message)
 
-    scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "GET",
-             "scheme": "http", "path": path, "raw_path": path.encode(), "query_string": b"",
-             "root_path": "", "server": ("127.0.0.1", 8000), "client": ("127.0.0.1", 1),
-             "headers": [(k.replace("_", "-").encode(), v.encode()) for k, v in headers.items()]}
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "GET",
+        "scheme": "http",
+        "path": path,
+        "raw_path": path.encode(),
+        "query_string": b"",
+        "root_path": "",
+        "server": ("127.0.0.1", 8000),
+        "client": ("127.0.0.1", 1),
+        "headers": [
+            (k.replace("_", "-").encode(), v.encode()) for k, v in headers.items()
+        ],
+    }
     asyncio.run(app(scope, receive, send))
     start = messages[0]
     return start["status"], {k.decode(): v.decode() for k, v in start["headers"]}
@@ -75,8 +88,15 @@ def test_api_responses_carry_security_headers(monkeypatch):
 
 
 def access_record(path):
-    return logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
-                             ("127.0.0.1:1", "GET", path, "1.1", 200), None)
+    return logging.LogRecord(
+        "uvicorn.access",
+        logging.INFO,
+        "",
+        0,
+        '%s - "%s %s HTTP/%s" %d',
+        ("127.0.0.1:1", "GET", path, "1.1", 200),
+        None,
+    )
 
 
 def test_access_log_keeps_full_urls_unless_redaction_is_enabled(monkeypatch):
@@ -94,7 +114,9 @@ def test_access_log_keeps_full_urls_unless_redaction_is_enabled(monkeypatch):
 def test_provider_keys_do_not_reach_a_subprocess(monkeypatch):
     for name in ("VIRUSTOTAL_API_KEY", "IPINFO_TOKEN", "SOME_FUTURE_SECRET"):
         monkeypatch.setenv(name, "must-not-leak")
-    child = process_runner.run_process([sys.executable, "-c", "import os; print(*os.environ.values())"], timeout=5)
+    child = process_runner.run_process(
+        [sys.executable, "-c", "import os; print(*os.environ.values())"], timeout=5
+    )
     assert child.returncode == 0
     assert "must-not-leak" not in child.stdout
 
@@ -104,10 +126,28 @@ def test_every_service_subprocess_uses_the_reduced_environment():
     calls = []
     for source in (BACKEND / "services").rglob("*.py"):
         for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
-            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                    and isinstance(node.func.value, ast.Name)
-                    and node.func.value.id == "subprocess"
-                    and node.func.attr in {"Popen", "run", "call", "check_call", "check_output", "getoutput", "getstatusoutput"}):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and isinstance(node.func.value, ast.Name)
+                and node.func.value.id == "subprocess"
+                and node.func.attr
+                in {
+                    "Popen",
+                    "run",
+                    "call",
+                    "check_call",
+                    "check_output",
+                    "getoutput",
+                    "getstatusoutput",
+                }
+            ):
                 env = next((k.value for k in node.keywords if k.arg == "env"), None)
-                calls.append((source.name, isinstance(env, ast.Call) and getattr(env.func, "id", "") == "worker_env"))
+                calls.append(
+                    (
+                        source.name,
+                        isinstance(env, ast.Call)
+                        and getattr(env.func, "id", "") == "worker_env",
+                    )
+                )
     assert calls == [("process_runner.py", True)], calls

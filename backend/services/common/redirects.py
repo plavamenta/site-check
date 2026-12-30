@@ -1,4 +1,5 @@
 """Shared redirect traversal state; callers retain their own evidence/policy."""
+
 from services.common.network import MAX_REDIRECTS
 from services.common.web_target import resolve_location
 

@@ -1,12 +1,12 @@
-import dns.resolver
-import dns.exception
-
-from services.common.cancellation import AnalysisExecutor
 from datetime import datetime, timezone
 
-from services.dns.resolver import DNS_RESOLVERS, create_resolver
+import dns.exception
+import dns.resolver
+
+from services.common.cancellation import AnalysisExecutor
 from services.common.network import is_public_ip
 from services.discovery.cloud_storage import storage_alias_references
+from services.dns.resolver import DNS_RESOLVERS, create_resolver
 
 
 def observed_aliases(answers, record_type):
@@ -15,23 +15,22 @@ def observed_aliases(answers, record_type):
     aliases = []
     for rrset in chain:
         for record in rrset:
-            aliases.append({
-                "record_type": record_type,
-                "hostname": str(rrset.name).lower().rstrip("."),
-                "target": str(record.target).lower().rstrip("."),
-            })
+            aliases.append(
+                {
+                    "record_type": record_type,
+                    "hostname": str(rrset.name).lower().rstrip("."),
+                    "target": str(record.target).lower().rstrip("."),
+                }
+            )
     return aliases
 
 
 def verify_subdomain(hostname):
 
     resolver = create_resolver(
-        [
-            DNS_RESOLVERS["cloudflare"]["address"],
-            DNS_RESOLVERS["google"]["address"]
-        ],
+        [DNS_RESOLVERS["cloudflare"]["address"], DNS_RESOLVERS["google"]["address"]],
         timeout=2,
-        lifetime=4
+        lifetime=4,
     )
 
     result = {
@@ -41,77 +40,46 @@ def verify_subdomain(hostname):
         "ipv6": [],
         "dns_aliases": [],
         "errors": {},
-        "verified_at": datetime.now(
-            timezone.utc
-        ).isoformat()
+        "verified_at": datetime.now(timezone.utc).isoformat(),
     }
 
-    record_types = {
-        "A": "ipv4",
-        "AAAA": "ipv6"
-    }
+    record_types = {"A": "ipv4", "AAAA": "ipv6"}
 
     nxdomain = False
 
     for record_type, field in record_types.items():
-
         try:
+            answers = resolver.resolve(hostname, record_type, search=False)
 
-            answers = resolver.resolve(
-                hostname,
-                record_type,
-                search=False
-            )
+            result[field] = [answer.to_text() for answer in answers]
 
-            result[field] = [
-                answer.to_text()
-                for answer in answers
-            ]
-
-            result["dns_aliases"].extend(
-                observed_aliases(answers, record_type)
-            )
+            result["dns_aliases"].extend(observed_aliases(answers, record_type))
 
         except dns.resolver.NXDOMAIN:
-
             nxdomain = True
 
         except dns.resolver.NoAnswer:
-
             result[field] = []
 
         except dns.exception.Timeout:
-
-            result["errors"][record_type] = (
-                "Timeout"
-            )
+            result["errors"][record_type] = "Timeout"
 
         except dns.exception.DNSException:
-
-            result["errors"][record_type] = (
-                "DNS lookup failed"
-            )
+            result["errors"][record_type] = "DNS lookup failed"
 
     if result["ipv4"] or result["ipv6"]:
-
         result["status"] = "Resolved"
 
     elif result["errors"]:
-
-        if all(
-            error == "Timeout"
-            for error in result["errors"].values()
-        ):
+        if all(error == "Timeout" for error in result["errors"].values()):
             result["status"] = "Timeout"
         else:
             result["status"] = "Unknown"
 
     elif nxdomain:
-
         result["status"] = "NXDOMAIN"
 
     else:
-
         result["status"] = "No A/AAAA"
 
     result["public_addresses"] = [
@@ -130,15 +98,6 @@ def verify_subdomains(hostnames):
     hostnames = list(dict.fromkeys(hostnames))
 
     with AnalysisExecutor(max_workers=5) as executor:
+        results = list(executor.map(verify_subdomain, hostnames[:15]))
 
-        results = list(
-            executor.map(
-                verify_subdomain,
-                hostnames[:15]
-            )
-        )
-
-    return {
-        "total_checked": len(results),
-        "results": results
-    }
+    return {"total_checked": len(results), "results": results}

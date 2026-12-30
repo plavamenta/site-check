@@ -7,8 +7,8 @@ from unittest.mock import call, patch
 from urllib.parse import urlsplit
 
 from services.common import http_client
+from services.common.web_target import DEFAULT_PORTS
 from services.server_side import https_redirects
-
 
 HTTP = "http://example.com/"
 HTTPS = "https://example.com/"
@@ -19,12 +19,10 @@ def response(url, status=200, locations=None):
     return {
         "url": url,
         "protocol": parsed.scheme.upper(),
-        "port": parsed.port or http_client.DEFAULT_PORTS[parsed.scheme],
+        "port": parsed.port or DEFAULT_PORTS[parsed.scheme],
         "http_status": status,
         "connected_ip": "8.8.8.8",
-        "headers": (
-            {"location": locations} if locations is not None else {}
-        ),
+        "headers": ({"location": locations} if locations is not None else {}),
     }
 
 
@@ -32,13 +30,15 @@ class RedirectTests(unittest.TestCase):
     def setUp(self):
         self.dns_mock = self.enterContext(
             patch.object(
-                http_client.socket, "getaddrinfo",
+                http_client.socket,
+                "getaddrinfo",
                 side_effect=AssertionError("Unexpected real DNS lookup"),
             )
         )
         self.enterContext(
             patch.object(
-                http_client.socket, "create_connection",
+                http_client.socket,
+                "create_connection",
                 side_effect=AssertionError("Unexpected real connection"),
             )
         )
@@ -73,9 +73,7 @@ class RedirectTests(unittest.TestCase):
                 self.assertEqual(report["final_status"], 200)
                 self.assertEqual(report["final_url"], destination)
                 self.assertEqual(report["redirect_count"], 1)
-                self.assertEqual(
-                    mock.call_args_list, [call(HTTPS), call(destination)]
-                )
+                self.assertEqual(mock.call_args_list, [call(HTTPS), call(destination)])
 
     def test_https_upgrade_does_not_mean_hostname_change(self):
         report, _ = self.trace(
@@ -184,9 +182,7 @@ class RedirectTests(unittest.TestCase):
             )
         self.assertFalse(report["completed"])
         self.assertIn("limit", report["error"].lower())
-        self.assertEqual(
-            mock.call_args_list, [call(HTTPS), call(first), call(second)]
-        )
+        self.assertEqual(mock.call_args_list, [call(HTTPS), call(first), call(second)])
 
     def test_missing_or_ambiguous_location_is_not_followed(self):
         for locations in (None, [], [""], ["/one", "/two"]):
@@ -199,9 +195,7 @@ class RedirectTests(unittest.TestCase):
                 mock.assert_called_once_with(HTTPS)
 
     def test_terminal_http_error_is_not_a_redirect(self):
-        report, mock = self.trace(
-            HTTPS, {HTTPS: response(HTTPS, 403)}
-        )
+        report, mock = self.trace(HTTPS, {HTTPS: response(HTTPS, 403)})
         self.assertTrue(report["completed"])
         self.assertEqual(report["final_status"], 403)
         self.assertEqual(report["redirect_count"], 0)
@@ -221,7 +215,8 @@ class RedirectTests(unittest.TestCase):
             destination: response(destination),
         }
         with patch.object(
-            https_redirects, "fetch_http_response",
+            https_redirects,
+            "fetch_http_response",
             side_effect=lambda url: responses[url],
         ) as mock:
             report, _ = https_redirects.get_https_redirects("example.com")
@@ -242,8 +237,13 @@ class RedirectTests(unittest.TestCase):
         def fake_dns(host, port, **kwargs):
             address = "8.8.8.8" if host == "example.com" else "127.0.0.1"
             return [
-                (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP,
-                 "", (address, port))
+                (
+                    socket.AF_INET,
+                    socket.SOCK_STREAM,
+                    socket.IPPROTO_TCP,
+                    "",
+                    (address, port),
+                )
             ]
 
         class FakeResponse:
@@ -271,7 +271,8 @@ class RedirectTests(unittest.TestCase):
         self.dns_mock.side_effect = fake_dns
 
         with patch.object(
-            http_client, "PublicHTTPSConnection",
+            http_client,
+            "PublicHTTPSConnection",
             return_value=FakeConnection(),
         ) as connection:
             report = https_redirects.trace_redirects(HTTPS, {})

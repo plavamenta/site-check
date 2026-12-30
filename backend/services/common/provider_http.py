@@ -4,6 +4,7 @@ Each call has a fresh requests Session (headers, auth, cookies, redirects and
 environment settings). Only the HTTP transport adapter is shared between
 threads, so urllib3 can reuse connections even across short-lived executors.
 """
+
 import atexit
 from threading import Lock
 
@@ -11,8 +12,12 @@ import requests
 from requests.adapters import HTTPAdapter
 
 from services.common.cancellation import AnalysisCancelled, check_cancelled
-from services.common.deadline import current_deadline, deadline_scope, remaining, DeadlineExceeded
-
+from services.common.deadline import (
+    DeadlineExceeded,
+    current_deadline,
+    deadline_scope,
+    remaining,
+)
 
 POOL_ORIGINS = 32
 POOL_CONNECTIONS_PER_ORIGIN = 8
@@ -51,7 +56,9 @@ def _read_bounded(response):
             remaining()
             body += chunk
             if len(body) > MAX_RESPONSE_BYTES:
-                raise ResponseTooLarge("Provider response exceeds the size limit", response=response)
+                raise ResponseTooLarge(
+                    "Provider response exceeds the size limit", response=response
+                )
         remaining()
         response._content = bytes(body)
     except DeadlineExceeded:
@@ -89,7 +96,9 @@ def request(method, url, **kwargs):
         except DeadlineExceeded:
             raise requests.Timeout("Provider time budget reached") from None
         if isinstance(timeout, tuple):
-            timeout = tuple(min(value, left) if value is not None else left for value in timeout)
+            timeout = tuple(
+                min(value, left) if value is not None else left for value in timeout
+            )
         elif isinstance(timeout, (float, int)):
             timeout = min(timeout, left)
     kwargs["timeout"] = timeout
@@ -98,7 +107,9 @@ def request(method, url, **kwargs):
     # on each yielded body chunk. Streamed callers own the body deadline.
     if isinstance(timeout, (int, float)):
         budget = 2 * timeout
-    elif isinstance(timeout, tuple) and all(isinstance(value, (int, float)) for value in timeout):
+    elif isinstance(timeout, tuple) and all(
+        isinstance(value, (int, float)) for value in timeout
+    ):
         budget = sum(timeout)
     else:
         budget = sum(DEFAULT_PROVIDER_TIMEOUT)

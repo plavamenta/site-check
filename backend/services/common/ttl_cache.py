@@ -1,12 +1,19 @@
 """Bounded, process-local TTL cache with per-key request coalescing."""
+
 from collections import OrderedDict
-from concurrent.futures import Future, TimeoutError as FutureTimeout
+from concurrent.futures import Future
+from concurrent.futures import TimeoutError as FutureTimeout
 from copy import deepcopy
 from threading import Lock
 from time import monotonic
 
-from services.common.cancellation import (AnalysisCancelled, SharedCancellation,
-    cancellation_scope, check_cancelled, current_cancellation)
+from services.common.cancellation import (
+    AnalysisCancelled,
+    SharedCancellation,
+    cancellation_scope,
+    check_cancelled,
+    current_cancellation,
+)
 
 
 class TTLCache:
@@ -100,7 +107,8 @@ class TTLCache:
                 result = fetch()
                 check_cancelled()
             if self._mark_cached:
-                result = {**result, "cached": False}
+                result = result.copy()
+                result["cached"] = False
             snapshot = deepcopy(result)
             if self._cacheable(snapshot):
                 with self._lock:

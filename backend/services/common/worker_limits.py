@@ -11,6 +11,7 @@ def limit_memory(limit=MEMORY_LIMIT):
     """
     try:
         import resource
+
         _, hard = resource.getrlimit(resource.RLIMIT_DATA)
         if hard != resource.RLIM_INFINITY:
             limit = min(limit, hard)

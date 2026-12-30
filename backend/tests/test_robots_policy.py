@@ -3,6 +3,7 @@ from unittest.mock import patch
 import pytest
 
 from services.client_side import document_client as document
+from services.common.document_fetch import UnexpectedContentType
 
 
 def load(answer):
@@ -22,9 +23,9 @@ def test_rate_limit_and_server_error_still_block(status):
 
 
 def test_html_catch_all_page_is_not_a_robots_policy():
-    assert load(document.UnexpectedContentType("text/html")) is None
+    assert load(UnexpectedContentType("text/html")) is None
     with pytest.raises(document.ContentUnavailable):
-        load(document.UnexpectedContentType("application/json"))
+        load(UnexpectedContentType("application/json"))
 
 
 def test_real_rules_are_still_enforced():

@@ -4,9 +4,8 @@ import socket
 import unittest
 from unittest.mock import patch
 
-from services.common.network import is_public_ip
 from services.common import http_client
-
+from services.common.network import is_public_ip
 
 PUBLIC_IPS = (
     "8.8.8.8",
@@ -76,9 +75,7 @@ class OfflineTestCase(unittest.TestCase):
 
     def resolve_as(self, *addresses):
         self.dns_mock.side_effect = None
-        self.dns_mock.return_value = [
-            dns_record(address) for address in addresses
-        ]
+        self.dns_mock.return_value = [dns_record(address) for address in addresses]
 
 
 class IPClassificationTests(OfflineTestCase):
