@@ -1,8 +1,9 @@
+import { useState } from 'react'
 import { useAnalysisError } from '../../hooks/useAnalysisError'
+import { useAnalysisRequest } from '../../hooks/useAnalysisRequest'
 import { useCheckAllStep } from '../../hooks/useCheckAll'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
-import { useEffect, useRef, useState } from 'react'
 import { useReportHydration } from '../../hooks/useReportTransfer'
 import { targetRequest } from '../../utils/reportTransfer'
 import { apiRequest } from '../../api/client'
@@ -26,55 +27,36 @@ function HeaderValues({ values }) {
 
 export default function CORSAnalysis({ domain, targetURL, onReport }) {
   const [report, setReport] = useState(null)
-  const [pending, setPending] = useState(false)
+  const { pending: requestPending, run } = useAnalysisRequest(domain + ':' + targetURL)
+  const pending = Boolean(requestPending)
   const [error, setError, failure] = useAnalysisError()
   useReportHydration([targetRequest('/api/server-side/cors/', domain, targetURL)], ([data]) => { if (data) { setReport(data); setError(null) } }, pending)
   useCheckAllStep('cors', () => check(), { retry: () => check(true), busy: pending })
   useAnalysisCheck('server-side', 'cors', report, { loading: pending, error, failure })
-  const activeRequest = useRef(null)
+  function check(refresh = false) {
+    return run(true, async signal => {
+      setError(null)
+      let target
+      try { target = validateTargetURL(targetURL, domain) }
+      catch (err) { setError(err); return }
 
-  useEffect(() => () => activeRequest.current?.abort(), [])
-
-  async function check(refresh = false) {
-    if (activeRequest.current) return
-    setError(null)
-
-    let target
-    try {
-      target = validateTargetURL(targetURL, domain)
-    } catch (err) {
-      setError(err)
-      return
-    }
-
-    const controller = new AbortController()
-    activeRequest.current = controller
-    setPending(true)
-    // Preserve the last successful observation during a refresh.
-
-    try {
-      const params = new URLSearchParams({
-        path: target.pathname || '/',
-        scheme: target.protocol.slice(0, -1)
-      })
-      if (refresh) params.set('refresh', 'true')
-
-      const data = await apiRequest(
-        `/api/server-side/cors/${encodeURIComponent(domain)}?${params}`,
-        { signal: controller.signal, keepReport: true, errorMessage: 'CORS check failed' }
-      )
-      if (!controller.signal.aborted) {
+      // Preserve the last successful observation during a refresh.
+      try {
+        const params = new URLSearchParams({
+          path: target.pathname || '/', scheme: target.protocol.slice(0, -1)
+        })
+        if (refresh) params.set('refresh', 'true')
+        const data = await apiRequest(
+          `/api/server-side/cors/${encodeURIComponent(domain)}?${params}`,
+          { signal, keepReport: true, errorMessage: 'CORS check failed' }
+        )
+        signal.throwIfAborted()
         setReport(data)
         onReport?.(data)
+      } catch (err) {
+        if (!signal.aborted && err.name !== 'AbortError') setError(err)
       }
-    } catch (err) {
-      if (!controller.signal.aborted && err.name !== 'AbortError') {
-        setError(err)
-      }
-    } finally {
-      if (activeRequest.current === controller) activeRequest.current = null
-      if (!controller.signal.aborted) setPending(false)
-    }
+    })
   }
 
   const probes = report?.probes || []

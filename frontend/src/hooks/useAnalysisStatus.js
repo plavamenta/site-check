@@ -3,8 +3,7 @@ import { NetworkInventoryContext } from './useNetworkInventory'
 import { useReportRun } from './useReportRun'
 import { summaryChecks } from '../utils/investigationSummary'
 import { webSectionStatus } from '../utils/webSectionStatus'
-import { needsRetry, statusReason } from '../utils/retry'
-import { reportStatus, reportTime, tabCoverage, summarizeChecks } from '../utils/analysisStatus'
+import { analysisCheckSnapshot, reportStatus, tabCoverage, summarizeChecks } from '../utils/analysisStatus'
 
 export const AnalysisStatusActions = createContext(null)
 export const AnalysisStatusData = createContext({})
@@ -14,13 +13,7 @@ export const AnalysisActivity = createContext([])
 // panel reports progress. Unmounting a scoped workspace removes its entries.
 export function useAnalysisCheck(tab, id, report, options = {}) {
   const register = useContext(AnalysisStatusActions)
-  const status = options.status ?? reportStatus(report, options)
-  const checkedAt = options.checkedAt ?? reportTime(report)
-  const detail = options.detail ?? null
-  const cached = options.cached ?? report?.api?.cached ?? report?.cached ?? null
-  const target = options.target ?? report?.api?.target ?? null
-  const reason = needsRetry(status) ? options.reason ?? statusReason(status, { report, error: options.failure || options.error }) : null
-  const findingsJSON = JSON.stringify(options.findings || [])
+  const { status, checkedAt, detail, findingsJSON, cached, target, reason } = analysisCheckSnapshot(report, options)
   useEffect(() => {
     register?.(tab, id, { status, checkedAt, detail, findingsJSON, cached, target, reason })
   }, [register, tab, id, status, checkedAt, detail, findingsJSON, cached, target, reason])
@@ -30,7 +23,7 @@ export function useAnalysisCheck(tab, id, report, options = {}) {
 export function useWebSectionCheck(tab, id, report, options = {}) {
   const section = report ? { status: webSectionStatus(tab, id, report) } : null
   const status = reportStatus(section, options)
-  useAnalysisCheck(tab, id, report, { ...options, status, reason: statusReason(status, { report, error: options.failure || options.error }) })
+  useAnalysisCheck(tab, id, report, { ...options, status })
 }
 
 export function useTabAnalysis(tab) {

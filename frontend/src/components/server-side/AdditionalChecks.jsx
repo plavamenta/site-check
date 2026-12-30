@@ -1,35 +1,30 @@
 import { useAnalysisError } from '../../hooks/useAnalysisError'
+import { useAnalysisRequest } from '../../hooks/useAnalysisRequest'
 import { useCheckAllStep } from '../../hooks/useCheckAll'
 import AnalysisState from '../shared/AnalysisState'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
-import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../api/client'
 import ErrorNotice from '../shared/ErrorNotice'
 
 function CheckActions({ domain, endpoint, report, onReport, label }) {
-  const request = useRef(null)
-  const [pending, setPending] = useState(false)
+  const { pending: requestPending, run } = useAnalysisRequest(domain + ':' + endpoint)
+  const pending = Boolean(requestPending)
   const [error, setError, failure] = useAnalysisError()
   useCheckAllStep(endpoint === 'public-documents' ? 'documents' : 'tls', () => check(), { retry: () => check(true), busy: pending })
   useAnalysisCheck('server-side', endpoint === 'public-documents' ? 'documents' : 'tls', report, { loading: pending, error, failure })
-  useEffect(() => () => request.current?.abort(), [])
-  async function check(refresh = false) {
-    if (request.current) return
-    const controller = new AbortController()
-    request.current = controller
-    setPending(true)
-    setError(null)
-    try {
-      const data = await apiRequest('/api/server-side/' + endpoint + '/' + encodeURIComponent(domain) + (refresh ? '?refresh=true' : ''),
-        { signal: controller.signal, keepReport: true, errorMessage: label + ' failed' })
-      if (!controller.signal.aborted) onReport(data)
-    } catch (err) {
-      if (!controller.signal.aborted) setError(err)
-    } finally {
-      if (request.current === controller) request.current = null
-      if (!controller.signal.aborted) setPending(false)
-    }
+  function check(refresh = false) {
+    return run(true, async signal => {
+      setError(null)
+      try {
+        const data = await apiRequest('/api/server-side/' + endpoint + '/' + encodeURIComponent(domain) + (refresh ? '?refresh=true' : ''),
+          { signal, keepReport: true, errorMessage: label + ' failed' })
+        signal.throwIfAborted()
+        onReport(data)
+      } catch (err) {
+        if (!signal.aborted) setError(err)
+      }
+    })
   }
   return (
     <>

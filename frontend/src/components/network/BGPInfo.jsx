@@ -1,9 +1,10 @@
+import { useState } from 'react'
 import { useCheckAll, useCheckAllStep } from '../../hooks/useCheckAll'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import AnalysisState from '../shared/AnalysisState'
 import { reportStatus, summarizeStoredReports } from '../../utils/analysisStatus'
 import { needsRetry } from '../../utils/retry'
-import { useEffect, useRef, useState } from 'react'
+import { useAnalysisRequest } from '../../hooks/useAnalysisRequest'
 import { useReportHydration } from '../../hooks/useReportTransfer'
 import { apiRequest } from '../../api/client'
 import { useNetworkInventory } from '../../hooks/useNetworkInventory'
@@ -21,9 +22,9 @@ function BGPInfo({
 }) {
   const [selectedIP, setSelectedIP] = useState('')
   const batch = useCheckAll()
-  const { bgpReports: reports, setBGPReports: setReports, hostingReports } = useNetworkInventory()
-  const [pending, setPending] = useState(false)
-  const requestRef = useRef(null)
+  const { scope, bgpReports: reports, setBGPReports: setReports, hostingReports } = useNetworkInventory()
+  const { pending: requestPending, run } = useAnalysisRequest(scope)
+  const pending = Boolean(requestPending)
 
   const uniqueAddresses = [...new Set(addresses)]
   const currentIP = uniqueAddresses.includes(selectedIP)
@@ -34,7 +35,7 @@ function BGPInfo({
     if (match) setSelectedIP(normalizeIP(match.ip))
   }, pending)
   // Retry goes to the address that failed, not merely the selected one.
-  const failedIP = uniqueAddresses.find(ip => reports[ip] && needsRetry(reportStatus(reports[ip].report, { error: reports[ip].error })))
+  const failedIP = uniqueAddresses.find(ip => reports[ip] && needsRetry(reportStatus(reports[ip].report, { error: reports[ip].error, failure: reports[ip].failure })))
   function retryRouting() {
     const ip = failedIP || currentIP
     setSelectedIP(ip)
@@ -62,52 +63,33 @@ function BGPInfo({
   const hosting = enriched && normalizeIP(enriched.ip) === currentIP && !enriched.error
     ? enriched : hostingDetails.find(item => normalizeIP(item.ip) === currentIP)
 
-  useEffect(() => () => {
-    requestRef.current?.abort()
-    requestRef.current = null
-  }, [])
-
-  async function checkRouting(ip = currentIP) {
-    if (!ip || requestRef.current) return
-
-    const controller = new AbortController()
-    requestRef.current = controller
-    setPending(true)
-    setReports(previous => ({ ...previous, [ip]: null }))
-
-    try {
-      const data = await apiRequest(
-        `/api/network/bgp/${encodeURIComponent(ip)}`,
-        {
-          signal: controller.signal,
-          errorMessage: 'BGP lookup failed'
+  function checkRouting(ip = currentIP) {
+    if (!ip) return
+    return run(true, async signal => {
+      setReports(previous => ({ ...previous, [ip]: null }))
+      try {
+        const data = await apiRequest(
+          `/api/network/bgp/${encodeURIComponent(ip)}`,
+          { signal, errorMessage: 'BGP lookup failed' }
+        )
+        signal.throwIfAborted()
+        if (!data || normalizeIP(data.ip) !== ip || !STATUSES.has(data.status) ||
+            !Array.isArray(data.origin_asns) ||
+            (data.status === 'observed' && (
+              typeof data.prefix !== 'string' || !data.origin_asns.length
+            ))) {
+          throw new Error('Backend returned an unexpected routing result.')
         }
-      )
-
-      if (!data || normalizeIP(data.ip) !== ip || !STATUSES.has(data.status) ||
-          !Array.isArray(data.origin_asns) ||
-          (data.status === 'observed' && (
-            typeof data.prefix !== 'string' || !data.origin_asns.length
-          ))) {
-        throw new Error('Backend returned an unexpected routing result.')
-      }
-
-      if (!controller.signal.aborted && requestRef.current === controller) {
         setReports(previous => ({ ...previous, [ip]: { report: data } }))
+      } catch (err) {
+        if (!signal.aborted) {
+          setReports(previous => ({ ...previous, [ip]: {
+            error: err.message || 'BGP lookup failed.',
+            failure: { apiStatus: err.apiStatus, code: err.code, message: err.message || 'BGP lookup failed.' }
+          } }))
+        }
       }
-    } catch (err) {
-      if (!controller.signal.aborted && requestRef.current === controller) {
-        setReports(previous => ({
-          ...previous,
-          [ip]: { error: err.message || 'BGP lookup failed.' }
-        }))
-      }
-    } finally {
-      if (requestRef.current === controller) {
-        requestRef.current = null
-        setPending(false)
-      }
-    }
+    })
   }
 
   const exportData = buildBGPExport(currentIP, report, currentHostnames, hosting)

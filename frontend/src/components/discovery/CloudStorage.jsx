@@ -1,8 +1,9 @@
+import { useId, useState } from 'react'
 import { useCheckAll, useCheckAllStep } from '../../hooks/useCheckAll'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import AnalysisState from '../shared/AnalysisState'
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useAnalysisRequest } from '../../hooks/useAnalysisRequest'
 import { useReportHydration } from '../../hooks/useReportTransfer'
 import { apiRequest } from '../../api/client'
 import ErrorNotice from '../shared/ErrorNotice'
@@ -42,11 +43,10 @@ export default function CloudStorage({ domain }) {
   const [hostname, setHostname] = useState(domain)
   const [method, setMethod] = useState('dns')
   const [reports, setReports] = useState({})
-  const [errors, setErrors] = useState({})
-  const [activeMode, setActiveMode] = useState(null)
+  const [failures, setFailures] = useState({})
+  const { pending: activeMode, run } = useAnalysisRequest(domain)
   const loading = activeMode !== null
   const batch = useCheckAll()
-  const requestRef = useRef(null)
   const methodId = useId()
 
   const baseImport = '/api/cloud-storage/' + encodeURIComponent(domain)
@@ -54,17 +54,13 @@ export default function CloudStorage({ domain }) {
     setHostname(domain)
     setReports(previous => ({ ...previous, ...(Array.isArray(dns?.references) ? {dns} : {}),
       ...(Array.isArray(content?.references) ? {content} : {}) }))
-    setErrors({})
+    setFailures({})
   }, loading)
   const report = reports[method]
-  const error = errors[method]
+  const error = failures[method] ? failures[method].message || 'Cloud storage discovery failed.' : null
   const selected = METHODS[method]
-  useAnalysisCheck('discovery', 'storage-dns', reports.dns, { loading: activeMode === 'dns', error: errors.dns })
-  useAnalysisCheck('discovery', 'storage-content', reports.content, { loading: activeMode === 'content', error: errors.content })
-
-  useEffect(() => {
-    return () => requestRef.current?.abort()
-  }, [])
+  useAnalysisCheck('discovery', 'storage-dns', reports.dns, { loading: activeMode === 'dns', failure: failures.dns })
+  useAnalysisCheck('discovery', 'storage-content', reports.content, { loading: activeMode === 'content', failure: failures.content })
 
   useCheckAllStep('storage-dns', () => runStorageCheck('dns'), { busy: loading })
   useCheckAllStep('storage-content', () => runStorageCheck('content'), { busy: loading })
@@ -74,69 +70,41 @@ export default function CloudStorage({ domain }) {
     return runStorageCheck(method)
   }
 
-  async function runStorageCheck(mode) {
-    if (requestRef.current) return
+  function runStorageCheck(mode) {
+    return run(mode, async signal => {
+      const target = hostname.trim().toLowerCase().replace(/\.$/, '')
+      const scope = domain.toLowerCase().replace(/\.$/, '')
+      setReports(previous => ({ ...previous, [mode]: null }))
+      setFailures(previous => ({ ...previous, [mode]: null }))
 
-    const target = hostname.trim().toLowerCase().replace(/\.$/, '')
-    const scope = domain.toLowerCase().replace(/\.$/, '')
-
-    setReports(previous => ({ ...previous, [mode]: null }))
-    setErrors(previous => ({ ...previous, [mode]: null }))
-
-    if (!target || (target !== scope && !target.endsWith('.' + scope))) {
-      setErrors(previous => ({
-        ...previous,
-        [mode]: 'Enter the target domain or one of its subdomains.'
-      }))
-      return
-    }
-
-    const controller = new AbortController()
-    requestRef.current = controller
-    setActiveMode(mode)
-
-    try {
-      const base = `/api/cloud-storage/${encodeURIComponent(domain)}`
-      const path = mode === 'content' ? base + '/content' : base
-      const query = new URLSearchParams({ hostname: target })
-
-      const data = await apiRequest(
-        `${path}?${query}`,
-        {
-          signal: controller.signal,
-          keepReport: true, errorMessage: 'Cloud storage discovery failed'
-        }
-      )
-
-      if (
-        !data ||
-        data.hostname !== target ||
-        !Object.hasOwn(STATUS_LABELS, data.status) ||
-        !Array.isArray(data.references) ||
-        (mode === 'dns' && !Array.isArray(data.cname_chain)) ||
-        (data.status === 'found' && !data.references.length)
-      ) {
-        throw new Error('Backend returned an unexpected discovery result.')
-      }
-
-      if (!controller.signal.aborted) {
-        setReports(previous => ({ ...previous, [mode]: data }))
-      }
-    } catch (err) {
-      if (!controller.signal.aborted) {
-        setErrors(previous => ({
-          ...previous,
-          [mode]: err.message || 'Cloud storage discovery failed.'
+      if (!target || (target !== scope && !target.endsWith('.' + scope))) {
+        setFailures(previous => ({
+          ...previous, [mode]: new Error('Enter the target domain or one of its subdomains.')
         }))
+        return
       }
-    } finally {
-      if (requestRef.current === controller) {
-        requestRef.current = null
-        if (!controller.signal.aborted) {
-          setActiveMode(null)
+
+      try {
+        const base = `/api/cloud-storage/${encodeURIComponent(domain)}`
+        const path = mode === 'content' ? base + '/content' : base
+        const query = new URLSearchParams({ hostname: target })
+        const data = await apiRequest(
+          `${path}?${query}`,
+          { signal, keepReport: true, errorMessage: 'Cloud storage discovery failed' }
+        )
+        signal.throwIfAborted()
+
+        if (!data || data.hostname !== target ||
+            !Object.hasOwn(STATUS_LABELS, data.status) || !Array.isArray(data.references) ||
+            (mode === 'dns' && !Array.isArray(data.cname_chain)) ||
+            (data.status === 'found' && !data.references.length)) {
+          throw new Error('Backend returned an unexpected discovery result.')
         }
+        setReports(previous => ({ ...previous, [mode]: data }))
+      } catch (err) {
+        if (!signal.aborted) setFailures(previous => ({ ...previous, [mode]: err }))
       }
-    }
+    })
   }
 
   return (
@@ -217,7 +185,7 @@ export default function CloudStorage({ domain }) {
           onChange={event => {
             setHostname(event.target.value)
             setReports({})
-            setErrors({})
+            setFailures({})
           }}
           autoComplete="off"
           spellCheck={false}

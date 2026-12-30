@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { lastAnalysisTime, reportTime, reportStatus, summarizeChecks, summarizeStoredReports, tabCoverage, startedLabel, OPTIONAL_CHECKS, STATUS_LABELS } from '../src/utils/analysisStatus.js'
+import { analysisCheckSnapshot, lastAnalysisTime, reportTime, reportStatus, summarizeChecks, summarizeStoredReports, tabCoverage, startedLabel, OPTIONAL_CHECKS, STATUS_LABELS } from '../src/utils/analysisStatus.js'
+import { ApiError } from '../src/api/client.js'
 import { ALL_REPORT_ITEMS } from '../src/utils/reportDefinitions.js'
 
 test('all unvisited implemented checks are initially unchecked; future hunting steps remain not implemented', () => {
@@ -88,4 +89,44 @@ test('the unimplemented ML module is not available and left out of the counter',
   assert.equal(rows.find(row => row.id === 'ml').status, 'not_available')
   assert.equal(STATUS_LABELS.not_available, 'Not available')
   assert.equal(summarizeChecks(rows).total, 8)
+})
+
+test('registered check snapshots retain report metadata and typed failure reasons', () => {
+  const checked_at = '2026-12-30T12:00:00Z'
+  const report = { status: 'found', api: { status: 'ok', checked_at, cached: true, target: 'example.com' } }
+  const failure = new ApiError('Provider quota reached', { code: 'RATE_LIMITED', apiStatus: 'rate_limited' })
+  const findings = [{ severity: 'Review', title: 'Example' }]
+  assert.deepEqual(analysisCheckSnapshot(report, { findings }), {
+    status: 'observed', checkedAt: checked_at, detail: null, findingsJSON: JSON.stringify(findings),
+    cached: true, target: 'example.com', reason: null
+  })
+  assert.equal(analysisCheckSnapshot(report, { loading: true, failure }).status, 'checking')
+  assert.equal(analysisCheckSnapshot(report, { failure }).status, 'partial')
+  assert.equal(analysisCheckSnapshot(report, { failure }).reason, 'Provider quota reached.')
+  assert.equal(analysisCheckSnapshot(null, { failure }).status, 'rate_limited')
+  assert.equal(analysisCheckSnapshot(null, { failure }).reason, 'Provider quota reached.')
+  assert.equal(analysisCheckSnapshot(null).status, 'not_checked')
+  assert.equal(analysisCheckSnapshot(null).reason, null)
+})
+
+test('a section-specific coverage status retains the original report metadata', () => {
+  const raw = { api: { status: 'ok', checked_at: '2026-12-30T12:00:00Z', cached: false, target: 'https://example.com/' } }
+  const registered = analysisCheckSnapshot(raw, { status: 'partial', reason: 'Incomplete response evidence.', detail: 'Sampled URL' })
+  assert.equal(registered.status, 'partial')
+  assert.equal(registered.reason, 'Incomplete response evidence.')
+  assert.equal(registered.checkedAt, raw.api.checked_at)
+  assert.equal(registered.target, raw.api.target)
+  assert.equal(registered.cached, false)
+  assert.equal(registered.detail, 'Sampled URL')
+})
+
+test('persisted per-IP failures retain their API outcome without becoming successful reports', () => {
+  const failure = { apiStatus: 'rate_limited', code: 'RATE_LIMITED', message: 'Provider quota reached' }
+  const entries = { '192.0.2.1': { error: failure.message, failure } }
+  const restored = JSON.parse(JSON.stringify(entries))
+  assert.deepEqual(summarizeStoredReports(restored), {
+    status: 'rate_limited', checkedAt: null, reason: 'Provider quota reached.'
+  })
+  // Previously stored string-only failures still work.
+  assert.equal(summarizeStoredReports({ '192.0.2.1': { error: 'Lookup failed' } }).status, 'error')
 })

@@ -1,7 +1,7 @@
 import { useAnalysisError } from '../../hooks/useAnalysisError'
+import { useAnalysisRequest } from '../../hooks/useAnalysisRequest'
 import { useCheckAllStep } from '../../hooks/useCheckAll'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
-import { useEffect, useRef, useState } from 'react'
 import { apiRequest } from '../../api/client'
 import { validateTargetURL } from '../../hooks/useServerSecurity'
 import ErrorNotice from '../shared/ErrorNotice'
@@ -16,33 +16,29 @@ const responseHeaders = ['allow', 'access-control-allow-origin', 'access-control
   'access-control-allow-headers', 'access-control-allow-credentials', 'access-control-max-age', 'vary']
 
 export default function CORSPreflight({ domain, targetURL, report, onReport }) {
-  const [pending, setPending] = useState(false)
+  const { pending: requestPending, run } = useAnalysisRequest(domain + ':' + targetURL)
+  const pending = Boolean(requestPending)
   const [error, setError, failure] = useAnalysisError()
   useCheckAllStep('preflight', () => check(), { retry: () => check(true), busy: pending })
   useAnalysisCheck('server-side', 'preflight', report, { loading: pending, error, failure })
-  const active = useRef(null)
-  useEffect(() => () => active.current?.abort(), [])
-  async function check(refresh = false) {
-    if (active.current) return
-    setError(null)
-    let target
-    try { target = validateTargetURL(targetURL, domain) }
-    catch (err) { setError(err); return }
-    const controller = new AbortController()
-    active.current = controller
-    setPending(true)
-    try {
-      const params = new URLSearchParams({ path: target.pathname || '/', scheme: target.protocol.slice(0, -1) })
-      if (refresh) params.set('refresh', 'true')
-      const data = await apiRequest(`/api/server-side/cors-preflight/${encodeURIComponent(domain)}?${params}`,
-        { signal: controller.signal, keepReport: true, errorMessage: 'OPTIONS check failed' })
-      if (!controller.signal.aborted) onReport(data)
-    } catch (err) {
-      if (!controller.signal.aborted) setError(err)
-    } finally {
-      if (active.current === controller) active.current = null
-      if (!controller.signal.aborted) setPending(false)
-    }
+  function check(refresh = false) {
+    return run(true, async signal => {
+      setError(null)
+      let target
+      try { target = validateTargetURL(targetURL, domain) }
+      catch (err) { setError(err); return }
+
+      try {
+        const params = new URLSearchParams({ path: target.pathname || '/', scheme: target.protocol.slice(0, -1) })
+        if (refresh) params.set('refresh', 'true')
+        const data = await apiRequest(`/api/server-side/cors-preflight/${encodeURIComponent(domain)}?${params}`,
+          { signal, keepReport: true, errorMessage: 'OPTIONS check failed' })
+        signal.throwIfAborted()
+        onReport(data)
+      } catch (err) {
+        if (!signal.aborted) setError(err)
+      }
+    })
   }
   return <section className="web-policy-detail">
     <h4>OPTIONS &amp; CORS preflight</h4>

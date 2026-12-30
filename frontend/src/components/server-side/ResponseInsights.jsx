@@ -1,8 +1,9 @@
+import { useState } from 'react'
 import { useAnalysisError } from '../../hooks/useAnalysisError'
+import { useAnalysisRequest } from '../../hooks/useAnalysisRequest'
 import { useCheckAllStep } from '../../hooks/useCheckAll'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
-import { useEffect, useRef, useState } from 'react'
 import { useReportHydration } from '../../hooks/useReportTransfer'
 import { apiRequest } from '../../api/client'
 import ErrorNotice from '../shared/ErrorNotice'
@@ -155,39 +156,31 @@ export function InformationDisclosure({ result, loading }) {
 
 export function ProtocolAndHSTS({ domain, result, loading, onReport }) {
   const [preload, setPreload] = useState(null)
-  const [pending, setPending] = useState(false)
+  const { pending: requestPending, run } = useAnalysisRequest(domain)
+  const pending = Boolean(requestPending)
   const [error, setError, failure] = useAnalysisError()
   useReportHydration(['/api/server-side/hsts-preload/' + encodeURIComponent(domain)], ([data]) => { if (data) { setPreload(data); setError(null) } }, pending)
   useCheckAllStep('preload', () => checkPreload(), { retry: () => checkPreload(true), busy: pending })
   useAnalysisCheck('server-side', 'preload', preload, { loading: pending, error, failure })
-  const requestRef = useRef(null)
-  useEffect(() => () => requestRef.current?.abort(), [])
-
-  async function checkPreload(refresh = false) {
-    if (requestRef.current) return
-    const controller = new AbortController()
-    requestRef.current = controller
-    setPending(true)
-    setError(null)
-    try {
-      const data = await apiRequest(
-        `/api/server-side/hsts-preload/${encodeURIComponent(domain)}${refresh ? '?refresh=true' : ''}`,
-        { signal: controller.signal, keepReport: true, errorMessage: 'HSTS preload status check failed' }
-      )
-      if (!controller.signal.aborted) {
+  function checkPreload(refresh = false) {
+    return run(true, async signal => {
+      setError(null)
+      try {
+        const data = await apiRequest(
+          `/api/server-side/hsts-preload/${encodeURIComponent(domain)}${refresh ? '?refresh=true' : ''}`,
+          { signal, keepReport: true, errorMessage: 'HSTS preload status check failed' }
+        )
+        signal.throwIfAborted()
         if (data?.domain !== domain.toLowerCase().replace(/\.$/, '') ||
             !Object.hasOwn(preloadLabels, data.status)) {
           throw new Error('Unexpected preload status result')
         }
         setPreload(data)
         onReport?.(data)
+      } catch (err) {
+        if (!signal.aborted) setError(err)
       }
-    } catch (err) {
-      if (!controller.signal.aborted) setError(err)
-    } finally {
-      if (requestRef.current === controller) requestRef.current = null
-      if (!controller.signal.aborted) setPending(false)
-    }
+    })
   }
 
   const protocols = result?.response_insights?.http_protocols

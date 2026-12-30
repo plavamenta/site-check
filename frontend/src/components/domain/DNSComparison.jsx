@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { useAnalysisError } from '../../hooks/useAnalysisError'
+import { useAnalysisRequest } from '../../hooks/useAnalysisRequest'
 import { useCheckAllStep } from '../../hooks/useCheckAll'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import ErrorNotice from '../shared/ErrorNotice'
@@ -6,7 +8,6 @@ import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import { useReportHydration } from '../../hooks/useReportTransfer'
 import { apiRequest } from '../../api/client'
 
-import { useState } from 'react'
 
 const ADDRESS_STATUS_LABELS = {
   ok: 'Observed', no_data: 'No addresses observed', partial: 'Partial',
@@ -16,38 +17,28 @@ const ADDRESS_STATUS_LABELS = {
 function DNSComparison({ domain, resolutionSource, addressStatus }) {
 
   const [result, setResult] = useState(null)
-  const [loading, setLoading] = useState(false)
+  const { pending, run } = useAnalysisRequest(domain)
+  const loading = Boolean(pending)
   const [error, setError, failure] = useAnalysisError()
 
   useReportHydration(['/api/dns-comparison/' + encodeURIComponent(domain)], ([data]) => { if (Array.isArray(data?.resolvers)) { setResult(data); setError(null) } }, loading)
 
   useAnalysisCheck('general', 'dns-comparison', result, {loading, error, failure})
-  async function handleCompare() {
-
-    if (loading) return
-
-    setLoading(true)
-    setError(null)
-    setResult(null)
-
-    try {
-
-      const data = await apiRequest(
-        `/api/dns-comparison/${encodeURIComponent(domain)}`,
-        { keepReport: true, errorMessage: 'DNS comparison failed' }
-      )
-
-      setResult(data)
-
-    } catch (err) {
-
-      setError(err)
-
-    } finally {
-
-      setLoading(false)
-
-    }
+  function handleCompare() {
+    return run(true, async signal => {
+      setError(null)
+      setResult(null)
+      try {
+        const data = await apiRequest(
+          `/api/dns-comparison/${encodeURIComponent(domain)}`,
+          { signal, keepReport: true, errorMessage: 'DNS comparison failed' }
+        )
+        signal.throwIfAborted()
+        setResult(data)
+      } catch (err) {
+        if (!signal.aborted) setError(err)
+      }
+    })
   }
 
   useCheckAllStep('dns-comparison', handleCompare, { busy: loading })

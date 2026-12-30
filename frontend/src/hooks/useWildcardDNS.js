@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import { useAnalysisRequest } from './useAnalysisRequest'
 import { useReportHydration } from './useReportTransfer'
 import { apiRequest } from '../api/client'
 
@@ -40,63 +41,48 @@ export function matchesWildcard(name, info, report) {
 }
 
 function initialState(scope) {
-  return { scope, report: null, error: null, loading: false }
+  return { scope, report: null, failure: null }
 }
 
 export function useWildcardDNS(domain) {
   const scope = normalize(domain)
   const [state, setState] = useState(() => initialState(scope))
-  const requestRef = useRef(null)
-  useReportHydration(['/api/wildcard-dns/' + encodeURIComponent(scope)], ([data]) => { if (data?.scope === scope && Object.hasOwn(WILDCARD_STATUSES, data.status) && Array.isArray(data.resolvers)) setState({ ...initialState(scope), report: data }) }, state.loading)
+  const { pending, run } = useAnalysisRequest(scope, Boolean(scope))
+  const loading = Boolean(pending)
   const current = state.scope === scope ? state : initialState(scope)
-
-  useEffect(() => {
-    return () => {
-      const request = requestRef.current
-      if (request?.scope === scope) {
-        request.controller.abort()
-        requestRef.current = null
-      }
+  useReportHydration(['/api/wildcard-dns/' + encodeURIComponent(scope)], ([data]) => {
+    if (data?.scope === scope && Object.hasOwn(WILDCARD_STATUSES, data.status) && Array.isArray(data.resolvers)) {
+      setState({ ...initialState(scope), report: data })
     }
-  }, [scope])
+  }, loading)
 
-  async function check() {
-    if (!scope || requestRef.current?.scope === scope) return
-    requestRef.current?.controller.abort()
+  function check() {
+    return run(true, async signal => {
+      const next = initialState(scope)
+      setState(next)
 
-    const controller = new AbortController()
-    const request = { scope, controller }
-    const next = initialState(scope)
-    requestRef.current = request
-    setState({ ...next, loading: true })
+      try {
+        const data = await apiRequest(
+          `/api/wildcard-dns/${encodeURIComponent(scope)}`,
+          { signal, keepReport: true, errorMessage: 'Wildcard DNS lookup failed' }
+        )
+        signal.throwIfAborted()
 
-    try {
-      const data = await apiRequest(
-        `/api/wildcard-dns/${encodeURIComponent(scope)}`,
-        { signal: controller.signal, keepReport: true, errorMessage: 'Wildcard DNS lookup failed' }
-      )
-
-      if (!data || data.scope !== scope ||
-          !Object.hasOwn(WILDCARD_STATUSES, data.status) ||
-          !Array.isArray(data.resolvers) ||
-          data.resolvers.some(item => !Array.isArray(item.samples)) ||
-          (data.signature !== null &&
-            (!Array.isArray(data.signature?.ipv4) ||
-             !Array.isArray(data.signature?.ipv6)))) {
-        throw new Error('Backend returned an unexpected wildcard DNS result.')
-      }
-
-      if (requestRef.current === request && !controller.signal.aborted) {
+        if (!data || data.scope !== scope ||
+            !Object.hasOwn(WILDCARD_STATUSES, data.status) ||
+            !Array.isArray(data.resolvers) ||
+            data.resolvers.some(item => !Array.isArray(item.samples)) ||
+            (data.signature !== null &&
+              (!Array.isArray(data.signature?.ipv4) ||
+               !Array.isArray(data.signature?.ipv6)))) {
+          throw new Error('Backend returned an unexpected wildcard DNS result.')
+        }
         setState({ ...next, report: data })
+      } catch (err) {
+        if (!signal.aborted) setState({ ...next, failure: err })
       }
-    } catch (err) {
-      if (requestRef.current === request && !controller.signal.aborted) {
-        setState({ ...next, error: err.message || 'Wildcard DNS lookup failed.' })
-      }
-    } finally {
-      if (requestRef.current === request) requestRef.current = null
-    }
+    })
   }
 
-  return { ...current, check }
+  return { ...current, loading, error: current.failure ? current.failure.message || 'Wildcard DNS lookup failed.' : null, check }
 }

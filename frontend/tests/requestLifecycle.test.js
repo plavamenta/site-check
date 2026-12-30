@@ -192,3 +192,30 @@ test('direct provider cancellation propagates through apiRequest without publish
   assert.equal(failure, undefined)
   assert.equal(finished, false)
 })
+
+test('cancelled sequential checks retain completed rows and cannot append a late result after restart', async () => {
+  const owner = createRequestOwner()
+  owner.activate()
+  const second = deferred()
+  const next = deferred()
+  let rows = []
+  const first = owner.run(async signal => {
+    rows.push('completed')
+    const row = await second.promise
+    if (!signal.aborted) rows.push(row)
+  }, () => assert.fail('old run finished'))
+  assert.deepEqual(rows, ['completed'])
+  assert.equal(owner.cancel(), true)
+  assert.deepEqual(rows, ['completed'])
+  rows = []
+  const current = owner.run(async signal => {
+    const row = await next.promise
+    if (!signal.aborted) rows.push(row)
+  }, () => {})
+  second.resolve('late')
+  await first
+  assert.deepEqual(rows, [])
+  next.resolve('new')
+  await current
+  assert.deepEqual(rows, ['new'])
+})

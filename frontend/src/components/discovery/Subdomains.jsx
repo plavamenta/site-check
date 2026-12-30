@@ -155,7 +155,7 @@ function Subdomains({ domain, marked = [], onMark }) {
     checkedAt: lastAnalysisTime(checked.map(item => item.verified_at || item.checked_at)),
     detail: checked.length ? checked.length + ' checked · ' + resolvedCount + ' resolved' + (unverified ? ' · ' + unverified + ' not checked' : '') : null
   })
-  useAnalysisCheck('discovery', 'wildcard', wildcard.report, { loading: wildcard.loading, error: wildcard.error })
+  useAnalysisCheck('discovery', 'wildcard', wildcard.report, { loading: wildcard.loading, error: wildcard.error, failure: wildcard.failure })
   const cnameSummary = summarizeStoredReports(cnameReports, checkable.length)
   useAnalysisCheck('discovery', 'cname', null, { ...cnameSummary, ...(busy && !['all', 'page', 'export'].includes(busy) ? { status: 'checking' } : {}), detail: cnameSummary.detail || (cnameCount ? cnameCount + ' inspected' : null) })
 

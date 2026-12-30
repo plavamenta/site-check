@@ -102,12 +102,20 @@ short-lived report reuse, and an explicit refresh invalidates it before
 fetching. Neither removes historical evidence from the journal. The backend
 observes ASGI disconnects, abandons queued work and terminates active analysis
 subprocesses; cache lookups share work while an interested caller remains.
-Server-header checks and reputation lookups have one active request per
-panel/provider. Unmounting a panel or changing its domain cancels pending
-work; switching between persistent tabs does not. Changing the server target
-cancels the header check, and withdrawing reputation consent
-cancels its pending lookups. A retired request cannot publish panel state or
-clear a newer request's loading indicator. AbuseIPDB cancellation also stops
-waiting for address discovery, without cancelling a shared DNS lookup.
+Manual single-operation analyses use a shared request owner for loading,
+duplicate prevention, cancellation and cleanup. This covers header and CORS
+checks, client HTML and resource analysis, script collection, DNS and
+certificate history, DNS security and comparison, wildcard/CNAME checks,
+cloud storage, IP privacy, BGP and reputation lookups. Unmounting a panel
+or changing its request scope cancels pending work; switching between
+persistent tabs does not. Editing a web target cancels the corresponding
+analysis, and withdrawing reputation consent cancels its pending lookups.
+Explicitly cancelled CORS comparisons retain completed observations. A
+retired request cannot publish panel state or clear a newer request's loading
+indicator. AbuseIPDB cancellation stops waiting for address discovery without
+cancelling a shared DNS lookup. Automatic paginated discovery and
+multi-target inventory batches manage their own request lifecycle.
+Coverage snapshots use the same status classifier and retain typed provider
+failures separately from the display message and report metadata.
 See [request lifecycle](architecture.md#backend-structure-and-lifecycle).
 There is no universal end-to-end backend hard deadline or rate limiter.

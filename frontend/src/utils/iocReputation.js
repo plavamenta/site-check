@@ -23,7 +23,7 @@ export function resultKey(indicatorId, provider) {
 
 export function reputationCoverage(results, busy = false) {
   const rows = Object.values(results).map(entry => ({
-    status: reportStatus(entry.report, { error: entry.error }),
+    status: reportStatus(entry.report, { error: entry.error, failure: entry.failure }),
     checkedAt: reportTime(entry.report)
   }))
   if (busy) rows.push({ status: 'checking' })
@@ -38,13 +38,13 @@ export function resultMatches(report, snapshotId, candidate, provider) {
 }
 
 export function reputationExportRows(results) {
-  return Object.values(results).map(({ candidate, provider, report, error }) => ({
+  return Object.values(results).map(({ candidate, provider, report, error, failure }) => ({
     indicator: candidate.value,
     type: candidate.type,
     provider,
     origin: candidate.origin,
     hash_bases: candidate.hash_bases?.join(', ') ?? '',
-    status: reportStatus(report, { error }),
+    status: reportStatus(report, { error, failure }),
     metrics: JSON.stringify(report?.metrics ?? {}),
     event_at: report?.event_at ?? '',
     event_label: report?.event_label ?? '',
