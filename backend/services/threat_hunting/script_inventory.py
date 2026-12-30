@@ -147,6 +147,9 @@ class Collector:
             current = target
         raise ContentUnavailable("Redirect limit reached")
 
+    def body_metadata(self, body):
+        return metadata(body, "response_bytes", deadline=self.deadline, cache=self.analysis_by_hash)
+
     def external(self, parsed, page_origin):
         if origin_key(parsed) != page_origin and not self.include_third_party:
             return {"status": "skipped", "reason": "Cross-origin collection not enabled"}
@@ -173,15 +176,15 @@ class Collector:
             )
             if status != 200 or body is None:
                 result = {"status": "blocked" if status in (401, 403, 407, 451) else "unavailable",
-                          "reason": f"Script unavailable (HTTP {status})"}
+                          "reason": f"Script unavailable (HTTP {status})", "http_status": status}
             else:
                 self.bytes_collected += len(body)
                 if truncated:
-                    result = {"status": "truncated", "reason": "Script size limit reached"}
+                    result = {"status": "truncated", "reason": "Script size limit reached", "http_status": status}
                 else:
                     result = {"status": "collected", "reason": None,
-                              "final_url": display_reference(urlsplit(final)),
-                              **metadata(body, "response_bytes", deadline=self.deadline, cache=self.analysis_by_hash)}
+                              "final_url": display_reference(urlsplit(final)), "http_status": status,
+                              **self.body_metadata(body)}
         except DestinationBlocked:
             result = {"status": "blocked", "reason": "Destination blocked by public IP or redirect policy"}
         except ssl.SSLError:

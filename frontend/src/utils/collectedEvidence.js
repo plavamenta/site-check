@@ -97,6 +97,7 @@ export function rememberCollectedResponse(requestPath, raw, requestEpoch) {
         if (url.searchParams.get('search')) qualifiers.push('Search-filtered page')
       }
       if (url.searchParams.has('resolver')) qualifiers.push('Resolver: ' + safeEvidence(url.searchParams.get('resolver')))
+      if (url.pathname.startsWith('/api/client-side/resources/')) qualifiers.push(url.searchParams.get('include_third_party') === 'true' ? 'Cross-origin enabled' : 'Same-origin', url.searchParams.get('lookup_advisories') === 'true' ? 'OSV requested' : 'OSV not requested')
       if (url.pathname.startsWith('/api/threat-hunting/scripts/')) qualifiers.push(url.searchParams.get('include_third_party') === 'true' ? 'Cross-origin enabled' : 'Same-origin')
       return { ...row, base_key: row.key, key: row.key + ':call-' + call,
         target, provider_target: row.target, observation: call,

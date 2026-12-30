@@ -21,7 +21,7 @@ export const CHECK_ALL_PLANS = {
     ['preflight', 'OPTIONS / preflight'], ['preload', 'HSTS preload'],
     ['documents', 'Public web documents'], ['tls', 'TLS capabilities']
   ],
-  'client-side': [['html', 'Static HTML analysis']],
+  'client-side': [['html', 'Static HTML analysis'], ['resource-intelligence', 'Resource integrity & monitoring']],
   'threat-hunting': [['inventory', 'Static script collection, AST, obfuscation, YARA, findings and IOC extraction']]
 }
 

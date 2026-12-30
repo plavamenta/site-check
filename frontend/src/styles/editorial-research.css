@@ -50,3 +50,42 @@
 .research-panel .research-mark { white-space:nowrap; }
 .research-scroll-hint { display:none; }
 @media(max-width:1000px) { .research-scroll-hint { display:inline; } }
+
+/* Timeline filters must override domain accent button defaults. */
+.editorial-dashboard .general-info #domain-timeline .research-timeline-metrics {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 178px), 1fr));
+  gap: 8px;
+}
+.editorial-dashboard .general-info #domain-timeline .research-timeline-metrics > button {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  color: #eeebe4;
+  background: #191b22;
+  padding: 6px 10px !important;
+  min-height: 40px;
+  height: auto;
+  gap: 8px;
+  border: 1px solid #565a67;
+  border-top: 2px solid #84b8ed !important;
+  box-shadow: none;
+  text-align: left;
+  white-space: normal;
+}
+.editorial-dashboard .general-info #domain-timeline .research-timeline-metrics > button span {
+  color: #eeebe4;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.editorial-dashboard .general-info #domain-timeline .research-timeline-metrics > button strong {
+  color: #84b8ed;
+  font-size: 18px;
+  line-height: 1.2;
+  flex-shrink: 0;
+}
+.editorial-dashboard .general-info #domain-timeline .research-timeline-metrics > button[aria-pressed="true"] {
+  background: #272c35;
+  border-color: #66d9c7;
+  border-top-color: #66d9c7 !important;
+}

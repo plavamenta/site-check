@@ -3,7 +3,7 @@ const list = value => Array.isArray(value) ? value : []
 // Compare only recorded URLs, not script execution, redirects of resources,
 // nonce/hash content, or browser behavior.
 export function collectedClientPage(snapshot, target, finalURL) {
-  const rows = snapshot.results.filter(row => row.tab === 'client-side' && row.target === target)
+  const rows = snapshot.results.filter(row => row.tab === 'client-side' && row.base_key !== 'client-side:resource-intelligence' && row.target === target)
   if (!rows.length) return null
   const last = Math.max(...rows.map(row => row.observation))
   const latest = rows.filter(row => row.observation === last)
@@ -38,6 +38,7 @@ export function clientResources(report) {
 }
 
 function compareSource(source, resource, page) {
+  if (typeof source !== 'string') return 'unknown'
   const value = source.toLowerCase()
   if (value === "'none'") return 'no match'
   if (value === "'self'") {
@@ -55,7 +56,7 @@ function compareSource(source, resource, page) {
   }
   // Path-specific CSP expressions, port wildcards and unrecognized syntax
   // cannot be evaluated confidently from redacted static references.
-  const host = value.match(/^(?:(https?|wss?):\/\/)?(\*\.)?([a-z0-9.-]+)(?::(\d+))?$/)
+  const host = value.match(/^(?:(https?|wss?):\/\/)?(\*\.)?([a-z0-9.-]+)(?::(\d+))?\/?$/)
   if (!host) return 'unknown'
   const wanted = host[3]
   if (host[2] ? !resource.hostname.endsWith('.' + wanted) : resource.hostname !== wanted) return 'no match'
@@ -72,11 +73,12 @@ export function comparePolicy(group, resource, pageURL) {
   const policies = list(group.policies)
   if (!policies.length) return 'Indeterminate'
   const outcomes = policies.map(policy => {
-    const directive = list(policy.directives).find(row => row.directive === resource.directive)
+    const directive = list(policy?.directives).find(row => row?.directive === resource.directive)
     if (!directive) return 'unknown'
     if (directive.state === 'not_restricted') return 'unrestricted'
     if (directive.state === 'deny_all') return 'no match'
     const sources = list(directive.sources)
+    if (!sources.length) return 'unknown'
     if (resource.directive.startsWith('script-') && sources.some(s => /nonce|hash|strict-dynamic/i.test(s))) return 'unknown'
     const matches = sources.map(source => compareSource(source, url, page))
     if (matches.includes('match')) return 'match'
@@ -101,4 +103,12 @@ export function correlateCSP(server, client) {
     enforced: comparePolicy(groups.find(g => g.mode === 'enforce'), resource, client.page_url),
     reportOnly: comparePolicy(groups.find(g => g.mode === 'report_only'), resource, client.page_url)
   }))
+}
+
+export function collectedServerPage(snapshot, target, finalURL) {
+  const latest = snapshot.results.filter(row => row.base_key === 'server-side:headers' && row.target === target)
+    .sort((a, b) => b.observation - a.observation)[0]
+  if (!latest || latest.provider_status !== 'ok' || latest.data?.url !== finalURL ||
+      !Array.isArray(latest.data?.security_headers)) return null
+  return { ...latest.data, status: 'ok', checked_at: latest.checked_at }
 }

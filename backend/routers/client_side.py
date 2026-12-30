@@ -1,5 +1,5 @@
 from schemas.api import API_ERROR_RESPONSES, ReportResponse
-from services.common.api_result import wrap
+from services.common.api_result import wrap, response
 from fastapi import APIRouter, HTTPException
 
 from services.client_side.page_analysis import (
@@ -8,9 +8,24 @@ from services.client_side.page_analysis import (
 )
 from services.discovery.content_discovery import ContentUnavailable
 from validators import validate_domain
+from services.client_side.resource_analysis import get_resource_analysis, SOURCE as RESOURCE_SOURCE
 
 
 router = APIRouter(responses=API_ERROR_RESPONSES, prefix="/api/client-side")
+
+
+@router.get("/resources/{domain}", response_model=ReportResponse)
+def resource_analysis(domain: str, path: str = "/", scheme: str = "https",
+                      include_third_party: bool = False, lookup_advisories: bool = False,
+                      refresh: bool = False):
+    hostname = validate_domain(domain)
+    try:
+        target = validate_page_target(hostname, path, scheme)
+    except (ValueError, ContentUnavailable) as error:
+        raise HTTPException(400, "Invalid or unsupported page target") from error
+    report = get_resource_analysis(hostname, path, scheme, include_third_party, lookup_advisories, refresh)
+    return response(target, RESOURCE_SOURCE, report, report["status"], warnings=report["warnings"],
+                    message=report["error"], checked_at=report["checked_at"], cached=report.get("cached"))
 
 
 @router.get("/{domain}", response_model=ReportResponse)

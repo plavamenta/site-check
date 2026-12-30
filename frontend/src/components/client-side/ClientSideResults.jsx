@@ -266,7 +266,7 @@ function ScriptsPanel({ report }) {
         emptyMessage="No script tags found in the analyzed HTML."
       />
       <p className="data-source">
-        SRI indicates attribute presence only. Script content and integrity hashes are not fetched or verified.
+        This static table shows SRI declarations. Run Resource Integrity & Monitoring below to verify the declared hashes against collected script bytes.
       </p>
     </Panel>
   )
