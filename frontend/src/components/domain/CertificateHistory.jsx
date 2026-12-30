@@ -1,7 +1,4 @@
-import { useCheckAllStep } from '../../hooks/useCheckAll'
-import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import { useState } from 'react'
-import { useDomainHistory } from '../../hooks/useDomainHistory'
 import { certificateValidity } from '../../utils/expiration'
 import { filterHistory } from '../../utils/history'
 import { formatDateOnly, formatDateTime } from '../../utils/formatters'
@@ -16,11 +13,8 @@ const VALIDITY = {
   unknown: ['Validity unknown', 'unknown']
 }
 
-export default function CertificateHistory({ domain }) {
-  const state = useDomainHistory(domain, 'certificate-history', 'certificates')
+export default function CertificateHistory({ domain, state }) {
   const { report, receivedAt } = state
-  useCheckAllStep('ct', () => state.lookup(), { busy: state.pending })
-  useAnalysisCheck('general', 'ct', report, { loading: state.pending, error: state.error })
   const [query, setQuery] = useState('')
   const [validity, setValidity] = useState('all')
   const [page, setPage] = useState(1)

@@ -558,3 +558,9 @@ The GitHub Actions CI workflow runs backend dependency checks and pytest, and fr
 - Extend Script Threat Hunting with validated YARA signatures and ML classification.
 - Add centralized rate limiting and operational safeguards before any public deployment.
 
+
+### Infrastructure timeline and discovery research
+
+Domain Intelligence includes an **Infrastructure Change Timeline**. Load the existing DNS and CT reports to see earliest returned observations of IP addresses and issuers (exact hostname only). Save the current domain result to compare up to ten browser-local observations over time, including complete DNS address sets, MX/NS/CNAME, hosting/ASN sets and deployed-certificate issuer sets when comparable evidence is available. Observation dates are not exact change or migration dates.
+
+**Infrastructure Graph & Snapshot History** in Infrastructure Discovery renders scope membership and collected DNS/CNAME/IP/provider/ASN evidence. It starts with the loaded discovery page plus collected evidence. Save a complete retained Subfinder result before refreshing to compare up to five snapshots per scope; saving pages uses the existing snapshot ID and never runs a new discovery. “Not seen in later result” does not establish DNS deletion. The graph is paginated, its host roles are naming heuristics, and CT-only means recognized CT-only provenance without DNS verification. Marks and named filters are stored in the current browser per scope. Local browser storage can be cleared or may reach its quota; deleting a saved snapshot does not alter backend evidence.

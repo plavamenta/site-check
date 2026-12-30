@@ -10,6 +10,8 @@ const LABELS = {
   dev: 'Development', development: 'Development',
   stage: 'Staging', staging: 'Staging',
   admin: 'Admin', vpn: 'VPN',
+  mail: 'Mail', smtp: 'Mail', imap: 'Mail', pop: 'Mail', pop3: 'Mail', mx: 'Mail', webmail: 'Mail', autodiscover: 'Mail',
+  api: 'API',
   test: 'Testing', testing: 'Testing', qa: 'Testing', uat: 'Testing',
   internal: 'Internal'
 }
@@ -33,7 +35,7 @@ export function getHostnameLabels(hostname, domain) {
   const name = normalizeHostname(hostname)
   const scope = normalizeHostname(domain)
   if (!inScope(name, scope) || name === scope) return []
-  const tokens = name.slice(0, -(scope.length + 1)).split(/[.-]+/)
+  const tokens = name.slice(0, -(scope.length + 1)).split(/[.-]+/).map(token => token.replace(/\d+$/, ''))
   return [...new Set(tokens.filter(token => Object.hasOwn(LABELS, token))
     .map(token => LABELS[token]))]
 }

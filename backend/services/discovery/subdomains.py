@@ -23,6 +23,7 @@ SOURCE_PATTERN = re.compile(r"[a-z0-9_-]{1,64}")
 INTERESTING_LABELS = frozenset({
     "dev", "development", "stage", "staging", "admin", "vpn", "test",
     "testing", "qa", "uat", "internal",
+    "mail", "smtp", "imap", "pop", "pop3", "mx", "webmail", "autodiscover", "api",
 })
 
 
@@ -37,7 +38,7 @@ def is_dynamic_hostname(hostname, scope):
 
 def is_interesting_hostname(hostname, scope):
     return bool(INTERESTING_LABELS.intersection(
-        re.split(r"[.-]+", hostname[:-(len(scope) + 1)])
+        (re.sub(r"\d+$", "", token) for token in re.split(r"[.-]+", hostname[:-(len(scope) + 1)]))
     ))
 
 SUBFINDER_PATH = (

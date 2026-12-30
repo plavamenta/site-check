@@ -1,7 +1,4 @@
-import { useCheckAllStep } from '../../hooks/useCheckAll'
-import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import { useState } from 'react'
-import { useDomainHistory } from '../../hooks/useDomainHistory'
 import { currentDNSMatch, filterHistory } from '../../utils/history'
 import { formatDateTime } from '../../utils/formatters'
 import HistoryControls, { HistoryPagination } from './HistoryControls'
@@ -14,11 +11,8 @@ const MATCH = {
   unknown: ['Current status unknown', 'unknown']
 }
 
-export default function DNSHistory({ domain, domainData }) {
-  const state = useDomainHistory(domain, 'dns-history', 'resolutions')
+export default function DNSHistory({ domain, domainData, state }) {
   const { report } = state
-  useCheckAllStep('history', () => state.lookup(), { busy: state.pending })
-  useAnalysisCheck('general', 'history', report, { loading: state.pending, error: state.error })
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
   const rows = (report?.resolutions || []).map(row => ({

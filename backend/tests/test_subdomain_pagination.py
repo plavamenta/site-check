@@ -148,3 +148,9 @@ def test_snapshot_without_provider_results_is_no_data(client):
     }
     result = get_page(http)
     assert result["status"] == "no_data" and result["data"]["total_matching"] == 0
+
+
+def test_interesting_hostname_roles_include_numbered_labels():
+    for hostname in ("mail02", "vpn1", "api", "admin", "staging", "development"):
+        assert subdomains.is_interesting_hostname(f"{hostname}.{SCOPE}", SCOPE)
+    assert not subdomains.is_interesting_hostname(f"rapid.{SCOPE}", SCOPE)

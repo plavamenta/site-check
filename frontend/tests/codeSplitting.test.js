@@ -134,3 +134,20 @@ test('home and direct URLs for every lazy tab render with the existing dashboard
     await server.close()
   }
 })
+
+test('DNS comparison renders main-analysis source and per-family coverage without rendering API objects as React children', async () => {
+  const server = await createServer({ logLevel: 'silent', server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom' })
+  try {
+    const { default: DNSComparison } = await server.ssrLoadModule('/src/components/domain/DNSComparison.jsx')
+    const addressStatus = { ipv4: 'ok', ipv6: 'no_data' }
+    const html = await renderRoute(() => h(DNSComparison, { domain: 'example.com', resolutionSource: 'Multi-resolver', addressStatus }), '/')
+    assert.match(html, /Multi-resolver/)
+    assert.match(html, /IPv4 — .*Observed/)
+    assert.match(html, /IPv6 — .*No addresses observed/)
+    // Even an older caller passing the status map as resolutionSource cannot crash.
+    const legacy = await renderRoute(() => h(DNSComparison, { domain: 'example.com', resolutionSource: addressStatus }), '/')
+    assert.ok(legacy.includes('Compare DNS Resolvers'))
+  } finally {
+    await server.close()
+  }
+})

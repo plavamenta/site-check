@@ -7,7 +7,12 @@ import { apiRequest } from '../../api/client'
 
 import { useState } from 'react'
 
-function DNSComparison({ domain, resolutionSource }) {
+const ADDRESS_STATUS_LABELS = {
+  ok: 'Observed', no_data: 'No addresses observed', partial: 'Partial',
+  unavailable: 'Unavailable', blocked: 'Blocked', rate_limited: 'Rate limited', error: 'Failed'
+}
+
+function DNSComparison({ domain, resolutionSource, addressStatus }) {
 
   const [result, setResult] = useState(null)
   const [loading, setLoading] = useState(false)
@@ -182,13 +187,21 @@ function DNSComparison({ domain, resolutionSource }) {
 
       )}
 
-      {resolutionSource && (
+      {typeof resolutionSource === 'string' && resolutionSource && (
 
         <p className="data-source">
           DNS source used for main analysis:
           {' '}{resolutionSource}
         </p>
 
+      )}
+
+      {addressStatus && typeof addressStatus === 'object' && !Array.isArray(addressStatus) && (
+        <p className="data-source">
+          Main analysis address coverage:
+          {' '}IPv4 — {Object.hasOwn(ADDRESS_STATUS_LABELS, addressStatus.ipv4) ? ADDRESS_STATUS_LABELS[addressStatus.ipv4] : 'Unknown'}
+          {' · '}IPv6 — {Object.hasOwn(ADDRESS_STATUS_LABELS, addressStatus.ipv6) ? ADDRESS_STATUS_LABELS[addressStatus.ipv6] : 'Unknown'}
+        </p>
       )}
 
       <p className="data-source">

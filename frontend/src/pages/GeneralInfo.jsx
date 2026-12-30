@@ -17,11 +17,19 @@ import DNSSecurity from '../components/domain/DNSSecurity'
 import DomainPanel from '../components/domain/DomainPanel'
 import CertificateHistory from '../components/domain/CertificateHistory'
 import DNSHistory from '../components/domain/DNSHistory'
+import DomainTimeline from '../components/domain/DomainTimeline'
+import { useDomainHistory } from '../hooks/useDomainHistory'
 
 
 function GeneralWorkspace() {
   const { domain } = useParams()
   const { data, loading, error } = useDomainInfo()
+  const dnsHistory = useDomainHistory(domain, 'dns-history', 'resolutions')
+  const certificateHistory = useDomainHistory(domain, 'certificate-history', 'certificates')
+  useCheckAllStep('history', () => dnsHistory.lookup(), { busy: dnsHistory.pending })
+  useCheckAllStep('ct', () => certificateHistory.lookup(), { busy: certificateHistory.pending })
+  useAnalysisCheck('general', 'history', dnsHistory.report, { loading: dnsHistory.pending, error: dnsHistory.error })
+  useAnalysisCheck('general', 'ct', certificateHistory.report, { loading: certificateHistory.pending, error: certificateHistory.error })
   useCheckAllStep('base', null, { busy: loading, skipReason: error || (!loading && !data ? 'No domain data available' : null) })
 
   const registration = data?.registration
@@ -63,6 +71,10 @@ function GeneralWorkspace() {
           { label: 'Expiring / expired certificates', value: expiryEntries.some(item => item.days != null) ? expiring.length : null, tone: expiring.length ? 'sitecheck-warning' : 'sitecheck-info' }
         ]} findings={findings} />
 
+      <DomainPanel anchor="domain-timeline" title="Infrastructure Change Timeline" accent="#84B8ED" defaultExpanded>
+        <DomainTimeline key={domain} domain={domain} domainData={data} dnsState={dnsHistory} ctState={certificateHistory} />
+      </DomainPanel>
+
       <DomainRegistration
         registration={data?.registration}
         checkedAt={data?.api?.checked_at}
@@ -79,7 +91,7 @@ function GeneralWorkspace() {
       />
 
       <DomainPanel anchor="domain-ct" title="Certificate Transparency History" accent="#E8BB7D">
-        <CertificateHistory key={domain} domain={domain} />
+        <CertificateHistory key={domain} domain={domain} state={certificateHistory} />
       </DomainPanel>
 
       <DomainPanel anchor="domain-dns" title="DNS Records" accent="#91C995" nested>
@@ -90,11 +102,11 @@ function GeneralWorkspace() {
       </DomainPanel>
 
       <DomainPanel anchor="domain-dns-comparison" title="DNS Resolver Comparison" accent="#91C995">
-        <DNSComparison domain={domain} resolutionSource={data?.dns_address_status}/>
+        <DNSComparison domain={domain} resolutionSource={data?.resolution_source} addressStatus={data?.dns_address_status}/>
       </DomainPanel>
 
       <DomainPanel anchor="domain-history" title="Historical DNS Resolutions" accent="#84B8ED">
-        <DNSHistory key={domain} domain={domain} domainData={data} />
+        <DNSHistory key={domain} domain={domain} domainData={data} state={dnsHistory} />
       </DomainPanel>
 
       <DomainPanel anchor="domain-dns-security" title="DNS Security" accent="#F38C9B" nested>
