@@ -236,3 +236,17 @@
 .report-transfer-notice { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 5px 12px; border-left: 2px solid var(--ed-mint); margin: 0 0 14px; padding: 7px 12px; background: var(--ed-panel); color: var(--ed-muted); font-size: 12px; overflow-wrap: anywhere; }
 .report-transfer-notice details { width: 100%; }
 .report-transfer-notice summary { cursor: pointer; color: var(--ed-text); }
+
+/* Start state: useful actions instead of unpopulated security metrics. */
+.summary-start { margin-top: 24px; }
+.summary-start h2 { margin: 0 0 8px; }
+.summary-start p { color: var(--ed-muted); margin: 0 0 15px; }
+.summary-start-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px,100%), 1fr)); gap: 12px; }
+.summary-start-actions > a { text-decoration: none !important; display: flex; }
+.summary-start-card { flex: 1; display: grid; gap: 9px; align-content: start; background: var(--ed-bg); border: 1px solid var(--ed-inner); border-top: 2px solid var(--summary-accent); padding: 16px; color: var(--ed-text); }
+.summary-start-card strong { color: var(--summary-accent); }
+.summary-start-card span { color: var(--ed-muted); font-size: 13px; line-height: 1.5; }
+.summary-start-card:hover, .summary-start-actions > a:focus-visible .summary-start-card { border-color: var(--summary-accent); }
+.summary-coverage .summary-report-statuses { margin: 0 0 14px; font-size: 12px; color: var(--ed-muted); }
+.target-normalization-notice { color: var(--ed-text); background: var(--ed-bg); border-left: 3px solid #F9D66D; padding: 10px 12px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.target-normalization-notice strong { display: block; margin-top: 4px; }

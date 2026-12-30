@@ -1,5 +1,6 @@
 import { parseAnalysisTarget } from './analysisTarget.js'
 import { buildSecurityFindings } from './securityFindings.js'
+import { webSectionStatus } from './webSectionStatus.js'
 
 export const SUBDOMAIN_LIMITS = [15, 50, 100, 250, 500, 1000]
 export const DNS_CHECK_LIMITS = [15, 50, 100]
@@ -128,7 +129,7 @@ export function reportContext(domain, scope, targetURL, extra = {}) {
   if (target.hostname !== domain) throw new Error('Report URL must belong to the target hostname.')
   const url = new URL(target.targetURL)
   return { ...extra, subdomainLimit: validLimit(extra.subdomainLimit, SUBDOMAIN_LIMITS),
-    dnsCheckLimit: validLimit(extra.dnsCheckLimit, DNS_CHECK_LIMITS), domain, scope, targetURL: target.targetURL, query: new URLSearchParams({ path: url.pathname, scheme: url.protocol.slice(0, -1) }).toString() }
+    dnsCheckLimit: validLimit(extra.dnsCheckLimit, DNS_CHECK_LIMITS), domain, scope, targetURL: target.targetURL, omittedQuery: target.omittedQuery, omittedFragment: target.omittedFragment, query: new URLSearchParams({ path: url.pathname, scheme: url.protocol.slice(0, -1) }).toString() }
 }
 
 const sensitive = /^(raw.*|.*_raw|body|html|source_code|script_content|snippet|sample|matched_data|matched_string|match_data|content|cookie_value|set-cookie|authorization|password|token|api[_-]?key|snapshot_id|next_cursor|request_headers|response_headers|headers|nonce|secret)$/i
@@ -166,13 +167,9 @@ export function projectResult(item, raw, reused = false) {
   }
   if (item.tab === 'general' && item.id === 'registration' && usable(raw) && raw.registration?.error) status = 'unavailable'
   if (item.tab === 'general' && item.id === 'tls' && usable(raw) && !array(raw.endpoints).some(e => e.ssl?.certificate_present || e.ssl?.fingerprint_sha256 || e.ssl?.expiration_date)) status = 'unavailable'
-  const emptyClientFields = { forms: ['forms'], iframes: ['iframes'], websockets: ['websockets', 'websocket_references'],
-    tracking: ['tracking', 'tracking_services'], redirects: ['meta_refresh'] }
-  if (item.tab === 'client-side' && api.status === 'ok' && emptyClientFields[item.id]) {
-    const returned = emptyClientFields[item.id].filter(key => Array.isArray(raw[key]))
-    if (returned.length && returned.every(key => raw[key].length === 0)) status = 'no_data'
+  if (item.tab === 'client-side' || item.tab === 'server-side') {
+    status = webSectionStatus(item.tab, item.id, raw)
   }
-  if (item.tab === 'server-side' && item.id === 'headers' && usable(raw) && raw.status !== 'ok') status = 'partial'
   if (['ok', 'partial'].includes(api.status) && !Object.values(data || {}).some(value => value !== undefined && value !== null)) {
     status = 'unavailable'
     warnings.push('The selected fields were not returned.')

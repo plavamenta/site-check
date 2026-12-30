@@ -7,7 +7,7 @@ import { useReportRun } from '../hooks/useReportRun'
 import { ANALYSIS_TABS } from '../utils/workspaceSections'
 import { summarizeChecks, tabCoverage, lastAnalysisTime } from '../utils/analysisStatus'
 import { TAB_ACCENTS } from '../utils/overviewAccents'
-import { getInitialTargetURL } from '../utils/analysisTarget'
+import { getInitialTargetURL, omittedURLNotice } from '../utils/analysisTarget'
 import { formatDateTime } from '../utils/formatters'
 import WorkspaceWindow from '../components/shared/WorkspaceWindow'
 import { AllAnalysisStatus, AnalysisLink } from '../components/shared/AnalysisStatus'
@@ -53,34 +53,40 @@ export default function InvestigationSummary() {
       <div className="workspace-heading-row summary-heading"><div><h1>{domain}</h1><p className="summary-target">{getInitialTargetURL(domain, state?.initialTargetURL)}</p></div>
         <StatusMark status={coverage.status}/></div>
       <div className="summary-target-meta"><span>Registered domain <strong>{registeredDomain || '—'}</strong></span><span>Investigation scope <strong>{scope}</strong></span><span>Last analysis <strong>{formatDateTime(latest, { utc: true, compact: true, fallback: '—' })}</strong></span></div>
+      {omittedURLNotice(state || {}) && <p className="target-normalization-notice" role="status">{omittedURLNotice(state || {})}</p>}
+      {!coverage.attempted ? <div className="summary-start">
+        <h2>Start your investigation</h2>
+        <p>Choose where to begin. Opening this workspace does not run all analyses automatically.</p>
+        <div className="summary-start-actions">
+          <AnalysisLink domain={domain} tab="general"><div className="summary-start-card" style={{ '--summary-accent': TAB_ACCENTS.general }}>
+            <strong>Start with Domain Intelligence</strong>
+            <span>Identify the domain, registration, DNS records and TLS certificates.</span>
+          </div></AnalysisLink>
+          <AnalysisLink domain={domain} tab="report"><div className="summary-start-card" style={{ '--summary-accent': TAB_ACCENTS['server-side'] }}>
+            <strong>Choose analyses in Report Builder</strong>
+            <span>Use a Quick Security Assessment template or select the sections you need.</span>
+          </div></AnalysisLink>
+        </div>
+      </div> : <>
       <div className="summary-metrics">{metrics.map(([label, value, tab], index) => <AnalysisLink key={label} domain={domain} tab={tab}>
         <div style={{ '--summary-accent': TAB_ACCENTS[['discovery', 'server-side', 'general', 'reputation'][index]] || '#b2a0e8' }} className="summary-metric"><span>{label}</span><strong>{value ?? '—'}</strong></div>
       </AnalysisLink>)}</div>
-      <div className="summary-coverage"><div className="workspace-heading-row"><h3>Analysis coverage</h3><span>{coverage.observed} / {rows.length} completed</span></div>
-        <progress max={rows.length || 1} value={coverage.observed} aria-label="Analysis coverage"/>
-        <div className="summary-section-grid">
-          {sections.map(s => {
-            const summary = summarizeChecks(s.rows)
-            return <AnalysisLink key={s.to} domain={domain} tab={s.rows.some(r => r.reportKey) && !s.rows.some(r => !r.reportKey && !['not_checked','not_available'].includes(r.status)) ? 'report' : s.to}><div className="summary-section" style={{ '--summary-accent': TAB_ACCENTS[s.to] || '#b2a0e8' }}>
-              <strong>{s.label}</strong><StatusMark status={summary.status}/><small>{summary.observed}/{s.rows.filter(row => row.status !== 'not_available').length} completed</small>
-            </div></AnalysisLink>
-          })}
-        </div>
+      <div className="summary-coverage">
+        <div className="workspace-heading-row"><h3>Analysis coverage</h3><span>{coverage.observed} / {coverage.total} sections completed</span></div>
+        <progress max={coverage.total || 1} value={coverage.observed} aria-label="Analysis coverage"/>
+        <div className="summary-report-statuses"><span>{coverage.pending} running</span><span>{coverage.incomplete} incomplete / failed</span><span>{coverage.unchecked} not started</span></div>
+        <AllAnalysisStatus domain={domain} registered={merged}/>
+        <p className="data-source">Sections can share a single API request. Optional checks may remain unstarted. Cached is an additional label; partial or failed checks are not completed. Coverage is not a security verdict.</p>
       </div>
-      {coverage.attempted ? <p className="data-source">Coverage describes collected observations, not a security verdict. Optional checks may remain unstarted.</p>
-        : <p className="data-source">No analyses started. Open an analysis section or use Generate Report to choose checks.</p>}
+      </>}
     </WorkspaceWindow>
-    <WorkspaceWindow label="KEY_FINDINGS">
+    {coverage.attempted && <WorkspaceWindow label="KEY_FINDINGS">
       <div className="workspace-heading-row"><h2>Key findings</h2>{findings.length > 0 && <span className="data-source">{Math.min(10, findings.length)} of {findings.length}</span>}</div>
       {findings.length ? <div className="sitecheck-compact-table"><table><thead><tr><th>Severity</th><th>Finding</th><th>Evidence / target</th><th>Section</th></tr></thead><tbody>
         {findings.slice(0, 10).map((f, index) => <tr key={index}><td><span className={'sitecheck-pill sitecheck-' + (['critical','high','warning','info'].includes(String(f.severity).toLowerCase()) ? String(f.severity).toLowerCase() : 'warning')}>{f.severity}</span></td>
           <td><AnalysisLink domain={domain} tab={f.tab} panel={f.panel}>{f.title}</AnalysisLink></td><td>{f.detail || f.evidence || '—'}<small className="data-source">{f.target}</small></td><td>{f.section}</td></tr>)}
-      </tbody></table></div> : <p className="workspace-empty">{coverage.attempted ? 'No key findings in collected observations. This does not establish safety.' : 'Run an analysis to collect findings.'}</p>}
-    </WorkspaceWindow>
-    <WorkspaceWindow label="ANALYSIS_STATUS">
-      <h2>Analysis Status</h2><AllAnalysisStatus domain={domain} registered={merged}/>
-      <p className="data-source">Cached is an additional label; partial, blocked and unavailable are not completed checks.</p>
-    </WorkspaceWindow>
+      </tbody></table></div> : <p className="workspace-empty">{coverage.observed ? 'No key findings in collected observations. This does not establish safety.' : 'No completed observations yet. Review the analysis coverage.'}</p>}
+    </WorkspaceWindow>}
     {report && <WorkspaceWindow label="LATEST_REPORT">
       <div className="workspace-heading-row"><h2>Latest generated report</h2><AnalysisLink domain={domain} tab="report">Open report</AnalysisLink></div>
       <p>{report.results.length} selected sections · {report.target_url} · {report.investigation_scope}</p>

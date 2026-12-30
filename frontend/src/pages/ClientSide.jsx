@@ -2,7 +2,7 @@ import StatusMark from '../components/shared/StatusMark'
 import { reportStatus } from '../utils/analysisStatus'
 import CheckAllProvider from '../context/CheckAllProvider'
 import { useCheckAll, useCheckAllStep } from '../hooks/useCheckAll'
-import { useAnalysisCheck } from '../hooks/useAnalysisStatus'
+import { useWebSectionCheck } from '../hooks/useAnalysisStatus'
 import AnalysisState from '../components/shared/AnalysisState'
 import { useParams } from 'react-router'
 import { useClientSideAnalysis, normalizeClientHostname } from '../hooks/useClientSideAnalysis'
@@ -61,7 +61,14 @@ function ClientSideDashboard({ domain }) {
 
   const batch = useCheckAll()
   useCheckAllStep('html', () => analyzePage(), { busy: loading })
-  useAnalysisCheck('client-side', 'html', report, { loading, error })
+  useWebSectionCheck('client-side', 'html', report, { loading, error })
+  useWebSectionCheck('client-side', 'dependencies', report, { loading, error })
+  useWebSectionCheck('client-side', 'resources', report, { loading, error })
+  useWebSectionCheck('client-side', 'forms', report, { loading, error })
+  useWebSectionCheck('client-side', 'iframes', report, { loading, error })
+  useWebSectionCheck('client-side', 'websockets', report, { loading, error })
+  useWebSectionCheck('client-side', 'tracking', report, { loading, error })
+  useWebSectionCheck('client-side', 'redirects', report, { loading, error })
   return (
     <div className="client-side-page">
 

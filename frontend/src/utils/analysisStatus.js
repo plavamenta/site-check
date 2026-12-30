@@ -32,11 +32,22 @@ export const CHECKS = {
     ['threatfox', 'ThreatFox domain', 'rep-threatfox'], ['threatfox-ip', 'ThreatFox IP', 'rep-threatfox']
   ],
   'server-side': [
-    ['headers', 'Headers & cookies', 'web-panel-headers'], ['redirects', 'Redirects', 'web-panel-redirects'], ['cors', 'GET CORS', 'web-panel-cors'],
+    ['headers', 'Security headers, cookies & CSP', 'web-panel-headers'], ['redirects', 'HTTPS & redirects', 'web-panel-redirects'],
+    ['policies', 'Cache & cross-origin policies', 'web-panel-policies'], ['information', 'Information disclosure & HTTP protocols', 'web-panel-information'],
+    ['cors', 'GET CORS', 'web-panel-cors'],
     ['preflight', 'OPTIONS / preflight', 'web-panel-cors'], ['preload', 'HSTS preload', 'web-panel-protocols'],
     ['documents', 'Public web documents', 'web-panel-documents'], ['tls', 'TLS capabilities', 'web-panel-tls']
   ],
-  'client-side': [['html', 'Static HTML analysis', 'client-results']],
+  'client-side': [
+    ['html', 'Scripts, inline events & SRI', 'client-scripts'],
+    ['dependencies', 'Third-party dependencies & library hints', 'client-dependencies'],
+    ['resources', 'External resources & mixed content', 'client-hosts'],
+    ['forms', 'Forms & external actions', 'client-forms'],
+    ['iframes', 'External iframes', 'client-iframes'],
+    ['websockets', 'WebSocket references', 'client-websockets'],
+    ['tracking', 'Tracking & analytics', 'client-tracking'],
+    ['redirects', 'Client-side redirects', 'client-redirects']
+  ],
   'threat-hunting': [['inventory', 'Script collection', 'script-inventory'],
     ['local-network', 'Local network references', 'local-network-references'],
     ['static-analysis', 'JavaScript AST analysis', 'javascript-ast-analysis'],
@@ -80,6 +91,7 @@ export function reportTime(report) {
 }
 
 export function summarizeChecks(rows) {
+  const total = rows.filter(row => row.status !== 'not_available').length
   const observed = rows.filter(row => USABLE.has(row.status)).length
   const incomplete = rows.filter(row => row.status === 'partial' || FAILED.has(row.status)).length
   const pending = rows.filter(row => row.status === 'checking').length
@@ -91,9 +103,9 @@ export function summarizeChecks(rows) {
   else if (incomplete) {
     const failures = rows.filter(row => FAILED.has(row.status))
     status = failures.every(row => row.status === failures[0].status) ? failures[0].status : 'error'
-  } else if (observed) status = rows.some(row => row.status === 'observed') ? 'observed' : 'no_data'
+  } else if (observed) status = unchecked ? 'partial' : rows.some(row => row.status === 'observed') ? 'observed' : 'no_data'
   else if (rows.length && rows.every(row => row.status === 'not_available')) status = 'not_available'
-  return { status, attempted, observed, incomplete, pending, unchecked,
+  return { status, attempted, total, observed, incomplete, pending, unchecked,
     lastChecked: lastAnalysisTime(rows.map(row => row.checkedAt)) }
 }
 
@@ -102,6 +114,23 @@ export function tabCoverage(tab, registered = {}) {
     id, label, panel, status: tab === 'threat-hunting' && !['inventory', 'local-network', 'static-analysis', 'obfuscation', 'yara', 'threat-findings', 'ioc-extraction', 'ioc-reputation'].includes(id) ? 'not_available' : 'not_checked',
     ...registered[id]
   }))
+}
+
+// Physical panels may share one analytical section. They do not add to the
+// coverage denominator or trigger additional requests.
+const PANEL_ALIASES = {
+  'web-panel-cookies': 'web-panel-headers',
+  'web-panel-blocked-headers': 'web-panel-headers',
+  'client-handlers': 'client-scripts',
+  'client-libraries': 'client-dependencies',
+  'client-mixed': 'client-hosts'
+}
+export function panelCoverage(anchor, checks) {
+  if (!anchor) return []
+  if (anchor === 'web-panel-overview') return tabCoverage('server-side', checks['server-side'])
+  if (anchor === 'client-results') return tabCoverage('client-side', checks['client-side'])
+  const panel = PANEL_ALIASES[anchor] || anchor
+  return Object.keys(CHECKS).flatMap(tab => tabCoverage(tab, checks[tab]).filter(row => row.panel === panel))
 }
 
 // Stored enrichment entries can include provider failures as well as observations.

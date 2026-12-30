@@ -8,7 +8,7 @@ test('unchecked overview has no severity totals or exportable observations', () 
   assert.equal(state.attempted, false)
   assert.equal(state.available, false)
   assert.deepEqual(state.counts, { critical: null, high: null, warning: null, info: null })
-  assert.ok(state.coverage.every(item => item.status === 'Not checked'))
+  assert.ok(state.coverage.every(item => item.status === 'Not started'))
 })
 
 test('failed checks without evidence do not produce reassuring zeroes', () => {
@@ -91,8 +91,8 @@ test('preflight and optional response policy observations are scoped, exportable
   ] } }
   const state = securityOverviewState(result, supplemental)
   assert.equal(state.findings.length, 0)
-  assert.equal(state.coverage.find(row => row.name === 'OPTIONS / preflight').status, 'Observed')
-  assert.equal(state.coverage.find(row => row.name === 'Cache & cross-origin policies').status, 'Observed')
+  assert.equal(state.coverage.find(row => row.name === 'OPTIONS / preflight').status, 'Completed')
+  assert.equal(state.coverage.find(row => row.name === 'Cache & cross-origin policies').status, 'Completed')
   const exported = buildServerExport('example.com', result, supplemental, state.findings, state.coverage)
   assert.equal(exported.json.reports.preflight.probes[0].decision, 'sample_allowed')
   assert.ok(!JSON.stringify(exported).includes('secret-value'))
@@ -107,7 +107,7 @@ test('403 response header observations do not turn into original-page findings o
   }
   const state = securityOverviewState(report)
   assert.equal(state.findings.length, 0)
-  assert.equal(state.coverage.find(row => row.panel === 'headers').status, 'Incomplete')
+  assert.equal(state.coverage.find(row => row.panel === 'headers').status, 'Unavailable')
   const output = buildServerExport('example.com', report, {}, state.findings, state.coverage)
   assert.ok(!JSON.stringify(output).includes('default-src *'))
 })

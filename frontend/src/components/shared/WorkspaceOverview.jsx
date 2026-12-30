@@ -54,7 +54,7 @@ export default function WorkspaceOverview({ tab, title, metrics = [], findings: 
         : !state.attempted ? 'Run a check to collect observations.'
         : state.status === 'partial' ? 'Analysis is incomplete. Review coverage below.' : state.observed ? (noFindingsMessage || 'No additional findings in the collected checks. This does not establish safety.')
         : 'No usable results yet. Review incomplete checks.'}</AnalysisState>}
-    <h4>Analysis coverage <small className="data-source">{state.observed} / {state.coverage.length} checks completed</small></h4>
+    <h4>Analysis coverage <small className="data-source">{state.observed} / {state.total} sections completed</small></h4>
     <div className="sitecheck-coverage workspace-coverage">
       {state.coverage.map(row => {
         const content = <><strong>{row.label}</strong><StatusMark status={row.status} cached={row.cached} />
