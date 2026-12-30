@@ -7,7 +7,7 @@ import { buildCollectedHostInventory } from '../utils/hostInventory'
 import { reportStatus } from '../utils/analysisStatus'
 import APIOutcomeNotice from '../components/shared/APIOutcomeNotice'
 import ErrorNotice from '../components/shared/ErrorNotice'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useContext } from 'react'
 import { useNetworkInventory } from '../hooks/useNetworkInventory'
 import InvestigationScope from '../components/shared/InvestigationScope'
 
@@ -17,6 +17,10 @@ import DomainPanel from '../components/domain/DomainPanel'
 import { useTransferredResponse } from '../hooks/useReportTransfer'
 import { getDiscovery } from '../api/discovery'
 import CloudStorage from '../components/discovery/CloudStorage'
+import InfrastructureGraph from '../components/discovery/InfrastructureGraph'
+import { useLocalResearch } from '../hooks/useLocalResearch'
+import { cleanDiscoveryResearch } from '../utils/discoveryResearch'
+import { DomainInfoContext } from '../hooks/useDomainInfo'
 
 
 function DiscoveryWorkspace({ domain }) {
@@ -55,7 +59,14 @@ function DiscoveryWorkspace({ domain }) {
   const addresses = current?.data?.public_addresses || []
   useCheckAllStep('addresses', null, { busy: loading, skipReason: current?.error })
   useCheckAllStep('reverse', null, { enabled: Boolean(current?.error), skipReason: 'No successful public IP lookup' })
-  const { discovery, manualHostnames, verification, cnameReports, discoverySources } = useNetworkInventory()
+  const inventory = useNetworkInventory()
+  const { discovery, manualHostnames, verification, cnameReports, discoverySources } = inventory
+  const domainInfo = useContext(DomainInfoContext)
+  const research = useLocalResearch('discovery', domain, { snapshots: [], marked: [], filters: [] }, data => cleanDiscoveryResearch(data, domain))
+  function toggleMark(hostname) {
+    research.save(previous => ({ ...previous, marked: previous.marked.includes(hostname)
+      ? previous.marked.filter(name => name !== hostname) : [...previous.marked, hostname] }))
+  }
   const collected = buildCollectedHostInventory(domain, manualHostnames, verification, cnameReports, discoverySources)
   const checked = collected.filter(row => row.dns)
   const resolved = checked.filter(row => row.dns.status === 'Resolved')
@@ -94,7 +105,13 @@ function DiscoveryWorkspace({ domain }) {
         <Subdomains
           key={`subdomains-${domain}`}
           domain={domain}
+          marked={research.data.marked} onMark={toggleMark}
         />
+      </DomainPanel>
+
+      <DomainPanel anchor="discovery-graph" title="Infrastructure Graph & Snapshot History" accent="#B2A0E8">
+        <InfrastructureGraph scope={domain} report={report} rootData={domainInfo?.data?.domain === domain ? domainInfo.data : current?.data}
+          inventory={inventory} research={research} onMark={toggleMark} />
       </DomainPanel>
 
       {/* ==================== REVERSE IP LOOKUP ==================== */}

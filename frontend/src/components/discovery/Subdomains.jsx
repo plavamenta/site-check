@@ -1,3 +1,4 @@
+import { hostEvidence, EVIDENCE_LABELS } from '../../utils/discoveryResearch'
 import { useReportRun } from '../../hooks/useReportRun'
 import { useCheckAll, useCheckAllStep } from '../../hooks/useCheckAll'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
@@ -71,7 +72,7 @@ function CNAMEEvidence({ report, error }) {
   )
 }
 
-function Subdomains({ domain }) {
+function Subdomains({ domain, marked = [], onMark }) {
   const { state } = useLocation()
   const scope = normalizeHostname(domain)
   const {
@@ -634,6 +635,8 @@ function Subdomains({ domain }) {
                   <td>
                     <div className="subdomain-name">{row.hostname}</div>
                     {row.labels.map(label => <span key={label} className="dns-status-badge dns-unverified">{label}</span>)}
+                    {hostEvidence(row) === 'ct-only' && <span className="dns-status-badge dns-unverified">{EVIDENCE_LABELS['ct-only']}</span>}
+                    {marked.includes(row.hostname) && <span className="dns-status-badge dns-resolved">★ Marked</span>}
                     {row.dynamic && <span className="dns-status-badge dns-unverified">Dynamic name</span>}
                     <div className="data-source discovery-row-sources">
                       {row.providers.length ? row.providers.join(' · ') : row.source}
@@ -664,6 +667,7 @@ function Subdomains({ domain }) {
                         aria-label={`Analyze ${row.hostname}`}>
                         {busy === row.hostname ? 'Checking…' : row.cname ? 'Recheck' : 'Analyze'}
                       </button>
+                      {onMark && <button type="button" className="research-mark" aria-pressed={marked.includes(row.hostname)} aria-label={(marked.includes(row.hostname) ? 'Unmark ' : 'Mark ') + row.hostname} onClick={() => onMark(row.hostname)}>{marked.includes(row.hostname) ? '★' : '☆'}</button>}
                       <OpenAnalysisLink hostname={row.hostname} />
                     </div>
                   </td>
