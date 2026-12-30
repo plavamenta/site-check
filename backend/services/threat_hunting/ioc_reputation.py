@@ -3,6 +3,7 @@
 Only fixed provider APIs are contacted. Never resolve, visit, scan or upload
 a candidate through SiteCheck. External providers have their own data policies.
 """
+
 import hashlib
 import re
 import uuid
@@ -11,18 +12,20 @@ from urllib.parse import urlsplit
 
 from schemas.api import APIStatus
 from services.common.api_result import response
-from services.common.outcomes import failure_code
-from services.reputation.outcomes import reputation_outcome
 from services.common.network import is_public_ip
+from services.common.outcomes import failure_code
 from services.common.ttl_cache import TTLCache
 from services.reputation.abuseipdb import get_abuseipdb_reputation
+from services.reputation.outcomes import reputation_outcome
 from services.reputation.threatfox import get_threatfox_reputation
 from services.reputation.urlhaus import get_urlhaus_reputation
 from services.reputation.virustotal_reputation import get_virustotal_reputation
 from services.threat_hunting.ioc_extraction import defang_host, host_identity, parse_url
 
 SNAPSHOT_TTL = 20 * 60
-_snapshots = TTLCache(ttl=SNAPSHOT_TTL, max_entries=64, cacheable=bool, mark_cached=False)
+_snapshots = TTLCache(
+    ttl=SNAPSHOT_TTL, max_entries=64, cacheable=bool, mark_cached=False
+)
 PROVIDERS = {
     "domain": ["VirusTotal", "ThreatFox", "URLhaus"],
     "ip": ["VirusTotal", "AbuseIPDB", "ThreatFox"],
@@ -72,15 +75,26 @@ def eligible_target(item):
         if prefix not in {"hxxp", "hxxps"}:
             return None, None, "Invalid URL candidate."
         authority, sep, path = rest.partition("/")
-        target = prefix.replace("hxxp", "http", 1) + "://" + refang_host(authority) + sep + path
+        target = (
+            prefix.replace("hxxp", "http", 1)
+            + "://"
+            + refang_host(authority)
+            + sep
+            + path
+        )
         try:
             parsed = urlsplit(target)
             candidates = parse_url(target)
-            if (parsed.username is None and parsed.password is None
-                    and not parsed.query and not parsed.fragment
-                    and public_host(parsed.hostname or "")
-                    and candidates and candidates[0][0]["value"] == value
-                    and not candidates[0][0]["redacted"]):
+            if (
+                parsed.username is None
+                and parsed.password is None
+                and not parsed.query
+                and not parsed.fragment
+                and public_host(parsed.hostname or "")
+                and candidates
+                and candidates[0][0]["value"] == value
+                and not candidates[0][0]["redacted"]
+            ):
                 return "url", target, None
         except (ValueError, UnicodeError):
             pass
@@ -99,15 +113,24 @@ def create_snapshot(hostname, ioc, scripts=()):
     }
     for script in scripts:
         digest, basis = script.get("sha256"), script.get("hash_basis")
-        if (script.get("status") != "collected" or not isinstance(digest, str)
-                or not re.fullmatch(r"[a-f0-9]{64}", digest)
-                or basis not in {"response_bytes", "inline_utf8"}):
+        if (
+            script.get("status") != "collected"
+            or not isinstance(digest, str)
+            or not re.fullmatch(r"[a-f0-9]{64}", digest)
+            or basis not in {"response_bytes", "inline_utf8"}
+        ):
             continue
         key = ("sha256", digest)
-        item = items.setdefault(key, {
-            "type": "sha256", "value": digest, "redacted": False,
-            "origin": "collected_script", "hash_bases": [],
-        })
+        item = items.setdefault(
+            key,
+            {
+                "type": "sha256",
+                "value": digest,
+                "redacted": False,
+                "origin": "collected_script",
+                "hash_bases": [],
+            },
+        )
         if item["origin"] == "extracted":
             item["origin"] = "both"
         if basis not in item["hash_bases"]:
@@ -119,17 +142,31 @@ def create_snapshot(hostname, ioc, scripts=()):
             (item["type"] + "\0" + item["value"]).encode("utf-8")
         ).hexdigest()
         entry = {
-            "indicator_id": indicator_id, "type": item["type"], "value": item["value"],
-            "providers": PROVIDERS.get(lookup_kind, []), "reason": reason,
-            "origin": item["origin"], "hash_bases": item["hash_bases"],
+            "indicator_id": indicator_id,
+            "type": item["type"],
+            "value": item["value"],
+            "providers": PROVIDERS.get(lookup_kind, []),
+            "reason": reason,
+            "origin": item["origin"],
+            "hash_bases": item["hash_bases"],
         }
         candidates.append(entry)
         if lookup_kind:
-            allowed[indicator_id] = {**entry, "lookup_kind": lookup_kind, "target": target}
+            allowed[indicator_id] = {
+                **entry,
+                "lookup_kind": lookup_kind,
+                "target": target,
+            }
     snapshot_id = uuid.uuid4().hex if allowed else None
     if snapshot_id:
-        _snapshots.get_or_fetch(snapshot_id, lambda: {"hostname": hostname, "allowed": allowed})
-    return {"snapshot_id": snapshot_id, "candidates": candidates, "expires_in_seconds": SNAPSHOT_TTL}
+        _snapshots.get_or_fetch(
+            snapshot_id, lambda: {"hostname": hostname, "allowed": allowed}
+        )
+    return {
+        "snapshot_id": snapshot_id,
+        "candidates": candidates,
+        "expires_in_seconds": SNAPSHOT_TTL,
+    }
 
 
 def get_snapshot(snapshot_id):
@@ -142,7 +179,11 @@ def date_value(value):
             return datetime.fromtimestamp(value, timezone.utc)
         if isinstance(value, str) and len(value) <= 64:
             stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
-            return stamp.replace(tzinfo=timezone.utc) if stamp.tzinfo is None else stamp.astimezone(timezone.utc)
+            return (
+                stamp.replace(tzinfo=timezone.utc)
+                if stamp.tzinfo is None
+                else stamp.astimezone(timezone.utc)
+            )
     except (ValueError, OverflowError, OSError):
         pass
     return None
@@ -159,8 +200,16 @@ def compact_report(provider, report):
     event, label = None, None
     if provider == "VirusTotal":
         stats = report.get("stats") or {}
-        for key in ("malicious", "suspicious", "harmless", "undetected", "timeout",
-                    "confirmed-timeout", "failure", "type-unsupported"):
+        for key in (
+            "malicious",
+            "suspicious",
+            "harmless",
+            "undetected",
+            "timeout",
+            "confirmed-timeout",
+            "failure",
+            "type-unsupported",
+        ):
             add(key, stats.get(key))
         add("total_engines", report.get("total_engines"))
         event, label = date_value(report.get("last_analysis_date")), "Last analysis"
@@ -181,8 +230,10 @@ def compact_report(provider, report):
         valid = [level for level in levels if type(level) is int and 0 <= level <= 100]
         if valid:
             add("max_ioc_confidence", max(valid), 100)
-        dates = [date_value(row.get("last_seen")) or date_value(row.get("first_seen"))
-                 for row in report.get("iocs", [])]
+        dates = [
+            date_value(row.get("last_seen")) or date_value(row.get("first_seen"))
+            for row in report.get("iocs", [])
+        ]
         event = max((stamp for stamp in dates if stamp is not None), default=None)
         label = "Latest listed IOC seen"
     return metrics, event, label if event else None
@@ -202,9 +253,11 @@ def lookup(snapshot_id, entry, provider, refresh=False):
         report = get_abuseipdb_reputation(target, refresh=refresh)
 
     status, _ = reputation_outcome(report)
-    metrics, event, label = compact_report(provider, report) if status in {
-        APIStatus.OK, APIStatus.PARTIAL, APIStatus.NO_DATA
-    } else ({}, None, None)
+    metrics, event, label = (
+        compact_report(provider, report)
+        if status in {APIStatus.OK, APIStatus.PARTIAL, APIStatus.NO_DATA}
+        else ({}, None, None)
+    )
     if status == APIStatus.OK and not metrics:
         status = APIStatus.PARTIAL
     # Avoid returning arbitrary provider messages or related raw URLs.
@@ -214,9 +267,22 @@ def lookup(snapshot_id, entry, provider, refresh=False):
     elif status == APIStatus.BLOCKED:
         message = f"{provider} rejected or refused the lookup."
     data = {
-        "snapshot_id": snapshot_id, "indicator_id": entry["indicator_id"],
-        "type": entry["type"], "value": entry["value"], "provider": provider,
-        "lookup_kind": kind, "metrics": metrics, "event_at": event, "event_label": label,
+        "snapshot_id": snapshot_id,
+        "indicator_id": entry["indicator_id"],
+        "type": entry["type"],
+        "value": entry["value"],
+        "provider": provider,
+        "lookup_kind": kind,
+        "metrics": metrics,
+        "event_at": event,
+        "event_label": label,
     }
-    return response(entry["value"], provider, data, status, message=message,
-                    cached=report.get("cached"), checked_at=date_value(report.get("checked_at")))
+    return response(
+        entry["value"],
+        provider,
+        data,
+        status,
+        message=message,
+        cached=report.get("cached"),
+        checked_at=date_value(report.get("checked_at")),
+    )

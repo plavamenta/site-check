@@ -1,4 +1,5 @@
 """Public API contract. Analysis-specific findings remain in data."""
+
 from datetime import datetime
 from enum import Enum
 from typing import Annotated, Any, Generic, Literal, TypeVar
@@ -47,11 +48,15 @@ class APIResponse(BaseModel, Generic[Payload]):
     @model_validator(mode="after")
     def validate_outcome(self):
         failed = self.status in {
-            APIStatus.UNAVAILABLE, APIStatus.BLOCKED,
-            APIStatus.RATE_LIMITED, APIStatus.ERROR,
+            APIStatus.UNAVAILABLE,
+            APIStatus.BLOCKED,
+            APIStatus.RATE_LIMITED,
+            APIStatus.ERROR,
         }
         if failed != (self.error is not None):
-            raise ValueError("Terminal failures require an error; other outcomes do not")
+            raise ValueError(
+                "Terminal failures require an error; other outcomes do not"
+            )
         return self
 
 
@@ -59,9 +64,13 @@ ReportResponse = APIResponse[dict[str, Any]]
 API_ERROR_RESPONSES = {
     code: {"model": ReportResponse, "description": description}
     for code, description in {
-        400: "Invalid request", 403: "Blocked request",
-        404: "Not found", 409: "Snapshot changed", 422: "Invalid request parameters",
-        429: "Rate limited", 500: "Unexpected server error",
+        400: "Invalid request",
+        403: "Blocked request",
+        404: "Not found",
+        409: "Snapshot changed",
+        422: "Invalid request parameters",
+        429: "Rate limited",
+        500: "Unexpected server error",
         503: "Service unavailable",
     }.items()
 }
@@ -226,6 +235,7 @@ class ProviderData(BaseModel):
 
     Preserve existing supplemental fields without inventing defaults on the wire.
     """
+
     model_config = ConfigDict(extra="allow")
     error: StrictStr | None = None
     cached: StrictBool | None = None

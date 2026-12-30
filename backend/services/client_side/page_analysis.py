@@ -1,4 +1,5 @@
 """Bounded client-side HTML analysis, using SiteCheck's pinned HTTP/HTTPS connections."""
+
 import http.client
 import logging
 import ssl
@@ -10,7 +11,6 @@ from threading import BoundedSemaphore
 from urllib.parse import urlsplit
 
 from schemas.api import APIStatus as S
-
 from services.client_side.document_client import (
     fetch_document,
     load_robots_policy,
@@ -62,7 +62,8 @@ def validate_page_target(hostname, path="/", scheme="https"):
 def new_report(hostname, target_url=None):
     return {
         "hostname": hostname,
-        "target_url": target_url or (
+        "target_url": target_url
+        or (
             f"https://{hostname}/"
             if isinstance(hostname, str) and DOMAIN_PATTERN.fullmatch(hostname)
             else None
@@ -131,10 +132,14 @@ def _analyze_page(hostname, scheme, path):
                 try:
                     target = trail.advance(redirect_target(hostname, url, location))
                 except RedirectLimit:
-                    report = mark_failure(report, S.ERROR, "REDIRECT_LIMIT", "Page redirect limit reached")
+                    report = mark_failure(
+                        report, S.ERROR, "REDIRECT_LIMIT", "Page redirect limit reached"
+                    )
                     return report, False
                 except RedirectLoop:
-                    report = mark_failure(report, S.ERROR, "REDIRECT_LOOP", "Page redirect loop detected")
+                    report = mark_failure(
+                        report, S.ERROR, "REDIRECT_LOOP", "Page redirect loop detected"
+                    )
                     return report, False
 
                 if current_scheme == "https" and urlsplit(target).scheme == "http":
@@ -145,8 +150,14 @@ def _analyze_page(hostname, scheme, path):
 
             if status != 200 or body is None:
                 report["failure_stage"] = stage
-                report = mark_failure(report, http_failure(status) if status in {401, 403, 407, 429, 451} else S.UNAVAILABLE,
-                             "UPSTREAM_HTTP_ERROR", f"Page unavailable (HTTP {status})")
+                report = mark_failure(
+                    report,
+                    http_failure(status)
+                    if status in {401, 403, 407, 429, 451}
+                    else S.UNAVAILABLE,
+                    "UPSTREAM_HTTP_ERROR",
+                    f"Page unavailable (HTTP {status})",
+                )
                 return report, False
 
             stage = "html"
@@ -170,14 +181,28 @@ def _analyze_page(hostname, scheme, path):
     except ContentUnavailable as error:
         report = mark_failure(report, error.status, error.code, str(error))
     except DestinationBlocked:
-        report = mark_failure(report, S.BLOCKED, "DESTINATION_BLOCKED", "Blocked non-public or unsupported destination")
+        report = mark_failure(
+            report,
+            S.BLOCKED,
+            "DESTINATION_BLOCKED",
+            "Blocked non-public or unsupported destination",
+        )
     except ssl.SSLError:
         # Never silently fall back because HTTPS certificate verification failed.
-        report = mark_failure(report, S.UNAVAILABLE, "TLS_FAILED", "TLS connection or certificate verification failed")
+        report = mark_failure(
+            report,
+            S.UNAVAILABLE,
+            "TLS_FAILED",
+            "TLS connection or certificate verification failed",
+        )
     except DeadlineExceeded:
-        report = mark_failure(report, S.UNAVAILABLE, "TIMEOUT", "Page analysis time budget reached")
+        report = mark_failure(
+            report, S.UNAVAILABLE, "TIMEOUT", "Page analysis time budget reached"
+        )
     except OSError:
-        report["error"] = f"Unable to connect to the {current_scheme.upper() if report['last_attempted_url'] else scheme.upper()} {'robots.txt' if stage == 'robots' else 'page'}"
+        report["error"] = (
+            f"Unable to connect to the {current_scheme.upper() if report['last_attempted_url'] else scheme.upper()} {'robots.txt' if stage == 'robots' else 'page'}"
+        )
         report["failure_stage"] = stage
         # No fallback after a page response, or after policy/TLS rejection.
         return report, scheme == "https" and report["http_status"] is None
@@ -195,7 +220,9 @@ def analyze_page(hostname, path="/", scheme="https"):
         target_url = validate_page_target(hostname, path, scheme)
     except (ValueError, ContentUnavailable):
         report = new_report(hostname)
-        report = mark_failure(report, S.ERROR, "INVALID_TARGET", "Invalid or unsupported page target")
+        report = mark_failure(
+            report, S.ERROR, "INVALID_TARGET", "Invalid or unsupported page target"
+        )
         return report
 
     report, retry_http = _analyze_page(hostname, scheme, path)
@@ -218,7 +245,12 @@ def run_worker(hostname, path="/", scheme="https"):
     report["failure_stage"] = "worker"
 
     if not WORKERS.acquire(blocking=False):
-        report = mark_failure(report, S.UNAVAILABLE, "BUSY", "Client-side analysis is busy. Try again later.")
+        report = mark_failure(
+            report,
+            S.UNAVAILABLE,
+            "BUSY",
+            "Client-side analysis is busy. Try again later.",
+        )
         return report
 
     try:
@@ -241,11 +273,22 @@ def run_worker(hostname, path="/", scheme="https"):
             and data.get("hostname") == hostname
             and data.get("target_url") == target_url
             and data.get("status") in {"ok", "partial"}
-            and all(isinstance(data.get(key), list) for key in (
-                "scripts", "external_hosts", "mixed_content", "forms",
-                "event_handlers", "meta_refresh", "dependencies", "libraries",
-                "iframes", "tracking", "websockets",
-            ))
+            and all(
+                isinstance(data.get(key), list)
+                for key in (
+                    "scripts",
+                    "external_hosts",
+                    "mixed_content",
+                    "forms",
+                    "event_handlers",
+                    "meta_refresh",
+                    "dependencies",
+                    "libraries",
+                    "iframes",
+                    "tracking",
+                    "websockets",
+                )
+            )
             and (
                 isinstance(data.get("summary"), dict)
                 or (data.get("status") == "partial" and data.get("summary") is None)
@@ -257,13 +300,22 @@ def run_worker(hostname, path="/", scheme="https"):
             "Client-side analysis worker returned no valid result (exit=%s)",
             result.returncode,
         )
-        report = mark_failure(report, S.ERROR, "WORKER_FAILED", "Client-side analysis worker failed")
+        report = mark_failure(
+            report, S.ERROR, "WORKER_FAILED", "Client-side analysis worker failed"
+        )
 
     except subprocess.TimeoutExpired:
-        report = mark_failure(report, S.UNAVAILABLE, "WORKER_TIMEOUT", "Client-side analysis timed out")
+        report = mark_failure(
+            report, S.UNAVAILABLE, "WORKER_TIMEOUT", "Client-side analysis timed out"
+        )
 
     except (OSError, ValueError):
-        report = mark_failure(report, S.UNAVAILABLE, "WORKER_UNAVAILABLE", "Unable to run client-side analysis")
+        report = mark_failure(
+            report,
+            S.UNAVAILABLE,
+            "WORKER_UNAVAILABLE",
+            "Unable to run client-side analysis",
+        )
 
     finally:
         WORKERS.release()

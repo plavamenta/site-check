@@ -2,6 +2,7 @@
 
 Nested callers can shorten a budget, never restart or extend it.
 """
+
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import wraps
@@ -60,5 +61,7 @@ def within_deadline(seconds):
         def run(*args, **kwargs):
             with deadline_scope(seconds):
                 return function(*args, **kwargs)
+
         return run
+
     return decorate

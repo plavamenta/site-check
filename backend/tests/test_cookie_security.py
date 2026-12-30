@@ -1,4 +1,5 @@
 """Offline regression tests for cookie parsing and attribute findings."""
+
 import json
 import unittest
 
@@ -17,7 +18,9 @@ class CookieSecurityTests(unittest.TestCase):
         return {item["message"] for item in self.analyze(header)["findings"]}
 
     def test_secure_host_only_session_cookie(self):
-        result = self.analyze("sessionid=example; sEcUrE; HTTPOnly; SameSite=Lax; Path=/")
+        result = self.analyze(
+            "sessionid=example; sEcUrE; HTTPOnly; SameSite=Lax; Path=/"
+        )
         self.assertEqual(result["status"], "Protected attributes")
         self.assertTrue(result["secure"])
         self.assertTrue(result["http_only"])
@@ -34,28 +37,38 @@ class CookieSecurityTests(unittest.TestCase):
         self.assertIn("SameSite policy is not explicitly set", messages)
 
     def test_samesite_none_requires_secure(self):
-        self.assertIn("SameSite=None requires Secure",
-                      self.messages("id=value; SameSite=None"))
+        self.assertIn(
+            "SameSite=None requires Secure", self.messages("id=value; SameSite=None")
+        )
         result = self.analyze("id=value; SameSite=None; Secure; HttpOnly")
         self.assertEqual(result["same_site"], "None")
-        self.assertNotIn("SameSite=None requires Secure",
-                         {item["message"] for item in result["findings"]})
+        self.assertNotIn(
+            "SameSite=None requires Secure",
+            {item["message"] for item in result["findings"]},
+        )
 
     def test_invalid_samesite(self):
-        self.assertEqual(self.parse("id=value; SameSite=unknown")["same_site"], "Invalid")
-        self.assertIn("Invalid SameSite attribute",
-                      self.messages("id=value; SameSite=unknown"))
+        self.assertEqual(
+            self.parse("id=value; SameSite=unknown")["same_site"], "Invalid"
+        )
+        self.assertIn(
+            "Invalid SameSite attribute", self.messages("id=value; SameSite=unknown")
+        )
 
     def test_domain_and_default_path(self):
         cookie = self.parse("id=value; Domain=.example.com", "/app/login")
         self.assertFalse(cookie["host_only"])
         self.assertEqual(cookie["domain"], ".example.com")
         self.assertEqual(cookie["path"], "/app")
-        self.assertIn("Cookie declares a Domain attribute",
-                      self.messages("id=value; Domain=.example.com"))
+        self.assertIn(
+            "Cookie declares a Domain attribute",
+            self.messages("id=value; Domain=.example.com"),
+        )
 
     def test_cookie_prefixes(self):
-        good = self.analyze("__Host-id=value; Secure; HttpOnly; SameSite=Strict; Path=/")
+        good = self.analyze(
+            "__Host-id=value; Secure; HttpOnly; SameSite=Strict; Path=/"
+        )
         self.assertEqual(good["status"], "Protected attributes")
         for header in (
             "__Host-id=value; HttpOnly; SameSite=Lax; Path=/",
@@ -64,9 +77,12 @@ class CookieSecurityTests(unittest.TestCase):
             "__Host-id=value; Secure",
         ):
             with self.subTest(header=header):
-                self.assertIn("Invalid __Host- cookie configuration", self.messages(header))
-        self.assertIn("Invalid __Secure- cookie configuration",
-                      self.messages("__Secure-id=value"))
+                self.assertIn(
+                    "Invalid __Host- cookie configuration", self.messages(header)
+                )
+        self.assertIn(
+            "Invalid __Secure- cookie configuration", self.messages("__Secure-id=value")
+        )
 
     def test_max_age_takes_precedence_over_expires(self):
         old = "Wed, 01 Jan 2020 00:00:00 GMT"
@@ -94,15 +110,21 @@ class CookieSecurityTests(unittest.TestCase):
     def test_invalid_names_and_summary(self):
         self.assertIsNone(self.parse("invalid name=value"))
         self.assertIsNone(self.parse("invalid"))
-        report = get_cookie_security({"set-cookie": [
-            "id=value; Secure; HttpOnly; SameSite=Lax",
-            "id2=value",
-            "invalid",
-            "deleted=value; Max-Age=0",
-        ]}, "example.com")
+        report = get_cookie_security(
+            {
+                "set-cookie": [
+                    "id=value; Secure; HttpOnly; SameSite=Lax",
+                    "id2=value",
+                    "invalid",
+                    "deleted=value; Max-Age=0",
+                ]
+            },
+            "example.com",
+        )
         self.assertEqual(report["unparsed_count"], 1)
-        self.assertEqual(report["summary"],
-                         {"total": 3, "secure": 1, "http_only": 1, "review": 1})
+        self.assertEqual(
+            report["summary"], {"total": 3, "secure": 1, "http_only": 1, "review": 1}
+        )
 
     def test_empty_headers(self):
         result = get_cookie_security({}, "example.com")
@@ -117,7 +139,8 @@ if __name__ == "__main__":
 def test_extended_cookie_attributes_and_prefixes():
     parsed = parse_cookie(
         "__Host-Http-session=private-cookie-value; Secure; HttpOnly; Path=/; SameSite=Lax; Partitioned",
-        "example.com", https=True,
+        "example.com",
+        https=True,
     )
     result = analyze_cookie(parsed)
     assert result["prefix"] == "__Host-Http-"
@@ -126,11 +149,21 @@ def test_extended_cookie_attributes_and_prefixes():
     assert result["findings"] == []
     assert "private-cookie-value" not in json.dumps(result)
 
-    result = analyze_cookie(parse_cookie(
-        "__Host-Http-session=secret; Domain=other.example; Path=invalid; Partitioned; Max-Age=oops; SameSite=Lax; SameSite=None",
-        "example.com", "/app/login", https=False,
-    ))
-    assert set(result["prefix_requirements_missing"]) == {"Secure", "No Domain", "Explicit Path=/", "HTTPS response", "HttpOnly"}
+    result = analyze_cookie(
+        parse_cookie(
+            "__Host-Http-session=secret; Domain=other.example; Path=invalid; Partitioned; Max-Age=oops; SameSite=Lax; SameSite=None",
+            "example.com",
+            "/app/login",
+            https=False,
+        )
+    )
+    assert set(result["prefix_requirements_missing"]) == {
+        "Secure",
+        "No Domain",
+        "Explicit Path=/",
+        "HTTPS response",
+        "HttpOnly",
+    }
     assert result["path_source"] == "Default"
     assert result["duplicate_attributes"] == ["samesite"]
     assert result["domain_matches_host"] is False

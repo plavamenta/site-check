@@ -1,4 +1,5 @@
 """Offline regression tests for protocol-independent client-side analysis."""
+
 import ssl
 import unittest
 from unittest.mock import Mock, patch
@@ -37,7 +38,9 @@ class DocumentProtocolTests(unittest.TestCase):
             "http://example.com/?page=1",
         ):
             with self.subTest(target=target):
-                with self.assertRaises((document.ContentUnavailable, DestinationBlocked)):
+                with self.assertRaises(
+                    (document.ContentUnavailable, DestinationBlocked)
+                ):
                     document.redirect_target(HOST, HTTPS, target)
 
     def test_fetch_uses_pinned_connection_for_each_scheme(self):
@@ -46,8 +49,11 @@ class DocumentProtocolTests(unittest.TestCase):
             ("https", 443, "PublicHTTPSConnection"),
         ):
             with self.subTest(scheme=scheme):
-                with patch.object(http_client, "resolve_public_addresses",
-                                  return_value=["93.184.216.34"]) as resolve:
+                with patch.object(
+                    http_client,
+                    "resolve_public_addresses",
+                    return_value=["93.184.216.34"],
+                ) as resolve:
                     with patch.object(http_client, connection_name) as connection:
                         response = Mock(status=200)
                         response.getheader.side_effect = lambda name, default="": {
@@ -65,8 +71,11 @@ class DocumentProtocolTests(unittest.TestCase):
                         connection.return_value.close.assert_called_once()
 
     def test_blocked_dns_prevents_connection(self):
-        with patch.object(http_client, "resolve_public_addresses",
-                          side_effect=DestinationBlocked("Private address")):
+        with patch.object(
+            http_client,
+            "resolve_public_addresses",
+            side_effect=DestinationBlocked("Private address"),
+        ):
             with patch.object(http_client, "PublicHTTPConnection") as connection:
                 with self.assertRaises(DestinationBlocked):
                     document.fetch_document(HOST, HTTP, 512, ("text/html",))
@@ -75,19 +84,24 @@ class DocumentProtocolTests(unittest.TestCase):
 
 class PageProtocolTests(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch(
-            "socket.getaddrinfo", side_effect=AssertionError("Unexpected DNS")
-        ))
-        self.enterContext(patch(
-            "socket.create_connection", side_effect=AssertionError("Unexpected connection")
-        ))
-        self.robots = self.enterContext(patch.object(
-            page, "load_robots_policy", return_value=None
-        ))
+        self.enterContext(
+            patch("socket.getaddrinfo", side_effect=AssertionError("Unexpected DNS"))
+        )
+        self.enterContext(
+            patch(
+                "socket.create_connection",
+                side_effect=AssertionError("Unexpected connection"),
+            )
+        )
+        self.robots = self.enterContext(
+            patch.object(page, "load_robots_policy", return_value=None)
+        )
         self.fetch = self.enterContext(patch.object(page, "fetch_document"))
-        self.parse = self.enterContext(patch.object(
-            page, "analyze_html", return_value={"summary": {}, "truncated": False}
-        ))
+        self.parse = self.enterContext(
+            patch.object(
+                page, "analyze_html", return_value={"summary": {}, "truncated": False}
+            )
+        )
         self.ok = (200, b"<html></html>", False, None)
 
     def test_explicit_http_never_attempts_https_without_redirect(self):
@@ -98,10 +112,14 @@ class PageProtocolTests(unittest.TestCase):
         self.assertEqual(result["final_protocol"], "HTTP")
         self.assertIsNone(result["failure_stage"])
         self.robots.assert_called_once_with(HOST, "http")
-        self.fetch.assert_called_once_with(HOST, HTTP, page.HTML_LIMIT, page.HTML_MEDIA_TYPES)
+        self.fetch.assert_called_once_with(
+            HOST, HTTP, page.HTML_LIMIT, page.HTML_MEDIA_TYPES
+        )
 
     def test_http_robots_failure_is_distinguished_from_page_failure(self):
-        self.robots.side_effect = document.ContentUnavailable("Robots policy unavailable (HTTP 503)")
+        self.robots.side_effect = document.ContentUnavailable(
+            "Robots policy unavailable (HTTP 503)"
+        )
         result = page.analyze_page(HOST, scheme="http")
         self.assertEqual(result["failure_stage"], "robots")
         self.assertEqual(result["last_attempted_url"], HTTP)
@@ -121,7 +139,9 @@ class PageProtocolTests(unittest.TestCase):
         self.assertEqual(result["final_protocol"], "HTTP")
         self.assertTrue(result["http_fallback"])
         self.assertEqual([c.args[1] for c in self.fetch.call_args_list], [HTTPS, HTTP])
-        self.assertEqual([c.args[1] for c in self.robots.call_args_list], ["https", "http"])
+        self.assertEqual(
+            [c.args[1] for c in self.robots.call_args_list], ["https", "http"]
+        )
 
     def test_http_to_https_redirect(self):
         self.fetch.side_effect = [
@@ -140,7 +160,9 @@ class PageProtocolTests(unittest.TestCase):
         self.assertEqual(result["final_protocol"], "HTTP")
         self.assertTrue(result["https_downgrade"])
         self.assertFalse(result["http_fallback"])
-        self.assertEqual([c.args[1] for c in self.robots.call_args_list], ["https", "http"])
+        self.assertEqual(
+            [c.args[1] for c in self.robots.call_args_list], ["https", "http"]
+        )
 
     def test_no_fallback_on_certificate_or_policy_failure(self):
         for error in (

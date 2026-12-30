@@ -1,4 +1,5 @@
 from fastapi import APIRouter, HTTPException
+
 from schemas.api import API_ERROR_RESPONSES, APIResponse
 from schemas.server_side import (
     CORSData,
@@ -27,27 +28,33 @@ from validators import WebScheme, validate_domain, validate_web_target
 router = APIRouter(responses=API_ERROR_RESPONSES, prefix="/api/server-side")
 
 
-@router.get("/headers/{domain}", response_model=APIResponse[SecurityHeadersData], response_model_exclude_unset=True)
+@router.get(
+    "/headers/{domain}",
+    response_model=APIResponse[SecurityHeadersData],
+    response_model_exclude_unset=True,
+)
 def security_headers(
-    domain: str,
-    refresh: bool = False,
-    path: str = "/",
-    scheme: WebScheme = "https"
+    domain: str, refresh: bool = False, path: str = "/", scheme: WebScheme = "https"
 ):
     domain = validate_domain(domain)
 
     target = validate_web_target(domain, path, scheme)
 
-    return respond(target, "HTTP response",
-                get_security_headers(domain, refresh=refresh, path=path, scheme=scheme), headers_outcome)
+    return respond(
+        target,
+        "HTTP response",
+        get_security_headers(domain, refresh=refresh, path=path, scheme=scheme),
+        headers_outcome,
+    )
 
 
-@router.get("/cors/{domain}", response_model=APIResponse[CORSData], response_model_exclude_unset=True)
+@router.get(
+    "/cors/{domain}",
+    response_model=APIResponse[CORSData],
+    response_model_exclude_unset=True,
+)
 def cors_analysis(
-    domain: str,
-    path: str = "/",
-    scheme: WebScheme = "https",
-    refresh: bool = False
+    domain: str, path: str = "/", scheme: WebScheme = "https", refresh: bool = False
 ):
     domain = validate_domain(domain)
 
@@ -56,31 +63,63 @@ def cors_analysis(
     return respond(target, "CORS probes", data, cors_outcome)
 
 
-@router.get("/cors-preflight/{domain}", response_model=APIResponse[CORSPreflightData], response_model_exclude_unset=True)
-def cors_preflight(domain: str, path: str = "/", scheme: WebScheme = "https",
-                   refresh: bool = False):
+@router.get(
+    "/cors-preflight/{domain}",
+    response_model=APIResponse[CORSPreflightData],
+    response_model_exclude_unset=True,
+)
+def cors_preflight(
+    domain: str, path: str = "/", scheme: WebScheme = "https", refresh: bool = False
+):
     domain = validate_domain(domain)
     target = validate_web_target(domain, path, scheme)
     data = get_cors_preflight(domain, path=path, scheme=scheme, refresh=refresh)
     return respond(target, "OPTIONS / CORS preflight", data, cors_outcome)
 
 
-@router.get("/hsts-preload/{domain}", response_model=APIResponse[HSTSPreloadData], response_model_exclude_unset=True)
+@router.get(
+    "/hsts-preload/{domain}",
+    response_model=APIResponse[HSTSPreloadData],
+    response_model_exclude_unset=True,
+)
 def hsts_preload(domain: str, refresh: bool = False):
     domain = validate_domain(domain)
     try:
-        return respond(domain, "hstspreload.org", get_hsts_preload(domain, refresh=refresh), hsts_outcome)
+        return respond(
+            domain,
+            "hstspreload.org",
+            get_hsts_preload(domain, refresh=refresh),
+            hsts_outcome,
+        )
     except ValueError as error:
         raise HTTPException(status_code=400, detail="Invalid domain") from error
 
 
-@router.get("/public-documents/{domain}", response_model=APIResponse[PublicDocumentsData], response_model_exclude_unset=True)
+@router.get(
+    "/public-documents/{domain}",
+    response_model=APIResponse[PublicDocumentsData],
+    response_model_exclude_unset=True,
+)
 def public_documents(domain: str, refresh: bool = False):
     domain = validate_domain(domain)
-    return respond(domain, "HTTPS public documents", get_public_documents(domain, refresh=refresh), documents_outcome)
+    return respond(
+        domain,
+        "HTTPS public documents",
+        get_public_documents(domain, refresh=refresh),
+        documents_outcome,
+    )
 
 
-@router.get("/tls-capabilities/{domain}", response_model=APIResponse[TLSCapabilitiesData], response_model_exclude_unset=True)
+@router.get(
+    "/tls-capabilities/{domain}",
+    response_model=APIResponse[TLSCapabilitiesData],
+    response_model_exclude_unset=True,
+)
 def tls_capabilities(domain: str, refresh: bool = False):
     domain = validate_domain(domain)
-    return respond(domain, "TLS handshake", get_tls_capabilities(domain, refresh=refresh), tls_outcome)
+    return respond(
+        domain,
+        "TLS handshake",
+        get_tls_capabilities(domain, refresh=refresh),
+        tls_outcome,
+    )

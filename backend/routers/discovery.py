@@ -3,6 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
+
 from schemas.api import (
     API_ERROR_RESPONSES,
     APIResponse,
@@ -87,21 +88,32 @@ def subdomain_info(
 ):
     domain = require_scope(domain)["target_hostname"]
     if refresh and snapshot_id is not None:
-        raise HTTPException(status_code=400, detail="Refresh must start a new discovery snapshot")
+        raise HTTPException(
+            status_code=400, detail="Refresh must start a new discovery snapshot"
+        )
     try:
         data = get_subdomains(
-            domain, page=page, page_size=page_size, search=search,
-            provider=provider.strip().lower(), hide_dynamic=hide_dynamic,
-            interesting=interesting, refresh=refresh, snapshot_id=snapshot_id,
+            domain,
+            page=page,
+            page_size=page_size,
+            search=search,
+            provider=provider.strip().lower(),
+            hide_dynamic=hide_dynamic,
+            interesting=interesting,
+            refresh=refresh,
+            snapshot_id=snapshot_id,
         )
     except SnapshotExpired as error:
         raise HTTPException(
-            status_code=409, detail="Discovery snapshot expired or changed. Refresh discovery to continue."
+            status_code=409,
+            detail="Discovery snapshot expired or changed. Refresh discovery to continue.",
         ) from error
     return respond(domain, "Subfinder", data, subdomains_outcome)
 
 
-@router.post("/subdomains/{domain}/verify", response_model=APIResponse[DNSVerificationData])
+@router.post(
+    "/subdomains/{domain}/verify", response_model=APIResponse[DNSVerificationData]
+)
 def verify_subdomain_dns(domain: str, request: DNSVerificationRequest):
     domain = require_scope(domain)["target_hostname"]
 
@@ -112,13 +124,18 @@ def verify_subdomain_dns(domain: str, request: DNSVerificationRequest):
 
         if not is_in_scope(hostname, domain, include_apex=False):
             raise HTTPException(
-                status_code=400,
-                detail="Hostname does not belong to the target domain"
+                status_code=400, detail="Hostname does not belong to the target domain"
             )
 
         validated_hostnames.append(hostname)
 
-    return respond(domain, "Cloudflare / Google DNS", verify_subdomains(validated_hostnames), verification_outcome, cached=False)
+    return respond(
+        domain,
+        "Cloudflare / Google DNS",
+        verify_subdomains(validated_hostnames),
+        verification_outcome,
+        cached=False,
+    )
 
 
 @router.get("/discovery/{domain}", response_model=APIResponse[DiscoveryData])
@@ -146,11 +163,20 @@ def discovery_info(domain: str):
     if status == APIStatus.OK and not addresses:
         status = APIStatus.NO_DATA
         warnings.append("DNS returned addresses, but none were public.")
-    data = {"domain": domain, "public_addresses": addresses,
-            "resolution_status": status.value}
-    return response(domain, "Multi-resolver DNS", data, status,
-                    warnings=warnings, checked_at=comparison.get("checked_at"),
-                    cached=comparison.get("cached"))
+    data = {
+        "domain": domain,
+        "public_addresses": addresses,
+        "resolution_status": status.value,
+    }
+    return response(
+        domain,
+        "Multi-resolver DNS",
+        data,
+        status,
+        warnings=warnings,
+        checked_at=comparison.get("checked_at"),
+        cached=comparison.get("cached"),
+    )
 
 
 class ReverseIPVerificationRequest(DNSVerificationRequest):
@@ -167,65 +193,107 @@ def reverse_ip_lookup(
     return respond(ip, "VirusTotal", report, reverse_ip_outcome)
 
 
-@router.post("/reverse-ip/{ip}/verify", response_model=APIResponse[ReverseIPVerificationData])
+@router.post(
+    "/reverse-ip/{ip}/verify", response_model=APIResponse[ReverseIPVerificationData]
+)
 def verify_reverse_ip(ip: str, request: ReverseIPVerificationRequest):
     ip = validate_public_ip(ip)
     hostnames = list(dict.fromkeys(validate_domain(name) for name in request.hostnames))
     page = cached_page(ip, request.cursor)
     if page is None:
-        raise HTTPException(status_code=409, detail="Reverse IP page expired. Run the lookup again.")
+        raise HTTPException(
+            status_code=409, detail="Reverse IP page expired. Run the lookup again."
+        )
     if not set(hostnames).issubset(page["domains"]):
-        raise HTTPException(status_code=400, detail="Hostname was not returned on this Reverse IP page")
+        raise HTTPException(
+            status_code=400, detail="Hostname was not returned on this Reverse IP page"
+        )
     report = verify_subdomains(hostnames)
-    report = {**report, "ip": ip, "results": [
-        {**row, "association": association_for(ip, row)} for row in report["results"]
-    ]}
-    return respond(ip, "Cloudflare / Google DNS", report, verification_outcome, cached=False)
+    report = {
+        **report,
+        "ip": ip,
+        "results": [
+            {**row, "association": association_for(ip, row)}
+            for row in report["results"]
+        ],
+    }
+    return respond(
+        ip, "Cloudflare / Google DNS", report, verification_outcome, cached=False
+    )
 
 
-@router.get("/cloud-storage/{domain}", response_model=APIResponse[CloudStorageData], response_model_exclude_unset=True)
+@router.get(
+    "/cloud-storage/{domain}",
+    response_model=APIResponse[CloudStorageData],
+    response_model_exclude_unset=True,
+)
 def cloud_storage_lookup(domain: str, hostname: str | None = None):
     domain = require_scope(domain)["target_hostname"]
     hostname = validate_domain(hostname or domain)
 
     if not is_in_scope(hostname, domain):
         raise HTTPException(
-            status_code=400,
-            detail="Hostname does not belong to the target domain"
+            status_code=400, detail="Hostname does not belong to the target domain"
         )
 
-    return respond(hostname, "DNS CNAME", get_cloud_storage(domain, hostname), cloud_outcome, cached=False)
+    return respond(
+        hostname,
+        "DNS CNAME",
+        get_cloud_storage(domain, hostname),
+        cloud_outcome,
+        cached=False,
+    )
 
-@router.get("/cloud-storage/{domain}/content", response_model=APIResponse[ContentDiscoveryData], response_model_exclude_unset=True)
-def cloud_content_lookup(
-    domain: str,
-    hostname: str | None = None
-):
+
+@router.get(
+    "/cloud-storage/{domain}/content",
+    response_model=APIResponse[ContentDiscoveryData],
+    response_model_exclude_unset=True,
+)
+def cloud_content_lookup(domain: str, hostname: str | None = None):
     domain = require_scope(domain)["target_hostname"]
     hostname = validate_domain(hostname or domain)
 
     if not is_in_scope(hostname, domain):
         raise HTTPException(
-            status_code=400,
-            detail="Hostname does not belong to the target domain"
+            status_code=400, detail="Hostname does not belong to the target domain"
         )
 
-    return respond(hostname, "HTTPS content discovery", get_content_discovery(hostname), content_outcome, cached=False)
+    return respond(
+        hostname,
+        "HTTPS content discovery",
+        get_content_discovery(hostname),
+        content_outcome,
+        cached=False,
+    )
 
-@router.get("/dangling-dns/{domain}", response_model=APIResponse[DanglingDNSData], response_model_exclude_unset=True)
+
+@router.get(
+    "/dangling-dns/{domain}",
+    response_model=APIResponse[DanglingDNSData],
+    response_model_exclude_unset=True,
+)
 def dangling_dns_lookup(domain: str, hostname: str):
     domain = require_scope(domain)["target_hostname"]
     hostname = validate_domain(hostname)
 
     if not is_in_scope(hostname, domain):
         raise HTTPException(
-            status_code=400,
-            detail="Hostname must belong to the selected domain"
+            status_code=400, detail="Hostname must belong to the selected domain"
         )
 
-    return respond(hostname, "DNS CNAME", get_dangling_dns(domain, hostname), dangling_outcome)
+    return respond(
+        hostname, "DNS CNAME", get_dangling_dns(domain, hostname), dangling_outcome
+    )
 
-@router.get("/wildcard-dns/{domain}", response_model=APIResponse[WildcardDNSData], response_model_exclude_unset=True)
+
+@router.get(
+    "/wildcard-dns/{domain}",
+    response_model=APIResponse[WildcardDNSData],
+    response_model_exclude_unset=True,
+)
 def wildcard_dns_lookup(domain: str):
     domain = require_scope(domain)["target_hostname"]
-    return respond(domain, "Multi-resolver DNS", get_wildcard_dns(domain), wildcard_outcome)
+    return respond(
+        domain, "Multi-resolver DNS", get_wildcard_dns(domain), wildcard_outcome
+    )

@@ -1,4 +1,5 @@
 """Structured request diagnostics without target URLs or provider secrets."""
+
 import json
 import logging
 from time import monotonic
@@ -7,7 +8,7 @@ from uuid import uuid4
 from starlette.requests import Request
 
 from error_handlers import handle_unexpected_error
-from security import HEADERS, DOCS_PATHS
+from security import DOCS_PATHS, HEADERS
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -29,9 +30,18 @@ class RequestLogMiddleware:
             nonlocal status
             if message["type"] == "http.response.start":
                 status = message["status"]
-                headers = [(k, v) for k, v in message.get("headers", [])
-                           if k.lower() != b"x-request-id"]
-                message = {**message, "headers": [*headers, (b"x-request-id", request_id.encode("ascii"))]}
+                headers = [
+                    (k, v)
+                    for k, v in message.get("headers", [])
+                    if k.lower() != b"x-request-id"
+                ]
+                message = {
+                    **message,
+                    "headers": [
+                        *headers,
+                        (b"x-request-id", request_id.encode("ascii")),
+                    ],
+                }
             await send(message)
 
         try:
@@ -43,14 +53,20 @@ class RequestLogMiddleware:
             result = await handle_unexpected_error(Request(scope), exc)
             result.headers.update(HEADERS)
             if not scope["path"].startswith(DOCS_PATHS):
-                result.headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'"
+                result.headers["Content-Security-Policy"] = (
+                    "default-src 'none'; frame-ancestors 'none'"
+                )
             await result(scope, receive, send_with_id)
         finally:
-            logger.info(json.dumps({
-                "event": "request_completed",
-                "request_id": request_id,
-                "method": scope["method"],
-                "route": getattr(scope.get("route"), "path", "unknown route"),
-                "status": status,
-                "duration_ms": round((monotonic() - start) * 1000, 2),
-            }))
+            logger.info(
+                json.dumps(
+                    {
+                        "event": "request_completed",
+                        "request_id": request_id,
+                        "method": scope["method"],
+                        "route": getattr(scope.get("route"), "path", "unknown route"),
+                        "status": status,
+                        "duration_ms": round((monotonic() - start) * 1000, 2),
+                    }
+                )
+            )

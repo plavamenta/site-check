@@ -1,4 +1,5 @@
 """Shared server-side report cache, keyed by analysis kind and target."""
+
 from services.common.ttl_cache import TTLCache
 
 CACHE_TTL = 20 * 60

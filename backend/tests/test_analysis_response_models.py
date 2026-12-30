@@ -4,8 +4,10 @@ from copy import deepcopy
 from unittest.mock import patch
 
 import pytest
-from main import app
 from pydantic import ValidationError
+from test_api_contract import fixture_data, request
+
+from main import app
 from routers import client_side, discovery, dns, server_side, threat_hunting
 from schemas.report import ProviderHealthData
 from services.client_side.page_analysis import new_report as new_html_report
@@ -13,7 +15,6 @@ from services.client_side.resource_analysis import new_report as new_resource_re
 from services.discovery.content_discovery import new_report as new_content_report
 from services.discovery.dangling_dns import new_report as new_dangling_report
 from services.discovery.wildcard_dns import new_report as new_wildcard_report
-from test_api_contract import fixture_data, request
 
 # Every previously generic analysis route, except provider health, which is
 # configuration-only and tested separately.

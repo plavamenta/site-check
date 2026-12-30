@@ -1,4 +1,5 @@
 """Offline regression tests for CORS observation and bounded HTTP requests."""
+
 import json
 import ssl
 import unittest
@@ -32,26 +33,35 @@ def response(origin=None, credentials=None, vary=None, status=200, location=None
 
 class CORSTests(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch("socket.create_connection",
-                                side_effect=AssertionError("Unexpected connection")))
+        self.enterContext(
+            patch(
+                "socket.create_connection",
+                side_effect=AssertionError("Unexpected connection"),
+            )
+        )
 
     def report(self, first, second):
-        with patch.object(cors, "fetch_cors_response",
-                          side_effect=[first, second]):
+        with patch.object(cors, "fetch_cors_response", side_effect=[first, second]):
             return cors._run_cors_analysis(TARGET)
 
     def test_both_origins_reflected_with_credentials(self):
-        report = self.report(response(A, "true", "Origin"), response(B, "true", "Origin"))
+        report = self.report(
+            response(A, "true", "Origin"), response(B, "true", "Origin")
+        )
         self.assertEqual(report["status"], "ok")
-        self.assertEqual([p["origin_policy"] for p in report["probes"]],
-                         ["reflected", "reflected"])
-        self.assertEqual([f["code"] for f in report["findings"]],
-                         ["credentialed_reflection"])
+        self.assertEqual(
+            [p["origin_policy"] for p in report["probes"]], ["reflected", "reflected"]
+        )
+        self.assertEqual(
+            [f["code"] for f in report["findings"]], ["credentialed_reflection"]
+        )
 
     def test_wildcard_with_credentials_is_not_reflection(self):
         report = self.report(response("*", "true"), response("*", "true"))
-        self.assertEqual({f["code"] for f in report["findings"]},
-                         {"wildcard", "wildcard_credentials"})
+        self.assertEqual(
+            {f["code"] for f in report["findings"]},
+            {"wildcard", "wildcard_credentials"},
+        )
 
     def test_public_wildcard_is_informational(self):
         report = self.report(response("*"), response("*"))
@@ -60,26 +70,33 @@ class CORSTests(unittest.TestCase):
     def test_exact_origin_comparison(self):
         for value in ("https://sitecheck-a.invalid.example.com", A + "/", "null"):
             with self.subTest(value=value):
-                self.assertNotEqual(cors.analyze_probe(A, response(value))["origin_policy"],
-                                    "reflected")
+                self.assertNotEqual(
+                    cors.analyze_probe(A, response(value))["origin_policy"], "reflected"
+                )
 
     def test_multiple_allow_origin_values_are_invalid(self):
         for value in ([A, B], [A, A], A + ", " + B, ""):
             with self.subTest(value=value):
-                self.assertEqual(cors.analyze_probe(A, response(value))["origin_policy"],
-                                 "invalid")
+                self.assertEqual(
+                    cors.analyze_probe(A, response(value))["origin_policy"], "invalid"
+                )
 
     def test_credentials_header_case_and_duplicates(self):
         for value in ("True", "false", ["true", "true"], "true, true", None):
             with self.subTest(value=value):
-                self.assertFalse(cors.analyze_probe(A, response(A, value))["credentials_advertised"])
-        self.assertTrue(cors.analyze_probe(A, response(A, "true"))["credentials_advertised"])
+                self.assertFalse(
+                    cors.analyze_probe(A, response(A, value))["credentials_advertised"]
+                )
+        self.assertTrue(
+            cors.analyze_probe(A, response(A, "true"))["credentials_advertised"]
+        )
 
     def test_missing_vary_detected_only_when_values_differ(self):
         report = self.report(response(A), response(B))
         self.assertIn("vary_origin_missing", {f["code"] for f in report["findings"]})
-        report = self.report(response(A, vary="Accept-Encoding, Origin"),
-                             response(B, vary="*"))
+        report = self.report(
+            response(A, vary="Accept-Encoding, Origin"), response(B, vary="*")
+        )
         self.assertNotIn("vary_origin_missing", {f["code"] for f in report["findings"]})
         report = self.report(response("*"), response("*"))
         self.assertNotIn("vary_origin_missing", {f["code"] for f in report["findings"]})
@@ -88,13 +105,20 @@ class CORSTests(unittest.TestCase):
         report = self.report(response(), response())
         self.assertEqual(report["status"], "ok")
         self.assertEqual(report["findings"], [])
-        self.assertTrue(all(p["origin_policy"] == "not_observed" for p in report["probes"]))
+        self.assertTrue(
+            all(p["origin_policy"] == "not_observed" for p in report["probes"])
+        )
 
     def test_redirect_error_and_rate_limit_stop_probes(self):
         for status in (301, 403, 429, 503):
-            with self.subTest(status=status), patch.object(
-                    cors, "fetch_cors_response", return_value=response(A, "true", status=status)
-            ) as fetch:
+            with (
+                self.subTest(status=status),
+                patch.object(
+                    cors,
+                    "fetch_cors_response",
+                    return_value=response(A, "true", status=status),
+                ) as fetch,
+            ):
                 report = cors._run_cors_analysis(TARGET)
                 self.assertEqual(report["status"], "partial")
                 self.assertEqual(report["findings"], [])
@@ -112,37 +136,58 @@ class CORSTests(unittest.TestCase):
     def test_partial_result_preserves_first_observation(self):
         report = self.report(response(A, "true", "Origin"), response(status=403))
         self.assertEqual(report["status"], "partial")
-        self.assertEqual([f["code"] for f in report["findings"]],
-                         ["single_credentialed_reflection"])
+        self.assertEqual(
+            [f["code"] for f in report["findings"]], ["single_credentialed_reflection"]
+        )
 
     def test_blocked_or_tls_failure_is_incomplete(self):
-        for error in (DestinationBlocked("Blocked"), ssl.SSLCertVerificationError("Bad cert")):
-            with self.subTest(error=error), patch.object(
-                    cors, "fetch_cors_response", side_effect=error
-            ) as fetch:
+        for error in (
+            DestinationBlocked("Blocked"),
+            ssl.SSLCertVerificationError("Bad cert"),
+        ):
+            with (
+                self.subTest(error=error),
+                patch.object(cors, "fetch_cors_response", side_effect=error) as fetch,
+            ):
                 report = cors._run_cors_analysis(TARGET)
                 self.assertEqual(report["status"], "partial")
                 fetch.assert_called_once()
 
     def test_target_validation(self):
-        self.assertEqual(cors.build_target("example.com", "/api", "https"),
-                         "https://example.com/api")
-        for path in ("//other.example/x", "/a?token=x", "/a#b", "/a\\b", "/bad%ZZ", "/a\n"):
+        self.assertEqual(
+            cors.build_target("example.com", "/api", "https"), "https://example.com/api"
+        )
+        for path in (
+            "//other.example/x",
+            "/a?token=x",
+            "/a#b",
+            "/a\\b",
+            "/bad%ZZ",
+            "/a\n",
+        ):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 cors.build_target("example.com", path, "https")
         with self.assertRaises(ValueError):
             cors.build_target("example.com", "/", "file")
 
     def test_request_uses_pinned_connections_no_credentials_or_body(self):
-        for scheme, port, cls in (("https", 443, http_client.PublicHTTPSConnection),
-                                  ("http", 80, http_client.PublicHTTPConnection)):
-            with self.subTest(scheme=scheme), patch.object(http_client, "resolve_public_addresses", return_value=["8.8.8.8"]
-            ) as resolve, patch.object(document_connection, "connect_document") as connect:
+        for scheme, port, cls in (
+            ("https", 443, http_client.PublicHTTPSConnection),
+            ("http", 80, http_client.PublicHTTPConnection),
+        ):
+            with (
+                self.subTest(scheme=scheme),
+                patch.object(
+                    http_client, "resolve_public_addresses", return_value=["8.8.8.8"]
+                ) as resolve,
+                patch.object(document_connection, "connect_document") as connect,
+            ):
                 conn = connect.return_value
                 resp = conn.getresponse.return_value
                 resp.status = 200
                 resp.getheaders.return_value = [
-                    ("Access-Control-Allow-Origin", A), ("Set-Cookie", "secret=value")
+                    ("Access-Control-Allow-Origin", A),
+                    ("Set-Cookie", "secret=value"),
                 ]
                 result = cors.fetch_cors_response(f"{scheme}://example.com/test", A)
                 resolve.assert_called_once_with("example.com", port)
@@ -161,41 +206,63 @@ class CORSTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 cors.fetch_cors_response(TARGET, "https://other.example")
             resolve.assert_not_called()
-        with patch.object(http_client, "resolve_public_addresses",
-                          side_effect=DestinationBlocked("Private")), patch.object(document_connection, "connect_document"
-        ) as connect:
+        with (
+            patch.object(
+                http_client,
+                "resolve_public_addresses",
+                side_effect=DestinationBlocked("Private"),
+            ),
+            patch.object(document_connection, "connect_document") as connect,
+        ):
             with self.assertRaises(DestinationBlocked):
                 cors.fetch_cors_response(TARGET, A)
             connect.assert_not_called()
 
     def test_all_redirect_codes_and_final_headers(self):
         for code in (301, 302, 303, 307, 308):
-            with self.subTest(code=code), patch.object(
-                cors, "fetch_cors_response", side_effect=[
-                    response("*", status=code, location="/final"),
-                    response(A, "true", "Origin"),
-                    response(status=code, location="/final"),
-                    response(B, "true", "Origin"),
-                ]
-            ) as fetch:
+            with (
+                self.subTest(code=code),
+                patch.object(
+                    cors,
+                    "fetch_cors_response",
+                    side_effect=[
+                        response("*", status=code, location="/final"),
+                        response(A, "true", "Origin"),
+                        response(status=code, location="/final"),
+                        response(B, "true", "Origin"),
+                    ],
+                ) as fetch,
+            ):
                 report = cors._run_cors_analysis(TARGET)
                 self.assertEqual(report["status"], "ok")
                 self.assertTrue(report["same_final_url"])
-                self.assertEqual([f["code"] for f in report["findings"]],
-                                 ["credentialed_reflection"])
-                self.assertEqual(fetch.call_args_list, [
-                    call(TARGET, A), call(TARGET + "final", A),
-                    call(TARGET, B), call(TARGET + "final", B),
-                ])
+                self.assertEqual(
+                    [f["code"] for f in report["findings"]], ["credentialed_reflection"]
+                )
+                self.assertEqual(
+                    fetch.call_args_list,
+                    [
+                        call(TARGET, A),
+                        call(TARGET + "final", A),
+                        call(TARGET, B),
+                        call(TARGET + "final", B),
+                    ],
+                )
                 self.assertEqual(report["probes"][0]["final_url"], TARGET + "final")
                 self.assertEqual(report["probes"][0]["redirect_count"], 1)
 
     def test_https_to_http_allowed_and_reported(self):
         http_url = "http://example.com/page"
-        with patch.object(cors, "fetch_cors_response", side_effect=[
-            response(status=303, location=http_url), response(),
-            response(status=303, location=http_url), response(),
-        ]) as fetch:
+        with patch.object(
+            cors,
+            "fetch_cors_response",
+            side_effect=[
+                response(status=303, location=http_url),
+                response(),
+                response(status=303, location=http_url),
+                response(),
+            ],
+        ) as fetch:
             report = cors._run_cors_analysis(TARGET)
         self.assertEqual(report["status"], "ok")
         self.assertTrue(report["probes"][0]["https_downgrade"])
@@ -218,8 +285,9 @@ class CORSTests(unittest.TestCase):
 
     def test_ten_redirects_can_reach_success(self):
         redirects = [response(status=302, location=f"/{i}") for i in range(1, 11)]
-        with patch.object(cors, "fetch_cors_response",
-                          side_effect=redirects + [response()]) as fetch:
+        with patch.object(
+            cors, "fetch_cors_response", side_effect=redirects + [response()]
+        ) as fetch:
             probe, final_url = cors.trace_probe(TARGET, A)
         self.assertEqual(probe["status"], "ok")
         self.assertEqual(probe["redirect_count"], 10)
@@ -227,10 +295,14 @@ class CORSTests(unittest.TestCase):
         self.assertEqual(fetch.call_count, 11)
 
     def test_loop_stops_without_repeating_request(self):
-        with patch.object(cors, "fetch_cors_response", side_effect=[
-            response(status=302, location="/next"),
-            response(status=302, location="/"),
-        ]) as fetch:
+        with patch.object(
+            cors,
+            "fetch_cors_response",
+            side_effect=[
+                response(status=302, location="/next"),
+                response(status=302, location="/"),
+            ],
+        ) as fetch:
             report = cors._run_cors_analysis(TARGET)
         self.assertEqual(report["status"], "partial")
         self.assertIn("loop", report["probes"][0]["error"].lower())
@@ -248,20 +320,30 @@ class CORSTests(unittest.TestCase):
             "/next" + chr(92),
             ["/one", "/two"],
         ):
-            with self.subTest(location=location), patch.object(
-                cors, "fetch_cors_response",
-                return_value=response(status=302, location=location)
-            ) as fetch:
+            with (
+                self.subTest(location=location),
+                patch.object(
+                    cors,
+                    "fetch_cors_response",
+                    return_value=response(status=302, location=location),
+                ) as fetch,
+            ):
                 report = cors._run_cors_analysis(TARGET)
                 self.assertEqual(report["status"], "partial")
                 self.assertIsNone(report["probes"][0]["final_url"])
                 fetch.assert_called_once_with(TARGET, A)
 
     def test_different_final_resources_are_not_compared(self):
-        with patch.object(cors, "fetch_cors_response", side_effect=[
-            response(status=302, location="/final?lang=en"), response(A, "true"),
-            response(status=302, location="/final?lang=de"), response(B, "true"),
-        ]):
+        with patch.object(
+            cors,
+            "fetch_cors_response",
+            side_effect=[
+                response(status=302, location="/final?lang=en"),
+                response(A, "true"),
+                response(status=302, location="/final?lang=de"),
+                response(B, "true"),
+            ],
+        ):
             report = cors._run_cors_analysis(TARGET)
         self.assertFalse(report["same_final_url"])
         findings = {f["code"] for f in report["findings"]}
@@ -274,9 +356,12 @@ class CORSTests(unittest.TestCase):
         self.assertNotIn("lang=de", serialized)
 
     def test_validated_redirect_query_is_sent_but_not_reported(self):
-        with patch.object(http_client, "resolve_public_addresses",
-                          return_value=["8.8.8.8"]), patch.object(document_connection, "connect_document"
-        ) as connect:
+        with (
+            patch.object(
+                http_client, "resolve_public_addresses", return_value=["8.8.8.8"]
+            ),
+            patch.object(document_connection, "connect_document") as connect,
+        ):
             conn = connect.return_value
             resp = conn.getresponse.return_value
             resp.status = 200
@@ -285,9 +370,14 @@ class CORSTests(unittest.TestCase):
             self.assertEqual(conn.request.call_args.args, ("GET", "/page?lang=en"))
 
     def test_every_redirect_reresolves_destination(self):
-        with patch.object(http_client, "resolve_public_addresses", side_effect=[
-            ["8.8.8.8"], DestinationBlocked("Private")
-        ]) as resolve, patch.object(document_connection, "connect_document") as connect:
+        with (
+            patch.object(
+                http_client,
+                "resolve_public_addresses",
+                side_effect=[["8.8.8.8"], DestinationBlocked("Private")],
+            ) as resolve,
+            patch.object(document_connection, "connect_document") as connect,
+        ):
             conn = connect.return_value
             resp = conn.getresponse.return_value
             resp.status = 302
@@ -295,9 +385,10 @@ class CORSTests(unittest.TestCase):
             report = cors._run_cors_analysis(TARGET)
             self.assertEqual(report["status"], "partial")
             self.assertIn("blocked", report["probes"][0]["error"].lower())
-            self.assertEqual(resolve.call_args_list, [
-                call("example.com", 443), call("example.com", 443)
-            ])
+            self.assertEqual(
+                resolve.call_args_list,
+                [call("example.com", 443), call("example.com", 443)],
+            )
             connect.assert_called_once()
             conn.close.assert_called_once()
 
@@ -312,23 +403,33 @@ class CORSTests(unittest.TestCase):
 
     def test_cache_and_refresh(self):
         result = {"status": "ok", "probes": [], "findings": []}
-        cache = TTLCache(ttl=1200, max_entries=10, cacheable=lambda r: r["status"] == "ok")
-        with patch.object(cors, "CACHE", cache), patch.object(
-            cors, "_run_cors_analysis", return_value=result
-        ) as run:
+        cache = TTLCache(
+            ttl=1200, max_entries=10, cacheable=lambda r: r["status"] == "ok"
+        )
+        with (
+            patch.object(cors, "CACHE", cache),
+            patch.object(cors, "_run_cors_analysis", return_value=result) as run,
+        ):
             self.assertFalse(cors.get_cors_analysis("example.com")["cached"])
             self.assertTrue(cors.get_cors_analysis("example.com")["cached"])
             run.assert_called_once_with(TARGET)
-            self.assertFalse(cors.get_cors_analysis("example.com", refresh=True)["cached"])
+            self.assertFalse(
+                cors.get_cors_analysis("example.com", refresh=True)["cached"]
+            )
             self.assertEqual(run.call_count, 2)
             self.assertTrue(cors.get_cors_analysis("example.com")["cached"])
             self.assertEqual(run.call_count, 2)
 
     def test_incomplete_result_is_not_cached(self):
-        cache = TTLCache(ttl=1200, max_entries=10, cacheable=lambda r: r["status"] == "ok")
-        with patch.object(cors, "CACHE", cache), patch.object(
-            cors, "_run_cors_analysis", return_value={"status": "partial"}
-        ) as run:
+        cache = TTLCache(
+            ttl=1200, max_entries=10, cacheable=lambda r: r["status"] == "ok"
+        )
+        with (
+            patch.object(cors, "CACHE", cache),
+            patch.object(
+                cors, "_run_cors_analysis", return_value={"status": "partial"}
+            ) as run,
+        ):
             self.assertFalse(cors.get_cors_analysis("example.com")["cached"])
             self.assertFalse(cors.get_cors_analysis("example.com")["cached"])
             self.assertEqual(run.call_count, 2)

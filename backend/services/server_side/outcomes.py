@@ -1,6 +1,6 @@
 """Translate server side observations into API outcomes."""
-from schemas.api import APIStatus as S
 
+from schemas.api import APIStatus as S
 from services.common.outcomes import failure_status
 
 
@@ -27,9 +27,11 @@ def cors_outcome(report):
     if not any(probe.get("status") == "ok" for probe in probes):
         if any(probe.get("http_status") == 429 for probe in probes):
             return S.RATE_LIMITED, ["CORS probe received HTTP 429."]
-        if any(probe.get("http_status") in {401, 403, 407, 451}
-               or failure_status(probe) == S.BLOCKED
-               for probe in probes):
+        if any(
+            probe.get("http_status") in {401, 403, 407, 451}
+            or failure_status(probe) == S.BLOCKED
+            for probe in probes
+        ):
             return S.BLOCKED, ["CORS probe access was blocked."]
         return S.UNAVAILABLE, ["CORS probes could not be completed."]
     return S(status), []
@@ -38,7 +40,9 @@ def cors_outcome(report):
 def documents_outcome(report):
     status = report.get("status")
     documents = report.get("documents", [])
-    if not any(doc.get("status") in {"present", "missing", "unrecognized"} for doc in documents):
+    if not any(
+        doc.get("status") in {"present", "missing", "unrecognized"} for doc in documents
+    ):
         statuses = {failure_status(doc, S.UNAVAILABLE) for doc in documents}
         if S.RATE_LIMITED in statuses:
             return S.RATE_LIMITED, ["A document lookup received HTTP 429."]
@@ -52,6 +56,8 @@ def documents_outcome(report):
 
 def tls_outcome(report):
     status = report.get("status")
-    if status == "partial" and not any(row.get("status") != "inconclusive" for row in report.get("versions", [])):
+    if status == "partial" and not any(
+        row.get("status") != "inconclusive" for row in report.get("versions", [])
+    ):
         return S.UNAVAILABLE, []
     return S(status), []

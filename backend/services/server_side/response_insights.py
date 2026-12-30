@@ -2,7 +2,6 @@
 
 import re
 
-
 BANNER_HEADERS = {
     "server": ("Server", "Server"),
     "x-powered-by": ("X-Powered-By", "Application"),
@@ -20,13 +19,19 @@ PRODUCT = re.compile(
     re.IGNORECASE,
 )
 VERSION = re.compile(r"^[0-9]+(?:\.[0-9A-Za-z-]+){1,5}$")
-PRODUCT_VERSION = re.compile(r"(?<![\w.-])[a-zA-Z][a-zA-Z0-9._-]*/[0-9]+(?:\.[0-9A-Za-z-]+){1,5}(?![\w.-])")
+PRODUCT_VERSION = re.compile(
+    r"(?<![\w.-])[a-zA-Z][a-zA-Z0-9._-]*/[0-9]+(?:\.[0-9A-Za-z-]+){1,5}(?![\w.-])"
+)
 
 
 def values_for(headers, name):
     # This is the existing http_client contract: lowercase names, list values.
     values = headers.get(name, [])
-    return [v.strip() for v in values if isinstance(v, str)] if isinstance(values, list) else []
+    return (
+        [v.strip() for v in values if isinstance(v, str)]
+        if isinstance(values, list)
+        else []
+    )
 
 
 def banner_observations(headers):
@@ -39,13 +44,20 @@ def banner_observations(headers):
             # Return a bounded, control-character-free display value.
             visible = "".join(c for c in value if ord(c) >= 32 and ord(c) != 127)[:512]
             matches = [(m[1], m[2]) for m in PRODUCT.finditer(visible)]
-            if key in {"x-aspnet-version", "x-aspnetmvc-version"} and VERSION.fullmatch(visible):
+            if key in {"x-aspnet-version", "x-aspnetmvc-version"} and VERSION.fullmatch(
+                visible
+            ):
                 matches.append((category, visible))
-            observations.append({
-                "header": name,
-                "value": visible,
-                "version_disclosed": bool(PRODUCT_VERSION.search(visible) or any(version for _, version in matches)),
-            })
+            observations.append(
+                {
+                    "header": name,
+                    "value": visible,
+                    "version_disclosed": bool(
+                        PRODUCT_VERSION.search(visible)
+                        or any(version for _, version in matches)
+                    ),
+                }
+            )
             for product, version in matches:
                 identity = (product.lower(), version, name)
                 technologies[identity] = {
@@ -59,9 +71,9 @@ def banner_observations(headers):
 
 # Split commas outside quoted authority values; treat clear and invalid syntax separately.
 ALT_ENTRY = re.compile(
-    r'^\s*(?P<protocol>[A-Za-z0-9!#$%&\x27*+.^_`|~-]+)\s*=\s*'
+    r"^\s*(?P<protocol>[A-Za-z0-9!#$%&\x27*+.^_`|~-]+)\s*=\s*"
     r'"(?P<authority>(?:[^"\\]|\\.)+)"\s*'
-    r'(?P<params>(?:;\s*[^;,]+)*)\s*$'
+    r"(?P<params>(?:;\s*[^;,]+)*)\s*$"
 )
 ALT_PARAM = re.compile(r"\s*([A-Za-z0-9_-]+)\s*=\s*([0-9]+)\s*")
 
@@ -154,10 +166,14 @@ def alt_svc_observations(headers):
                 protocols.append(match["protocol"])
 
     result["protocols"] = sorted(set(protocols))
-    result["draft_http3"] = sorted({p for p in protocols if re.fullmatch(r"h3-[0-9]+", p)})
+    result["draft_http3"] = sorted(
+        {p for p in protocols if re.fullmatch(r"h3-[0-9]+", p)}
+    )
     for key, protocol in (("http2", "h2"), ("http3", "h3")):
-        result[key] = "unknown" if invalid else (
-            "advertised" if protocol in protocols else "not_advertised"
+        result[key] = (
+            "unknown"
+            if invalid
+            else ("advertised" if protocol in protocols else "not_advertised")
         )
     result["status"] = "invalid" if invalid else "observed"
     return result
@@ -204,7 +220,8 @@ def hsts_observations(headers, https):
         preload_directive="preload" in directives,
     )
     report["header_requirements_met"] = (
-        report["max_age"] >= 31536000 and report["include_subdomains"]
+        report["max_age"] >= 31536000
+        and report["include_subdomains"]
         and report["preload_directive"]
     )
     return report

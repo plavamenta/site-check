@@ -2,9 +2,8 @@
 
 import ssl
 
-from services.common.network import DestinationBlocked, is_public_ip
 from services.common.deadline import remaining
-
+from services.common.network import DestinationBlocked, is_public_ip
 
 MAX_CONNECTION_ATTEMPTS = 3
 

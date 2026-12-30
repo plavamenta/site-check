@@ -1,25 +1,29 @@
-from services.common.outcomes import json_object, array_value, object_value, optional_text, text_array, ProviderPayloadError
 import requests
 import tldextract
+
 from services.common import provider_http
-from services.domain.whois_info import get_rs_whois_info
-from services.common.ttl_cache import TTLCache
-
-from services.domain.registration_utils import (
-    empty_registration,
-    calculate_domain_age as calculate_age
+from services.common.outcomes import (
+    ProviderPayloadError,
+    array_value,
+    json_object,
+    object_value,
+    optional_text,
+    text_array,
 )
-
+from services.common.ttl_cache import TTLCache
+from services.domain.registration_utils import calculate_domain_age as calculate_age
+from services.domain.registration_utils import empty_registration
+from services.domain.whois_info import get_rs_whois_info
 
 IANA_RDAP_URL = "https://data.iana.org/rdap/dns.json"
 
-extract_domain = tldextract.TLDExtract(
-    suffix_list_urls=()
-)
+extract_domain = tldextract.TLDExtract(suffix_list_urls=())
 
 
 RDAP_SERVICES_CACHE = TTLCache(
-    ttl=24 * 3600, max_entries=1, cacheable=lambda services: bool(services),
+    ttl=24 * 3600,
+    max_entries=1,
+    cacheable=lambda services: bool(services),
     mark_cached=False,
 )
 
@@ -30,11 +34,7 @@ def get_rdap_services():
 
 def _fetch_rdap_services():
 
-    response = provider_http.get(
-        IANA_RDAP_URL,
-        timeout=10,
-        allow_redirects=False
-    )
+    response = provider_http.get(IANA_RDAP_URL, timeout=10, allow_redirects=False)
 
     if response.status_code != 200:
         raise ValueError("IANA registry unavailable")
@@ -55,11 +55,8 @@ def get_rdap_server(domain):
     tld = domain.split(".")[-1]
 
     for extensions, servers in get_rdap_services():
-
         if tld in extensions:
-
             for server in servers:
-
                 if server.startswith("https://"):
                     return server.rstrip("/")
 
@@ -88,7 +85,6 @@ def get_registrar(data):
         vcard = array_value(entity.get("vcardArray", []))
 
         if len(vcard) >= 2:
-
             for field in array_value(vcard[1]):
                 array_value(field)
 
@@ -108,13 +104,9 @@ def get_rdap_domain_info(hostname):
 
     domain = extracted.top_domain_under_public_suffix
 
-    result = {
-        **empty_registration(domain or None),
-        "error": None
-    }
+    result = {**empty_registration(domain or None), "error": None}
 
     try:
-
         if not domain:
             raise ValueError("Unknown registered domain")
 
@@ -127,11 +119,9 @@ def get_rdap_domain_info(hostname):
 
         response = provider_http.get(
             f"{server}/domain/{domain}",
-            headers={
-                "Accept": "application/rdap+json"
-            },
+            headers={"Accept": "application/rdap+json"},
             timeout=10,
-            allow_redirects=False
+            allow_redirects=False,
         )
 
         if response.status_code == 404:
@@ -141,35 +131,22 @@ def get_rdap_domain_info(hostname):
             raise ValueError("RDAP rate limit exceeded")
 
         if response.status_code != 200:
-            raise ValueError(
-                f"RDAP returned HTTP {response.status_code}"
-            )
+            raise ValueError(f"RDAP returned HTTP {response.status_code}")
 
         data = json_object(response)
 
-        registration_date = get_event(
-            data, "registration"
+        registration_date = get_event(data, "registration")
+
+        result.update(
+            {
+                "registration_date": registration_date,
+                "expiration_date": get_event(data, "expiration"),
+                "last_updated": get_event(data, "last changed"),
+                "domain_age": calculate_domain_age(registration_date),
+                "registrar": get_registrar(data),
+                "domain_status": text_array(data.get("status", [])),
+            }
         )
-
-        result.update({
-            "registration_date": registration_date,
-
-            "expiration_date": get_event(
-                data, "expiration"
-            ),
-
-            "last_updated": get_event(
-                data, "last changed"
-            ),
-
-            "domain_age": calculate_domain_age(
-                registration_date
-            ),
-
-            "registrar": get_registrar(data),
-
-            "domain_status": text_array(data.get("status", []))
-        })
 
     except ProviderPayloadError:
         result["error"] = "Invalid RDAP response"
@@ -194,15 +171,9 @@ def get_domain_info(hostname):
     # Try RNIDS WHOIS when RDAP is unavailable
     # for Serbian domains.
 
-    if (
-        domain
-        and domain.lower().endswith(".rs")
-        and result.get("error")
-    ):
-
+    if domain and domain.lower().endswith(".rs") and result.get("error"):
         whois_result = get_rs_whois_info(domain)
 
         return whois_result
 
     return result
-

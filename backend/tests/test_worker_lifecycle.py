@@ -1,4 +1,5 @@
 """Offline regressions for real subprocess cleanup and shared request cancellation."""
+
 import asyncio
 import json
 import os
@@ -10,9 +11,10 @@ from threading import Event
 from time import monotonic, sleep
 
 import pytest
+from fastapi import FastAPI
+
 import security
 from error_handlers import register_exception_handlers
-from fastapi import FastAPI
 from request_cancellation import RequestCancellationMiddleware
 from services.client_side import page_analysis
 from services.common import process_runner
@@ -39,10 +41,13 @@ def run_for(token, function):
 
 
 def sleeper(pid_file):
-    return [sys.executable, "-c",
-            "import os,sys,time; from pathlib import Path; "
-            "Path(sys.argv[1]).write_text(str(os.getpid())); time.sleep(30)",
-            str(pid_file)]
+    return [
+        sys.executable,
+        "-c",
+        "import os,sys,time; from pathlib import Path; "
+        "Path(sys.argv[1]).write_text(str(os.getpid())); time.sleep(30)",
+        str(pid_file),
+    ]
 
 
 def assert_reaped(pid):
@@ -62,7 +67,11 @@ def test_cancellation_terminates_and_reaps_running_worker(tmp_path):
     pid_file = tmp_path / "pid"
     token = CancellationToken()
     with ThreadPoolExecutor(max_workers=1) as pool:
-        result = pool.submit(run_for, token, lambda: process_runner.run_process(sleeper(pid_file), timeout=30))
+        result = pool.submit(
+            run_for,
+            token,
+            lambda: process_runner.run_process(sleeper(pid_file), timeout=30),
+        )
         try:
             wait_until(pid_file.exists)
         finally:
@@ -80,7 +89,9 @@ def test_timeout_terminates_descendant_even_if_parent_exited(tmp_path):
     child = "import os,sys,time; from pathlib import Path; Path(sys.argv[1]).write_text(str(os.getpid())); time.sleep(30)"
     parent = "import subprocess,sys; subprocess.Popen([sys.executable, '-c', sys.argv[1], sys.argv[2]])"
     with pytest.raises(subprocess.TimeoutExpired):
-        process_runner.run_process([sys.executable, "-c", parent, child, str(child_pid)], timeout=1)
+        process_runner.run_process(
+            [sys.executable, "-c", parent, child, str(child_pid)], timeout=1
+        )
     pid = int(child_pid.read_text())
 
     def stopped():
@@ -101,17 +112,25 @@ def test_timeout_terminates_descendant_even_if_parent_exited(tmp_path):
 def test_pre_cancelled_worker_does_not_spawn(monkeypatch):
     token = CancellationToken()
     token.cancel()
-    monkeypatch.setattr(process_runner.subprocess, "Popen",
-                        lambda *args, **kwargs: pytest.fail("Started cancelled process"))
+    monkeypatch.setattr(
+        process_runner.subprocess,
+        "Popen",
+        lambda *args, **kwargs: pytest.fail("Started cancelled process"),
+    )
     with pytest.raises(AnalysisCancelled), cancellation_scope(token):
         process_runner.run_process([sys.executable, "-c", "pass"], timeout=1)
 
 
 def test_worker_frames_are_validated_and_last_frame_is_authoritative():
     def result(stdout, exit_code=0):
-        return process_runner.worker_result(subprocess.CompletedProcess([], exit_code, stdout, ""), "RESULT:")
-    assert result('noise\nRESULT:{"data":{"old":1},"failure":null}\nRESULT:{"data":{"new":2},"failure":null}') == {"new": 2}
-    assert result('RESULT:[1]') is None
+        return process_runner.worker_result(
+            subprocess.CompletedProcess([], exit_code, stdout, ""), "RESULT:"
+        )
+
+    assert result(
+        'noise\nRESULT:{"data":{"old":1},"failure":null}\nRESULT:{"data":{"new":2},"failure":null}'
+    ) == {"new": 2}
+    assert result("RESULT:[1]") is None
     assert result('RESULT:{"data":{"ok":1},"failure":null}', 1) is None
     with pytest.raises(ValueError):
         result('RESULT:{"data":{"old":1},"failure":null}\nRESULT:not-json')
@@ -130,8 +149,12 @@ def test_cancellation_releases_analysis_slot(monkeypatch):
         page_analysis.WORKERS.release()
 
 
-@pytest.mark.parametrize("cancel_owner,cancel_waiter", [(True, False), (False, True), (True, True)])
-def test_shared_cache_cancels_only_after_last_client_disconnects(monkeypatch, cancel_owner, cancel_waiter):
+@pytest.mark.parametrize(
+    "cancel_owner,cancel_waiter", [(True, False), (False, True), (True, True)]
+)
+def test_shared_cache_cancels_only_after_last_client_disconnects(
+    monkeypatch, cancel_owner, cancel_waiter
+):
     cache = TTLCache(ttl=60, max_entries=4, cacheable=lambda _: True)
     owner_token, waiter_token = CancellationToken(), CancellationToken()
     started, subscribed, finish = Event(), Event(), Event()
@@ -153,11 +176,18 @@ def test_shared_cache_cancels_only_after_last_client_disconnects(monkeypatch, ca
         return {"value": 42}
 
     with ThreadPoolExecutor(max_workers=2) as pool:
-        owner = pool.submit(run_for, owner_token, lambda: cache.get_or_fetch("key", fetch))
+        owner = pool.submit(
+            run_for, owner_token, lambda: cache.get_or_fetch("key", fetch)
+        )
         try:
             assert started.wait(3)
-            waiter = pool.submit(run_for, waiter_token, lambda: cache.get_or_fetch(
-                "key", lambda: pytest.fail("Duplicated coalesced work")))
+            waiter = pool.submit(
+                run_for,
+                waiter_token,
+                lambda: cache.get_or_fetch(
+                    "key", lambda: pytest.fail("Duplicated coalesced work")
+                ),
+            )
             assert subscribed.wait(3)
             if cancel_owner:
                 owner_token.cancel()
@@ -184,7 +214,10 @@ def test_shared_cache_cancels_only_after_last_client_disconnects(monkeypatch, ca
             assert connected.result(timeout=3) == {"value": 42, "cached": False}
             assert cache.get_if_present("key") == {"value": 42, "cached": True}
         else:
-            assert cache.get_or_fetch("key", lambda: {"value": 43}) == {"value": 43, "cached": False}
+            assert cache.get_or_fetch("key", lambda: {"value": 43}) == {
+                "value": 43,
+                "cached": False,
+            }
 
 
 def test_late_join_retries_abandoned_operation(monkeypatch):
@@ -248,15 +281,32 @@ async def asgi_request(app, path, disconnect, *, chunks=(), method="GET"):
 
     async def send(message):
         messages.append(message)
-        if message["type"] == "http.response.body" and not message.get("more_body", False):
+        if message["type"] == "http.response.body" and not message.get(
+            "more_body", False
+        ):
             finished.set()
 
-    await app({"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
-               "method": method, "scheme": "http", "path": path, "raw_path": path.encode(),
-               "query_string": b"", "root_path": "", "server": ("localhost", 80),
-               "client": ("127.0.0.1", 1),
-               "headers": [(b"host", b"localhost"), (b"content-type", b"application/json")]},
-              receive, send)
+    await app(
+        {
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": method,
+            "scheme": "http",
+            "path": path,
+            "raw_path": path.encode(),
+            "query_string": b"",
+            "root_path": "",
+            "server": ("localhost", 80),
+            "client": ("127.0.0.1", 1),
+            "headers": [
+                (b"host", b"localhost"),
+                (b"content-type", b"application/json"),
+            ],
+        },
+        receive,
+        send,
+    )
     return messages
 
 
@@ -268,7 +318,9 @@ def make_app():
     return app
 
 
-def test_real_disconnect_cancels_worker_and_releases_request_slot(tmp_path, monkeypatch):
+def test_real_disconnect_cancels_worker_and_releases_request_slot(
+    tmp_path, monkeypatch
+):
     monkeypatch.setattr(security, "MAX_CONCURRENT", 1)
     app = make_app()
     pid_file = tmp_path / "pid"
@@ -294,7 +346,9 @@ def test_real_disconnect_cancels_worker_and_releases_request_slot(tmp_path, monk
             disconnect.set()
         await asyncio.wait_for(request, 4)
         assert_reaped(int(pid_file.read_text()))
-        response = await asyncio.wait_for(asgi_request(app, "/api/next", asyncio.Event()), 2)
+        response = await asyncio.wait_for(
+            asgi_request(app, "/api/next", asyncio.Event()), 2
+        )
         assert response[0]["status"] == 200
 
     asyncio.run(run())
@@ -308,10 +362,17 @@ def test_disconnect_middleware_preserves_chunked_post_body():
         return body
 
     async def run():
-        messages = await asgi_request(app, "/api/echo", asyncio.Event(), method="POST",
-                                     chunks=[b'{"host', b'":"example.com"}'])
+        messages = await asgi_request(
+            app,
+            "/api/echo",
+            asyncio.Event(),
+            method="POST",
+            chunks=[b'{"host', b'":"example.com"}'],
+        )
         assert messages[0]["status"] == 200
-        assert json.loads(b"".join(m.get("body", b"") for m in messages)) == {"host": "example.com"}
+        assert json.loads(b"".join(m.get("body", b"") for m in messages)) == {
+            "host": "example.com"
+        }
 
     asyncio.run(run())
 

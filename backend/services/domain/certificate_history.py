@@ -1,4 +1,5 @@
 """Passive, target-scoped Certificate Transparency observations from crt.sh."""
+
 from datetime import datetime, timezone
 
 from schemas.api import APIStatus as S
@@ -13,9 +14,12 @@ URL = "https://crt.sh/"
 MAX_BYTES = 8 * 1024 * 1024
 MAX_CERTIFICATES = 200
 CACHE = TTLCache(
-    ttl=3600, max_entries=128,
-    cacheable=lambda result: result["status"] in {"ok", "no_data"}
-    or (result["status"] == "partial" and result["data"]["queries_completed"] == 2),
+    ttl=3600,
+    max_entries=128,
+    cacheable=lambda result: (
+        result["status"] in {"ok", "no_data"}
+        or (result["status"] == "partial" and result["data"]["queries_completed"] == 2)
+    ),
 )
 
 
@@ -60,11 +64,13 @@ def parse_certificate_rows(rows, domain):
         if not isinstance(raw_id, (int, str)) or isinstance(raw_id, bool):
             malformed += 1
             continue
-        if isinstance(raw_id, str) and (not raw_id.isascii() or not raw_id.isdecimal() or len(raw_id) > 18):
+        if isinstance(raw_id, str) and (
+            not raw_id.isascii() or not raw_id.isdecimal() or len(raw_id) > 18
+        ):
             malformed += 1
             continue
         identifier = int(raw_id)
-        if not 0 < identifier < 10 ** 18:
+        if not 0 < identifier < 10**18:
             malformed += 1
             continue
         common_name = scoped_name(row.get("common_name"), domain)
@@ -72,7 +78,11 @@ def parse_certificate_rows(rows, domain):
         if not isinstance(name_value, str):
             malformed += 1
             name_value = ""
-        names = {name for line in name_value.splitlines() if (name := scoped_name(line, domain))}
+        names = {
+            name
+            for line in name_value.splitlines()
+            if (name := scoped_name(line, domain))
+        }
         if common_name:
             names.add(common_name)
         if not names:
@@ -88,7 +98,9 @@ def parse_certificate_rows(rows, domain):
         existing = by_id.get(identifier)
         if existing:
             existing["names"] = sorted(set(existing["names"]) | names)
-            if logged_at and (not existing["logged_at"] or logged_at < existing["logged_at"]):
+            if logged_at and (
+                not existing["logged_at"] or logged_at < existing["logged_at"]
+            ):
                 existing["logged_at"] = logged_at
             continue
         by_id[identifier] = {
@@ -104,7 +116,11 @@ def parse_certificate_rows(rows, domain):
 
     entries = sorted(
         by_id.values(),
-        key=lambda row: (row["not_before"] or "", row["logged_at"] or "", int(row["id"])),
+        key=lambda row: (
+            row["not_before"] or "",
+            row["logged_at"] or "",
+            int(row["id"]),
+        ),
         reverse=True,
     )
     return entries, malformed
@@ -112,9 +128,14 @@ def parse_certificate_rows(rows, domain):
 
 def empty_data(domain):
     return {
-        "domain": domain, "certificates": [], "total_observed": 0,
-        "unique_names": 0, "unique_issuers": 0, "truncated": False,
-        "queries_completed": 0, "queries_expected": 2,
+        "domain": domain,
+        "certificates": [],
+        "total_observed": 0,
+        "unique_names": 0,
+        "unique_issuers": 0,
+        "truncated": False,
+        "queries_completed": 0,
+        "queries_expected": 2,
     }
 
 
@@ -141,20 +162,32 @@ def fetch_certificate_history(domain):
                 break
 
     entries, malformed = parse_certificate_rows(rows, domain)
-    data.update({
-        "certificates": entries[:MAX_CERTIFICATES],
-        "total_observed": len(entries),
-        "unique_names": len({name for row in entries for name in row["names"]}),
-        "unique_issuers": len({row["issuer"] for row in entries if row["issuer"]}),
-        "truncated": len(entries) > MAX_CERTIFICATES,
-    })
+    data.update(
+        {
+            "certificates": entries[:MAX_CERTIFICATES],
+            "total_observed": len(entries),
+            "unique_names": len({name for row in entries for name in row["names"]}),
+            "unique_issuers": len({row["issuer"] for row in entries if row["issuer"]}),
+            "truncated": len(entries) > MAX_CERTIFICATES,
+        }
+    )
     if not data["queries_completed"]:
         error = failures[0]
-        return response(domain, SOURCE, data, error.status, warnings=warnings, message=str(error), cached=False)
+        return response(
+            domain,
+            SOURCE,
+            data,
+            error.status,
+            warnings=warnings,
+            message=str(error),
+            cached=False,
+        )
     if malformed:
         warnings.append(f"{malformed} provider entries were incomplete or malformed.")
     if data["truncated"]:
-        warnings.append(f"Showing the newest {MAX_CERTIFICATES} certificate entries from this response.")
+        warnings.append(
+            f"Showing the newest {MAX_CERTIFICATES} certificate entries from this response."
+        )
     if failures or malformed or data["truncated"]:
         status = S.PARTIAL
     else:

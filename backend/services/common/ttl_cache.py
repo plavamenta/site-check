@@ -1,4 +1,5 @@
 """Bounded, process-local TTL cache with per-key request coalescing."""
+
 from collections import OrderedDict
 from concurrent.futures import Future
 from concurrent.futures import TimeoutError as FutureTimeout

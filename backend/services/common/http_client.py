@@ -1,4 +1,5 @@
 """Pinned, bounded HTTP transport for analyzed sites, not provider API calls."""
+
 import http.client
 import ipaddress
 import socket
@@ -30,7 +31,9 @@ def resolve_public_addresses(domain, port=443):
     if not _DNS_SLOTS.acquire(blocking=False):
         raise DeadlineExceeded("DNS resolution workers are busy")
     try:
-        future = _DNS_POOL.submit(socket.getaddrinfo, domain, port, type=socket.SOCK_STREAM)
+        future = _DNS_POOL.submit(
+            socket.getaddrinfo, domain, port, type=socket.SOCK_STREAM
+        )
     except BaseException:
         _DNS_SLOTS.release()
         raise
@@ -65,8 +68,12 @@ class PublicHTTPConnection(http.client.HTTPConnection):
 
 class PublicHTTPSConnection(http.client.HTTPSConnection):
     def __init__(self, domain, address, port=443):
-        super().__init__(domain, port=port, timeout=CONNECT_SECONDS,
-                         context=ssl.create_default_context())
+        super().__init__(
+            domain,
+            port=port,
+            timeout=CONNECT_SECONDS,
+            context=ssl.create_default_context(),
+        )
         self.address = address
 
     def connect(self):
@@ -122,7 +129,9 @@ def open_response(url, *, method="GET", headers=None):
     with deadline_scope(HTTP_HOP_SECONDS):
         parsed, port = validate_destination(url)
         addresses = resolve_public_addresses(parsed.hostname, port)
-        cls = PublicHTTPSConnection if parsed.scheme == "https" else PublicHTTPConnection
+        cls = (
+            PublicHTTPSConnection if parsed.scheme == "https" else PublicHTTPConnection
+        )
         connection = connect_document(cls, parsed.hostname, addresses, port)
         path = parsed.path or "/"
         if parsed.query:
@@ -130,9 +139,15 @@ def open_response(url, *, method="GET", headers=None):
         response = None
         try:
             with response_budget(connection):
-                connection.request(method, path, headers={
-                    "User-Agent": "SiteCheck/1.0", "Connection": "close", **(headers or {}),
-                })
+                connection.request(
+                    method,
+                    path,
+                    headers={
+                        "User-Agent": "SiteCheck/1.0",
+                        "Connection": "close",
+                        **(headers or {}),
+                    },
+                )
                 response = connection.getresponse()
                 remaining()
                 yield response, connection
@@ -151,7 +166,10 @@ def fetch_http_response(url):
         for name, value in response.getheaders():
             headers.setdefault(name.lower(), []).append(value)
         return {
-            "url": url, "protocol": parsed.scheme.upper(), "port": port,
-            "http_status": response.status, "connected_ip": connection.address,
+            "url": url,
+            "protocol": parsed.scheme.upper(),
+            "port": port,
+            "http_status": response.status,
+            "connected_ip": connection.address,
             "headers": headers,
         }

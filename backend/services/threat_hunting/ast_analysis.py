@@ -9,7 +9,8 @@ from collections import Counter
 from functools import lru_cache
 from time import monotonic
 
-from services.threat_hunting.obfuscation import ObfuscationFeatures, unavailable as obfuscation_unavailable
+from services.threat_hunting.obfuscation import ObfuscationFeatures
+from services.threat_hunting.obfuscation import unavailable as obfuscation_unavailable
 
 AST_MAX_NODES = 150_000
 AST_SECONDS_PER_SCRIPT = 2.0
@@ -17,16 +18,31 @@ AST_MAX_BYTES = 512 * 1024
 
 # Fixed feature names and observation identifiers: suitable for later datasets.
 FUNCTION_TYPES = {
-    "function_declaration", "function_expression", "generator_function",
-    "generator_function_declaration", "arrow_function", "method_definition",
+    "function_declaration",
+    "function_expression",
+    "generator_function",
+    "generator_function_declaration",
+    "arrow_function",
+    "method_definition",
 }
 LOOP_TYPES = {"for_statement", "for_in_statement", "while_statement", "do_statement"}
 BRANCH_TYPES = {"if_statement", "switch_statement", "ternary_expression"}
 ASSIGNMENT_TYPES = {"assignment_expression", "augmented_assignment_expression"}
 METRIC_FIELDS = (
-    "nodes", "named_nodes", "max_depth", "functions", "calls", "constructors",
-    "strings", "identifiers", "assignments", "loops", "branches", "imports",
-    "error_nodes", "missing_nodes",
+    "nodes",
+    "named_nodes",
+    "max_depth",
+    "functions",
+    "calls",
+    "constructors",
+    "strings",
+    "identifiers",
+    "assignments",
+    "loops",
+    "branches",
+    "imports",
+    "error_nodes",
+    "missing_nodes",
 )
 
 # A syntactic match is an observation, not proof of invocation of the built-in
@@ -57,12 +73,20 @@ RULES = {
     "session_storage": ("sessionStorage method", "storage"),
 }
 CALLS = {
-    "eval": "eval", "Function": "function_constructor", "atob": "atob",
-    "String.fromCharCode": "from_char_code", "String.fromCodePoint": "from_code_point",
-    "decodeURIComponent": "decode_uri_component", "unescape": "unescape",
-    "fetch": "fetch", "XMLHttpRequest": "xhr", "WebSocket": "websocket",
-    "EventSource": "event_source", "navigator.sendBeacon": "send_beacon",
-    "document.write": "document_write", "document.writeln": "document_writeln",
+    "eval": "eval",
+    "Function": "function_constructor",
+    "atob": "atob",
+    "String.fromCharCode": "from_char_code",
+    "String.fromCodePoint": "from_code_point",
+    "decodeURIComponent": "decode_uri_component",
+    "unescape": "unescape",
+    "fetch": "fetch",
+    "XMLHttpRequest": "xhr",
+    "WebSocket": "websocket",
+    "EventSource": "event_source",
+    "navigator.sendBeacon": "send_beacon",
+    "document.write": "document_write",
+    "document.writeln": "document_writeln",
     "import": "dynamic_import",
 }
 STORAGE_METHODS = {"getItem", "setItem", "removeItem", "clear", "key"}
@@ -74,23 +98,29 @@ IDENTIFIER = re.compile(rb"[a-zA-Z_$][a-zA-Z0-9_$]{0,63}")
 def javascript_language():
     # Load lazily so missing optional parser wheels do not prevent the API,
     # script hash collection or previous literal scans from starting.
-    from tree_sitter import Language
     import tree_sitter_javascript
+    from tree_sitter import Language
+
     return Language(tree_sitter_javascript.language())
 
 
 def unavailable(reason):
     return {
-        "status": "unavailable", "reason": reason, "metrics": None,
-        "node_types": {}, "observations": [], "has_parse_errors": None,
-        "limited": False, "obfuscation": obfuscation_unavailable(reason),
+        "status": "unavailable",
+        "reason": reason,
+        "metrics": None,
+        "node_types": {},
+        "observations": [],
+        "has_parse_errors": None,
+        "limited": False,
+        "obfuscation": obfuscation_unavailable(reason),
     }
 
 
 def identifier(node, source):
     if node is None or node.end_byte - node.start_byte > 66:
         return None
-    data = source[node.start_byte:node.end_byte]
+    data = source[node.start_byte : node.end_byte]
     if node.type == "string":
         # Recognize only an unescaped simple property string, not arbitrary
         # expressions or computed/decoded property values.
@@ -114,7 +144,9 @@ def member_path(node, source, depth=0):
     if node.type not in {"member_expression", "subscript_expression"}:
         return None
     obj = node.child_by_field_name("object")
-    prop = node.child_by_field_name("property" if node.type == "member_expression" else "index")
+    prop = node.child_by_field_name(
+        "property" if node.type == "member_expression" else "index"
+    )
     # foo[bar] is a dynamic expression, not a literal property named bar.
     if node.type == "subscript_expression" and (prop is None or prop.type != "string"):
         return None
@@ -135,7 +167,9 @@ def observation_for(node, source):
         return None
     kind = node.type
     if kind in {"call_expression", "new_expression"}:
-        callee = node.child_by_field_name("function" if kind == "call_expression" else "constructor")
+        callee = node.child_by_field_name(
+            "function" if kind == "call_expression" else "constructor"
+        )
         path = normalized_path(callee, source)
         if not path:
             return None
@@ -152,10 +186,20 @@ def observation_for(node, source):
                         break
                     first = args.named_child(index)
                 if first is not None and first.type in {"string", "template_string"}:
-                    return "string_timeout" if name == "setTimeout" else "string_interval"
-        if len(path) >= 2 and path[-1] == "insertAdjacentHTML" and kind == "call_expression":
+                    return (
+                        "string_timeout" if name == "setTimeout" else "string_interval"
+                    )
+        if (
+            len(path) >= 2
+            and path[-1] == "insertAdjacentHTML"
+            and kind == "call_expression"
+        ):
             return "insert_adjacent_html"
-        if len(path) == 2 and path[0] in {"localStorage", "sessionStorage"} and path[1] in STORAGE_METHODS:
+        if (
+            len(path) == 2
+            and path[0] in {"localStorage", "sessionStorage"}
+            and path[1] in STORAGE_METHODS
+        ):
             return "local_storage" if path[0] == "localStorage" else "session_storage"
     elif kind in ASSIGNMENT_TYPES:
         target = normalized_path(node.child_by_field_name("left"), source)
@@ -179,11 +223,16 @@ def scan_ast(body, *, deadline=None):
     """Return stable features and observations from complete collected bytes."""
     if len(body) > AST_MAX_BYTES:
         return unavailable("Script exceeds AST analysis size limit")
-    end = min(deadline, monotonic() + AST_SECONDS_PER_SCRIPT) if deadline is not None else monotonic() + AST_SECONDS_PER_SCRIPT
+    end = (
+        min(deadline, monotonic() + AST_SECONDS_PER_SCRIPT)
+        if deadline is not None
+        else monotonic() + AST_SECONDS_PER_SCRIPT
+    )
     if monotonic() >= end:
         return unavailable("AST analysis time budget reached")
     try:
         from tree_sitter import Parser
+
         parser = Parser(javascript_language())
     except (ImportError, OSError, TypeError, ValueError, RuntimeError):
         return unavailable("JavaScript AST parser dependency unavailable")
@@ -194,8 +243,10 @@ def scan_ast(body, *, deadline=None):
     try:
         # The progress callback is honored for callable input. The outer
         # collector subprocess timeout provides an additional hard limit.
-        tree = parser.parse(lambda offset, _point: source[offset:offset + 4096],
-                            progress_callback=lambda *_: monotonic() >= end)
+        tree = parser.parse(
+            lambda offset, _point: source[offset : offset + 4096],
+            progress_callback=lambda *_: monotonic() >= end,
+        )
         if tree is None:
             return unavailable("AST parsing time budget reached")
     except (ValueError, RuntimeError):
@@ -221,7 +272,13 @@ def scan_ast(body, *, deadline=None):
         metrics["missing_nodes"] += int(node.is_missing)
         if node.is_named:
             types[kind] += 1
-            if kind in {"identifier", "string", "escape_sequence", "subscript_expression", "binary_expression"}:
+            if kind in {
+                "identifier",
+                "string",
+                "escape_sequence",
+                "subscript_expression",
+                "binary_expression",
+            }:
                 obfuscation.visit(node, source, kind)
             metrics["named_nodes"] += 1
             metrics["functions"] += int(kind in FUNCTION_TYPES)
@@ -233,16 +290,28 @@ def scan_ast(body, *, deadline=None):
             metrics["loops"] += int(kind in LOOP_TYPES)
             metrics["branches"] += int(kind in BRANCH_TYPES)
             metrics["imports"] += int(kind == "import_statement")
-            rule = observation_for(node, source) if kind in {
-                "call_expression", "new_expression", "assignment_expression",
-                "augmented_assignment_expression", "member_expression", "subscript_expression",
-            } else None
+            rule = (
+                observation_for(node, source)
+                if kind
+                in {
+                    "call_expression",
+                    "new_expression",
+                    "assignment_expression",
+                    "augmented_assignment_expression",
+                    "member_expression",
+                    "subscript_expression",
+                }
+                else None
+            )
             if rule:
                 if rule not in observations:
                     label, category = RULES[rule]
                     observations[rule] = {
-                        "id": rule, "label": label, "category": category,
-                        "first_line": node.start_point.row + 1, "occurrences": 0,
+                        "id": rule,
+                        "label": label,
+                        "category": category,
+                        "first_line": node.start_point.row + 1,
+                        "occurrences": 0,
                     }
                 observations[rule]["occurrences"] += 1
 
@@ -258,13 +327,21 @@ def scan_ast(body, *, deadline=None):
         break
 
     has_errors = root.has_error
-    reason = ("AST traversal time or node limit reached" if limited else
-              "Parser recovered from syntax errors; observations may be incomplete" if has_errors else None)
+    reason = (
+        "AST traversal time or node limit reached"
+        if limited
+        else "Parser recovered from syntax errors; observations may be incomplete"
+        if has_errors
+        else None
+    )
     status = "partial" if limited or has_errors else "ok"
     return {
-        "status": status, "reason": reason,
-        "metrics": metrics, "node_types": dict(sorted(types.items())),
-        "observations": list(observations.values()), "has_parse_errors": has_errors,
+        "status": status,
+        "reason": reason,
+        "metrics": metrics,
+        "node_types": dict(sorted(types.items())),
+        "observations": list(observations.values()),
+        "has_parse_errors": has_errors,
         "limited": limited,
         "obfuscation": obfuscation.finish(list(observations.values()), status, reason),
     }
@@ -287,8 +364,11 @@ def summarize_ast(rows, discovered, collection_incomplete):
     else:
         status = "ok"
     return {
-        "status": status, "parsed_scripts": len(parsed), "complete_scripts": complete,
-        "partial_scripts": partial, "unavailable_scripts": failed,
+        "status": status,
+        "parsed_scripts": len(parsed),
+        "complete_scripts": complete,
+        "partial_scripts": partial,
+        "unavailable_scripts": failed,
         "scripts_with_observations": sum(bool(scan["observations"]) for scan in parsed),
         "distinct_patterns": len({obs["id"] for obs in findings}),
         "pattern_occurrences": sum(obs["occurrences"] for obs in findings),

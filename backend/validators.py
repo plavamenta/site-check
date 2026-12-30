@@ -2,6 +2,7 @@ import ipaddress
 from typing import Literal
 
 from fastapi import HTTPException
+
 from services.common.domains import DOMAIN_PATTERN
 from services.common.network import is_public_ip
 from services.common.web_target import build_page_target
@@ -26,8 +27,7 @@ def validate_public_ip(ip: str) -> str:
 
     if not is_public_ip(address):
         raise HTTPException(
-            status_code=400,
-            detail="Only public IP addresses are supported"
+            status_code=400, detail="Only public IP addresses are supported"
         )
 
     return address

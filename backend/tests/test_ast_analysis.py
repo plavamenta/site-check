@@ -24,15 +24,18 @@ def test_structural_metrics_match_tree():
     assert report["metrics"]["strings"] == 1
     assert report["metrics"]["named_nodes"] == sum(report["node_types"].values())
     from tree_sitter import Parser
+
     tree = Parser(ast.javascript_language()).parse(source)
+
     def count(node):
         return 1 + sum(count(child) for child in node.children)
+
     assert report["metrics"]["nodes"] == count(tree.root_node)
     assert ASTScriptScan.model_validate(report).status == "ok"
 
 
 def test_api_observations_are_from_syntax_not_comments_or_strings():
-    scan = ast.scan_ast(b'''// eval("comment"); fetch("comment");
+    scan = ast.scan_ast(b"""// eval("comment"); fetch("comment");
 const text = "eval('not runtime code')";
 window["eval"]("fixture");
 window?.fetch("/fixture");
@@ -44,11 +47,19 @@ el.innerHTML = "fixture";
 document.cookie = "fixture";
 const cookie = document.cookie;
 String.fromCharCode(65);
-import("./fixture.js");''')
+import("./fixture.js");""")
     assert scan["status"] == "ok"
     found = observations(scan)
-    assert set(found) == {"eval", "fetch", "websocket", "string_timeout", "inner_html",
-                          "document_cookie", "from_char_code", "dynamic_import"}
+    assert set(found) == {
+        "eval",
+        "fetch",
+        "websocket",
+        "string_timeout",
+        "inner_html",
+        "document_cookie",
+        "from_char_code",
+        "dynamic_import",
+    }
     assert found["eval"]["first_line"] == 3 and found["eval"]["occurrences"] == 1
     assert found["document_cookie"]["occurrences"] == 2
     assert found["string_timeout"]["occurrences"] == 1
@@ -65,19 +76,21 @@ def test_syntax_recovery_is_partial():
 
 def test_node_limit_and_deadline_report_incomplete():
     with patch.object(ast, "AST_MAX_NODES", 4):
-        scan = ast.scan_ast(b'const x = 1; const y = 2;')
+        scan = ast.scan_ast(b"const x = 1; const y = 2;")
         assert scan["status"] == "partial" and scan["limited"]
         assert scan["metrics"]["nodes"] == 4
-    assert ast.scan_ast(b'const x=1;', deadline=monotonic() - 1)["status"] == "unavailable"
+    assert (
+        ast.scan_ast(b"const x=1;", deadline=monotonic() - 1)["status"] == "unavailable"
+    )
 
 
 def test_invalid_encoding_missing_parser_and_size_limit():
-    assert ast.scan_ast(b'\xff')["metrics"] is None
-    assert ast.scan_ast('fetch("/");'.encode('utf-16'))["status"] == "ok"
+    assert ast.scan_ast(b"\xff")["metrics"] is None
+    assert ast.scan_ast('fetch("/");'.encode("utf-16"))["status"] == "ok"
     with patch.object(ast, "javascript_language", side_effect=ImportError):
-        assert ast.scan_ast(b'x')["status"] == "unavailable"
+        assert ast.scan_ast(b"x")["status"] == "unavailable"
     with patch.object(ast, "AST_MAX_BYTES", 1):
-        assert ast.scan_ast(b'xx')["status"] == "unavailable"
+        assert ast.scan_ast(b"xx")["status"] == "unavailable"
 
 
 def test_duplicate_metadata_scanned_once_and_summary_unique():
@@ -95,6 +108,9 @@ def test_duplicate_metadata_scanned_once_and_summary_unique():
     assert ASTSummary.model_validate(summary).complete_scripts == 1
 
 
-@pytest.mark.parametrize(("discovered", "incomplete", "expected"), [(0, False, "no_data"), (0, True, "unavailable"), (2, True, "unavailable")])
+@pytest.mark.parametrize(
+    ("discovered", "incomplete", "expected"),
+    [(0, False, "no_data"), (0, True, "unavailable"), (2, True, "unavailable")],
+)
 def test_absent_content_summary(discovered, incomplete, expected):
     assert ast.summarize_ast([], discovered, incomplete)["status"] == expected

@@ -14,12 +14,19 @@ MAX_FINDINGS_PER_SCRIPT = 25
 MAX_URL_CHARS = 4096
 
 # Explicit HTTP(S)/WS(S) URLs and quoted protocol-relative URL references.
-_URL = re.compile(r"(?i)(?<![\w+.-])(?:(?:https?|wss?)://|(?<=['\"\x60])//)[^\s'\"\x60\\<>]+")
+_URL = re.compile(
+    r"(?i)(?<![\w+.-])(?:(?:https?|wss?)://|(?<=['\"\x60])//)[^\s'\"\x60\\<>]+"
+)
 # A quoted host (optionally with port) or IP literal. Not embedded IP-looking
 # substrings inside arbitrary identifiers, public URLs, or paths.
 _LITERAL = re.compile(r"(?P<q>['\"\x60])(?P<host>[a-zA-Z0-9.:[\]%-]{1,300})(?P=q)")
-_LOCAL_NAME = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*(?:localhost|local)")
-_PRIVATE_V4 = tuple(ipaddress.ip_network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
+_LOCAL_NAME = re.compile(
+    r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*(?:localhost|local)"
+)
+_PRIVATE_V4 = tuple(
+    ipaddress.ip_network(net)
+    for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+)
 _SHARED_V4 = ipaddress.ip_network("100.64.0.0/10")
 _ULA = ipaddress.ip_network("fc00::/7")
 
@@ -35,12 +42,19 @@ def classify_local_host(host):
         # Scope/zone identifiers are not exported.
         ip = ipaddress.ip_address(text.split("%", 1)[0])
     except ValueError:
-        if (len(text) <= 253 and _LOCAL_NAME.fullmatch(text)
-                and (text == "localhost" or text.endswith((".localhost", ".local")))):
+        if (
+            len(text) <= 253
+            and _LOCAL_NAME.fullmatch(text)
+            and (text == "localhost" or text.endswith((".localhost", ".local")))
+        ):
             return text, "local_hostname"
         return None
 
-    actual = ip.ipv4_mapped if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None else ip
+    actual = (
+        ip.ipv4_mapped
+        if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None
+        else ip
+    )
     if actual.is_loopback:
         category = "loopback"
     elif actual.is_link_local:
@@ -74,8 +88,13 @@ def parse_destination(value, *, literal=False):
             return (*identified, None, None) if identified else None
     try:
         parsed = urlsplit("//" + value if literal else value)
-        if literal and (parsed.username is not None or parsed.password is not None
-                        or parsed.path or parsed.query or parsed.fragment):
+        if literal and (
+            parsed.username is not None
+            or parsed.password is not None
+            or parsed.path
+            or parsed.query
+            or parsed.fragment
+        ):
             return None
         identified = classify_local_host(parsed.hostname)
         port = parsed.port
@@ -99,6 +118,7 @@ def scan_local_network(body):
     # Source-order iteration for reproducible first-line evidence without a
     # list of every match in a large/minified script.
     from heapq import merge
+
     candidates = merge(
         ((m.start(), m.group(), "url") for m in _URL.finditer(text)),
         ((m.start(), m.group("host"), "literal") for m in _LITERAL.finditer(text)),
@@ -118,8 +138,12 @@ def scan_local_network(body):
                 limited = True
                 continue
             findings[key] = {
-                "host": host, "category": category, "scheme": scheme, "port": port,
-                "kind": kind, "first_line": bisect_right(newlines, offset) + 1,
+                "host": host,
+                "category": category,
+                "scheme": scheme,
+                "port": port,
+                "kind": kind,
+                "first_line": bisect_right(newlines, offset) + 1,
                 "occurrences": 0,
             }
         findings[key]["occurrences"] += 1
@@ -136,7 +160,8 @@ def summarize_local_network(rows, inventory_report):
     incomplete = inventory_report["status"] == "partial" or limited
     return {
         "status": "partial" if incomplete else "ok" if hosts else "no_data",
-        "analyzed_scripts": len(analyzed), "scripts_with_references": len(positive),
+        "analyzed_scripts": len(analyzed),
+        "scripts_with_references": len(positive),
         "distinct_hosts": len(hosts),
         "reference_rows": sum(len(row["local_network"]["references"]) for row in scans),
         "limited": limited,

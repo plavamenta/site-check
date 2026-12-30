@@ -1,5 +1,5 @@
 """Bounded, read-only DNS audit of one selected hostname."""
-from services.common.cancellation import AnalysisExecutor
+
 from datetime import datetime, timezone
 from threading import BoundedSemaphore
 from time import monotonic
@@ -7,10 +7,10 @@ from time import monotonic
 import dns.exception
 import dns.resolver
 
+from services.common.cancellation import AnalysisExecutor
 from services.common.domains import DOMAIN_PATTERN
 from services.common.ttl_cache import TTLCache
 from services.dns.resolver import create_named_resolver
-
 
 RESOLVERS = (("cloudflare", "Cloudflare"), ("google", "Google"))
 MAX_HOPS = 5
@@ -59,7 +59,9 @@ def inspect_resolver(hostname, resolver_key, resolver_label):
 
     try:
         resolver = create_named_resolver(
-            resolver_key, timeout=1.5, lifetime=DNS_BUDGET,
+            resolver_key,
+            timeout=1.5,
+            lifetime=DNS_BUDGET,
         )
 
         for hop in range(MAX_HOPS + 1):
@@ -74,8 +76,11 @@ def inspect_resolver(hostname, resolver_key, resolver_label):
 
             try:
                 answer = resolver.resolve(
-                    current + ".", "CNAME", search=False,
-                    lifetime=remaining, raise_on_no_answer=False,
+                    current + ".",
+                    "CNAME",
+                    search=False,
+                    lifetime=remaining,
+                    raise_on_no_answer=False,
                 )
             except dns.resolver.NXDOMAIN as error:
                 # NXDOMAIN may refer to an unseen canonical target rather
@@ -144,7 +149,9 @@ def assess_reports(domain, hostname, results):
     if len(results) != len(RESOLVERS) or any(
         item["status"] not in {"exists", "nxdomain"} for item in results
     ):
-        report["note"] = "DNS evidence is incomplete. No takeover conclusion can be drawn."
+        report["note"] = (
+            "DNS evidence is incomplete. No takeover conclusion can be drawn."
+        )
         return report
 
     first = results[0]
@@ -182,7 +189,9 @@ def assess_reports(domain, hostname, results):
     else:
         report["status"] = "no_cname"
         report["severity"] = "info"
-        report["note"] = "No CNAME was observed. Other takeover conditions are outside this check."
+        report["note"] = (
+            "No CNAME was observed. Other takeover conditions are outside this check."
+        )
 
     return report
 
@@ -207,6 +216,4 @@ def run_lookup(domain, hostname):
 
 def get_dangling_dns(domain, hostname):
     check_scope(domain, hostname)
-    return CACHE.get_or_fetch(
-        (domain, hostname), lambda: run_lookup(domain, hostname)
-    )
+    return CACHE.get_or_fetch((domain, hostname), lambda: run_lookup(domain, hostname))

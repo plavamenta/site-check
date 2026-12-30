@@ -2,7 +2,6 @@
 
 import ipaddress
 import secrets
-from services.common.cancellation import AnalysisExecutor
 from datetime import datetime, timezone
 from threading import BoundedSemaphore
 from time import monotonic
@@ -10,10 +9,10 @@ from time import monotonic
 import dns.exception
 import dns.resolver
 
+from services.common.cancellation import AnalysisExecutor
 from services.common.domains import DOMAIN_PATTERN
 from services.common.ttl_cache import TTLCache
 from services.dns.resolver import create_named_resolver
-
 
 RESOLVERS = (("cloudflare", "Cloudflare"), ("google", "Google"))
 SAMPLE_COUNT = 3
@@ -31,8 +30,7 @@ CACHE = TTLCache(
 def sample_names(scope):
     # Keep labels unpredictable and the full DNS name within 253 characters.
     return tuple(
-        f"sitecheck-{secrets.token_hex(8)}.{scope}"
-        for _ in range(SAMPLE_COUNT)
+        f"sitecheck-{secrets.token_hex(8)}.{scope}" for _ in range(SAMPLE_COUNT)
     )
 
 
@@ -42,8 +40,10 @@ def query_addresses(resolver, hostname, record_type, deadline):
         return "incomplete", [], "Lookup budget exceeded"
     try:
         answers = resolver.resolve(
-            hostname + ".", record_type,
-            search=False, lifetime=min(2.0, remaining),
+            hostname + ".",
+            record_type,
+            search=False,
+            lifetime=min(2.0, remaining),
         )
         version = 4 if record_type == "A" else 6
         addresses = {ipaddress.ip_address(answer.to_text()) for answer in answers}
@@ -99,9 +99,7 @@ def inspect_resolver(key, label, names):
     deadline = monotonic() + BUDGET
     return {
         "resolver": label,
-        "samples": [
-            inspect_sample(resolver, name, deadline) for name in names
-        ],
+        "samples": [inspect_sample(resolver, name, deadline) for name in names],
     }
 
 
@@ -133,8 +131,7 @@ def assess_reports(scope, results):
         report["status"] = "observed"
         first = samples[0]
         if all(
-            sample["ipv4"] == first["ipv4"]
-            and sample["ipv6"] == first["ipv6"]
+            sample["ipv4"] == first["ipv4"] and sample["ipv6"] == first["ipv6"]
             for sample in samples
         ):
             report["signature"] = {

@@ -1,12 +1,10 @@
 """Offline DNS namespace boundaries used by infrastructure investigations."""
+
 import tldextract
 
 from services.common.domains import DOMAIN_PATTERN
 
-
-_extract = tldextract.TLDExtract(
-    suffix_list_urls=(), include_psl_private_domains=True
-)
+_extract = tldextract.TLDExtract(suffix_list_urls=(), include_psl_private_domains=True)
 
 
 def describe_scope(hostname):
@@ -27,7 +25,4 @@ def describe_scope(hostname):
 
 
 def is_in_scope(hostname, scope, *, include_apex=True):
-    return (
-        (include_apex and hostname == scope)
-        or hostname.endswith("." + scope)
-    )
+    return (include_apex and hostname == scope) or hostname.endswith("." + scope)

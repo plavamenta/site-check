@@ -57,22 +57,20 @@ def build_endpoints(ip_sources, tls_by_ip, hosting_by_ip):
                 tls = {
                     "status": "Blocked",
                     "valid": None,
-                    "error": "Non-public IP address"
+                    "error": "Non-public IP address",
                 }
             else:
-                tls = {
-                    "status": "Not checked",
-                    "valid": None,
-                    "error": None
-                }
+                tls = {"status": "Not checked", "valid": None, "error": None}
 
-        endpoints.append({
-            "ip": address,
-            "ip_version": ipaddress.ip_address(address).version,
-            "sources": sources,
-            "hosting": hosting_by_ip.get(address),
-            "ssl": tls
-        })
+        endpoints.append(
+            {
+                "ip": address,
+                "ip_version": ipaddress.ip_address(address).version,
+                "sources": sources,
+                "hosting": hosting_by_ip.get(address),
+                "ssl": tls,
+            }
+        )
 
     return endpoints
 
@@ -83,7 +81,7 @@ def summarize_tls(endpoints):
         "invalid": "Invalid",
         "unavailable": "Unavailable",
         "blocked": "Blocked",
-        "not_checked": "Not checked"
+        "not_checked": "Not checked",
     }
 
     return {
@@ -99,12 +97,10 @@ def get_infrastructure_info(domain):
     addresses = list(ip_sources)
 
     ipv4 = [
-        address for address in addresses
-        if ipaddress.ip_address(address).version == 4
+        address for address in addresses if ipaddress.ip_address(address).version == 4
     ]
     ipv6 = [
-        address for address in addresses
-        if ipaddress.ip_address(address).version == 6
+        address for address in addresses if ipaddress.ip_address(address).version == 6
     ]
     public_addresses = [address for address in addresses if is_public_ip(address)]
 
@@ -113,30 +109,20 @@ def get_infrastructure_info(domain):
 
     with (
         AnalysisExecutor(max_workers=1) as hosting_executor,
-        AnalysisExecutor(max_workers=4) as tls_executor
+        AnalysisExecutor(max_workers=4) as tls_executor,
     ):
-        hosting_future = hosting_executor.submit(
-            get_hosting_info,
-            selected
-        )
+        hosting_future = hosting_executor.submit(get_hosting_info, selected)
 
         tls_futures = [
-            tls_executor.submit(analyze_tls, domain, address)
-            for address in selected
+            tls_executor.submit(analyze_tls, domain, address) for address in selected
         ]
 
         hosting = hosting_future.result()
 
-        tls_results = [
-             future.result()
-            for future in tls_futures
-        ]
+        tls_results = [future.result() for future in tls_futures]
 
     tls_by_ip = dict(zip(selected, tls_results))
-    hosting_by_ip = {
-        item["ip"]: item
-        for item in hosting["ip_details"]
-    }
+    hosting_by_ip = {item["ip"]: item for item in hosting["ip_details"]}
 
     endpoints = build_endpoints(ip_sources, tls_by_ip, hosting_by_ip)
 
@@ -151,5 +137,5 @@ def get_infrastructure_info(domain):
         "total_ips": len(addresses),
         "analyzed_ips": len(selected),
         "analysis_limit": MAX_ANALYZED_IPS,
-        "truncated": len(public_addresses) > MAX_ANALYZED_IPS
+        "truncated": len(public_addresses) > MAX_ANALYZED_IPS,
     }

@@ -1,4 +1,5 @@
 """Verify address retry policy without real connections."""
+
 import ssl
 import unittest
 from unittest.mock import Mock, call, patch
@@ -17,8 +18,12 @@ IPV6 = "2606:4700:4700::1111"
 
 class DocumentConnectionTests(unittest.TestCase):
     def setUp(self):
-        self.enterContext(patch("socket.create_connection",
-                                side_effect=AssertionError("Unexpected connection")))
+        self.enterContext(
+            patch(
+                "socket.create_connection",
+                side_effect=AssertionError("Unexpected connection"),
+            )
+        )
 
     def test_first_failure_second_success(self):
         first, second = Mock(), Mock()
@@ -26,8 +31,9 @@ class DocumentConnectionTests(unittest.TestCase):
         factory = Mock(side_effect=[first, second])
         result = connect_document(factory, HOST, [FIRST, SECOND], 443)
         self.assertIs(result, second)
-        self.assertEqual(factory.call_args_list,
-                         [call(HOST, FIRST, 443), call(HOST, SECOND, 443)])
+        self.assertEqual(
+            factory.call_args_list, [call(HOST, FIRST, 443), call(HOST, SECOND, 443)]
+        )
         first.close.assert_called_once()
         second.close.assert_not_called()
 
@@ -37,9 +43,13 @@ class DocumentConnectionTests(unittest.TestCase):
             conn.connect.side_effect = TimeoutError()
         factory = Mock(side_effect=failed)
         with self.assertRaises(TimeoutError):
-            connect_document(factory, HOST, [IPV6, FIRST, FIRST, SECOND, "9.9.9.9"], 443)
-        self.assertEqual(factory.call_args_list, [
-            call(HOST, FIRST, 443), call(HOST, SECOND, 443), call(HOST, IPV6, 443)])
+            connect_document(
+                factory, HOST, [IPV6, FIRST, FIRST, SECOND, "9.9.9.9"], 443
+            )
+        self.assertEqual(
+            factory.call_args_list,
+            [call(HOST, FIRST, 443), call(HOST, SECOND, 443), call(HOST, IPV6, 443)],
+        )
         for conn in failed:
             conn.close.assert_called_once()
 
@@ -68,16 +78,30 @@ class DocumentConnectionTests(unittest.TestCase):
                 response = second.getresponse.return_value
                 response.status = 200
                 response.getheader.side_effect = lambda name, default="": {
-                    "Content-Type": "text/html", "Content-Encoding": "identity"
+                    "Content-Type": "text/html",
+                    "Content-Encoding": "identity",
                 }.get(name, default)
                 response.read.return_value = b"<html>"
-                with patch.object(http_client, "resolve_public_addresses",
-                                  return_value=[FIRST, SECOND]), patch.object(http_client, "PublicHTTPSConnection", side_effect=[first, second]
-                ) as factory:
-                    result = module.fetch_document(HOST, "https://" + HOST + "/", 512, ("text/html",))
+                with (
+                    patch.object(
+                        http_client,
+                        "resolve_public_addresses",
+                        return_value=[FIRST, SECOND],
+                    ),
+                    patch.object(
+                        http_client,
+                        "PublicHTTPSConnection",
+                        side_effect=[first, second],
+                    ) as factory,
+                ):
+                    result = module.fetch_document(
+                        HOST, "https://" + HOST + "/", 512, ("text/html",)
+                    )
                 self.assertEqual(result, (200, b"<html>", False, None))
-                self.assertEqual(factory.call_args_list, [
-                    call(HOST, FIRST, 443), call(HOST, SECOND, 443)])
+                self.assertEqual(
+                    factory.call_args_list,
+                    [call(HOST, FIRST, 443), call(HOST, SECOND, 443)],
+                )
                 first.request.assert_not_called()
                 first.close.assert_called_once()
                 second.request.assert_called_once()
@@ -89,10 +113,19 @@ class DocumentConnectionTests(unittest.TestCase):
                 conn = Mock()
                 conn.getresponse.return_value.status = 403
                 conn.getresponse.return_value.getheader.return_value = ""
-                with patch.object(http_client, "resolve_public_addresses",
-                                  return_value=[FIRST, SECOND]), patch.object(http_client, "PublicHTTPSConnection", return_value=conn
-                ) as factory:
-                    result = module.fetch_document(HOST, "https://" + HOST + "/", 512, ("text/html",))
+                with (
+                    patch.object(
+                        http_client,
+                        "resolve_public_addresses",
+                        return_value=[FIRST, SECOND],
+                    ),
+                    patch.object(
+                        http_client, "PublicHTTPSConnection", return_value=conn
+                    ) as factory,
+                ):
+                    result = module.fetch_document(
+                        HOST, "https://" + HOST + "/", 512, ("text/html",)
+                    )
                 self.assertEqual(result, (403, None, False, None))
                 factory.assert_called_once_with(HOST, FIRST, 443)
                 conn.close.assert_called_once()

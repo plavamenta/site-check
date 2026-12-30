@@ -1,4 +1,5 @@
 """Verify real keep-alive reuse against a local HTTP/1.1 server only."""
+
 import ipaddress
 import json
 import ssl
@@ -58,12 +59,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/large":
             self.respond(200, b"x" * (256 * 1024))
             return
-        body = json.dumps({
-            "authorization": self.headers.get("Authorization"),
-            "api_key": self.headers.get("x-apikey"),
-            "cookie": self.headers.get("Cookie"),
-            "path": self.path,
-        }).encode()
+        body = json.dumps(
+            {
+                "authorization": self.headers.get("Authorization"),
+                "api_key": self.headers.get("x-apikey"),
+                "cookie": self.headers.get("Cookie"),
+                "path": self.path,
+            }
+        ).encode()
         self.respond(200, body, **{"Set-Cookie": "provider=private; Path=/"})
 
     def do_POST(self):
@@ -107,17 +110,27 @@ def test_connection_reused_across_short_lived_worker_threads(local_providers):
     url, server = local_providers()
     for _ in range(3):
         with ThreadPoolExecutor(max_workers=1) as pool:
-            result = pool.submit(provider_http.get, url + "/echo", timeout=2).result(timeout=4)
+            result = pool.submit(provider_http.get, url + "/echo", timeout=2).result(
+                timeout=4
+            )
         assert result.status_code == 200
     assert server.accepted == 1
 
 
 def test_sessions_isolate_cookies_and_auth_even_on_reused_connection(local_providers):
     url, server = local_providers()
-    first = provider_http.get(url + "/echo", timeout=2, headers={
-        "Authorization": "Bearer first", "x-apikey": "first-key",
-    }, cookies={"client": "first-cookie"}).json()
-    second = provider_http.get(url + "/echo", timeout=2, headers={"x-apikey": "second-key"}).json()
+    first = provider_http.get(
+        url + "/echo",
+        timeout=2,
+        headers={
+            "Authorization": "Bearer first",
+            "x-apikey": "first-key",
+        },
+        cookies={"client": "first-cookie"},
+    ).json()
+    second = provider_http.get(
+        url + "/echo", timeout=2, headers={"x-apikey": "second-key"}
+    ).json()
     assert first["authorization"] == "Bearer first"
     assert first["api_key"] == "first-key"
     assert first["cookie"] == "client=first-cookie"
@@ -172,13 +185,17 @@ def test_busy_pool_does_not_block_unrelated_request(local_providers):
 
 def test_request_options_post_and_redirect_behavior(local_providers):
     url, _ = local_providers()
-    response = provider_http.get(url + "/redirect", timeout=(1, 2), allow_redirects=False)
+    response = provider_http.get(
+        url + "/redirect", timeout=(1, 2), allow_redirects=False
+    )
     assert response.status_code == 302
     assert response.history == []
     response = provider_http.get(url + "/redirect", timeout=2, allow_redirects=True)
     assert response.status_code == 200
     assert len(response.history) == 1
-    response = provider_http.post(url, timeout=2, allow_redirects=False, data={"host": "example.com"})
+    response = provider_http.post(
+        url, timeout=2, allow_redirects=False, data={"host": "example.com"}
+    )
     assert response.content == b"host=example.com"
 
 
@@ -186,14 +203,19 @@ def test_request_forwards_timeout_headers_and_streaming_and_detaches_adapter():
     with patch.object(requests.Session, "request", autospec=True) as send:
         send.return_value = object()
         result = provider_http.get(
-            "https://example.com", timeout=(3, 5), allow_redirects=False,
-            headers={"x-apikey": "test"}, stream=True,
+            "https://example.com",
+            timeout=(3, 5),
+            allow_redirects=False,
+            headers={"x-apikey": "test"},
+            stream=True,
         )
     session, method, url = send.call_args.args
     assert method == "GET" and url == "https://example.com"
     assert send.call_args.kwargs == {
-        "timeout": (3, 5), "allow_redirects": False,
-        "headers": {"x-apikey": "test"}, "stream": True,
+        "timeout": (3, 5),
+        "allow_redirects": False,
+        "headers": {"x-apikey": "test"},
+        "stream": True,
     }
     assert result is send.return_value
     assert not session.adapters
@@ -205,9 +227,11 @@ def test_proxy_managers_are_reused_and_retries_not_added():
     )
     try:
         with ThreadPoolExecutor(max_workers=8) as pool:
-            managers = list(pool.map(
-                adapter.proxy_manager_for, ["http://proxy.example.com:8080"] * 24
-            ))
+            managers = list(
+                pool.map(
+                    adapter.proxy_manager_for, ["http://proxy.example.com:8080"] * 24
+                )
+            )
         assert all(manager is managers[0] for manager in managers)
         assert adapter.max_retries.total == 0
     finally:
@@ -215,36 +239,50 @@ def test_proxy_managers_are_reused_and_retries_not_added():
 
 
 def test_provider_error_does_not_close_shared_transport():
-    with patch.object(provider_http._ADAPTER, "close") as close, patch.object(
-        requests.Session, "request", autospec=True, side_effect=requests.Timeout
-    ) as send:
+    with (
+        patch.object(provider_http._ADAPTER, "close") as close,
+        patch.object(
+            requests.Session, "request", autospec=True, side_effect=requests.Timeout
+        ) as send,
+    ):
         with pytest.raises(requests.Timeout):
             provider_http.get("https://example.com", timeout=1)
         close.assert_not_called()
         assert not send.call_args.args[0].adapters
 
 
-def test_https_reuses_tls_connection_and_respects_ca_settings(local_providers, tmp_path, monkeypatch):
+def test_https_reuses_tls_connection_and_respects_ca_settings(
+    local_providers, tmp_path, monkeypatch
+):
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "local.test")])
     now = datetime.now(timezone.utc)
     cert = (
-        x509.CertificateBuilder().subject_name(name).issuer_name(name)
-        .public_key(key.public_key()).serial_number(x509.random_serial_number())
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
         .not_valid_before(now - timedelta(minutes=1))
         .not_valid_after(now + timedelta(days=1))
-        .add_extension(x509.SubjectAlternativeName([
-            x509.IPAddress(ipaddress.ip_address("127.0.0.1"))
-        ]), critical=False)
+        .add_extension(
+            x509.SubjectAlternativeName(
+                [x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]
+            ),
+            critical=False,
+        )
         .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
         .sign(key, hashes.SHA256())
     )
     cert_path, key_path = tmp_path / "cert.pem", tmp_path / "key.pem"
     cert_path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
-    key_path.write_bytes(key.private_bytes(
-        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-        serialization.NoEncryption(),
-    ))
+    key_path.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+    )
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(cert_path, key_path)
     url, server = local_providers(context)
@@ -272,6 +310,7 @@ def test_expired_parent_budget_never_contacts_provider():
 
 def test_late_provider_body_is_closed_and_not_accepted():
     from unittest.mock import Mock
+
     from services.common.deadline import deadline_scope
 
     response = Mock()

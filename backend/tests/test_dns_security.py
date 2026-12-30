@@ -1,4 +1,5 @@
 """Exercise DNS record parsing without sending DNS or HTTP requests."""
+
 import unittest
 from unittest.mock import patch
 
@@ -9,11 +10,20 @@ from services.dns.doh_client import decode_txt
 class DNSSecurityTests(unittest.TestCase):
     def setUp(self):
         self.query = self.enterContext(patch.object(service, "doh_query"))
-        self.enterContext(patch("services.common.provider_http.get", side_effect=AssertionError("Unexpected HTTP")))
+        self.enterContext(
+            patch(
+                "services.common.provider_http.get",
+                side_effect=AssertionError("Unexpected HTTP"),
+            )
+        )
 
     def records(self, *values, error=None):
-        self.query.return_value = {"records": list(values), "error": error,
-                                   "authenticated": False, "response_code": 0}
+        self.query.return_value = {
+            "records": list(values),
+            "error": error,
+            "authenticated": False,
+            "response_code": 0,
+        }
 
     def test_txt_chunks_are_concatenated(self):
         self.assertEqual(decode_txt('"v=spf1 " "-all"'), "v=spf1 -all")
@@ -24,8 +34,11 @@ class DNSSecurityTests(unittest.TestCase):
 
     def test_spf_terminal_policies(self):
         for term, expected in (
-            ("-all", "Hard Fail"), ("~all", "Soft Fail"), ("?all", "Neutral"),
-            ("+all", "Pass All"), ("all", "Pass All"),
+            ("-all", "Hard Fail"),
+            ("~all", "Soft Fail"),
+            ("?all", "Neutral"),
+            ("+all", "Pass All"),
+            ("all", "Pass All"),
             ("redirect=example.net", "Other / redirect"),
         ):
             with self.subTest(term=term):
@@ -56,7 +69,9 @@ class DNSSecurityTests(unittest.TestCase):
         for record in ("v=DMARC1; rua=mailto:test@example.com", "v=DMARC1; p=invalid"):
             with self.subTest(record=record):
                 self.records(record)
-                self.assertEqual(service.check_dmarc("example.com")["status"], "Invalid policy")
+                self.assertEqual(
+                    service.check_dmarc("example.com")["status"], "Invalid policy"
+                )
         self.records("v=DMARC10; p=reject")
         self.assertEqual(service.check_dmarc("example.com")["status"], "Not found")
 
@@ -79,7 +94,9 @@ class DNSSecurityTests(unittest.TestCase):
         self.assertEqual(result["records"], ["v=DKIM1; p="])
         # A published empty p= can signal revocation; do not assert a valid key.
         self.records("v=DKIM1; k=rsa")
-        self.assertEqual(service.check_dkim("example.com", "selector1")["status"], "Not found")
+        self.assertEqual(
+            service.check_dkim("example.com", "selector1")["status"], "Not found"
+        )
 
     def test_dkim_missing_or_invalid_selector_does_not_query(self):
         self.assertEqual(service.check_dkim("example.com")["status"], "Not verified")

@@ -1,5 +1,5 @@
-import ssl
 import socket
+import ssl
 
 from services.common.network import connect_public, is_public_ip
 from services.domain.certificate_info import extract_certificate_info
@@ -35,7 +35,6 @@ def retrieve_certificate(domain, address, verify=True):
     context = ssl.create_default_context()
 
     if not verify:
-
         # Diagnostic retrieval only.
         # Never send HTTP requests or sensitive data
         # through this unverified TLS connection.
@@ -44,39 +43,25 @@ def retrieve_certificate(domain, address, verify=True):
         context.verify_mode = ssl.CERT_NONE
 
     with connect_public(address, 443, 5) as sock:
-
-        with context.wrap_socket(
-            sock,
-            server_hostname=domain
-        ) as tls:
-
-            certificate = tls.getpeercert(
-                binary_form=True
-            )
+        with context.wrap_socket(sock, server_hostname=domain) as tls:
+            certificate = tls.getpeercert(binary_form=True)
 
             if not certificate:
-                raise ValueError(
-                    "No certificate presented"
-                )
+                raise ValueError("No certificate presented")
 
-            result = extract_certificate_info(
-                certificate
-            )
+            result = extract_certificate_info(certificate)
 
             cipher = tls.cipher()
 
-            result.update({
-                "tls_version": tls.version(),
-
-                "cipher": (
-                    cipher[0] if cipher else None
-                ),
-
-                "connected_ip": address,
-
-                "certificate_present": True,
-                "metadata_verified": verify
-            })
+            result.update(
+                {
+                    "tls_version": tls.version(),
+                    "cipher": (cipher[0] if cipher else None),
+                    "connected_ip": address,
+                    "certificate_present": True,
+                    "metadata_verified": verify,
+                }
+            )
 
             return result
 
@@ -109,122 +94,78 @@ def get_ssl_info(domain, addresses):
         "verification_code": None,
         "verification_error": None,
         "metadata_error": None,
-        "error": None
+        "error": None,
     }
 
     addresses = list(dict.fromkeys(addresses))
 
     if not addresses:
-
         result["error"] = "No IP addresses found"
 
         return result
 
-    if not all(
-        is_public_ip(ip) for ip in addresses
-    ):
-
+    if not all(is_public_ip(ip) for ip in addresses):
         result["status"] = "Blocked"
 
-        result["error"] = (
-            "Non-public IP address detected"
-        )
+        result["error"] = "Non-public IP address detected"
 
         return result
 
     for address in addresses[:3]:
-
         try:
-
             # First attempt: normal TLS verification
 
-            certificate = retrieve_certificate(
-                domain,
-                address,
-                verify=True
-            )
+            certificate = retrieve_certificate(domain, address, verify=True)
 
             result.update(certificate)
 
-            result.update({
-                "status": "Valid",
-                "valid": True,
-                "error": None
-            })
+            result.update({"status": "Valid", "valid": True, "error": None})
 
             return result
 
         except ssl.SSLCertVerificationError as error:
-
-            result.update({
-                "status": "Invalid",
-                "valid": False,
-                "connected_ip": address,
-                "verification_reason": classify_verification_error(error),
-
-                "verification_code": (
-                    error.verify_code
-                ),
-
-                "verification_error": (
-                    error.verify_message
-                ),
-
-                "error": error.verify_message
-            })
+            result.update(
+                {
+                    "status": "Invalid",
+                    "valid": False,
+                    "connected_ip": address,
+                    "verification_reason": classify_verification_error(error),
+                    "verification_code": (error.verify_code),
+                    "verification_error": (error.verify_message),
+                    "error": error.verify_message,
+                }
+            )
 
             try:
-
                 # Second attempt: retrieve metadata
                 # without trusting the certificate
 
-                certificate = retrieve_certificate(
-                    domain,
-                    address,
-                    verify=False
-                )
+                certificate = retrieve_certificate(domain, address, verify=False)
 
                 result.update(certificate)
 
             except (ssl.SSLError, OSError, ValueError):
-
                 result["metadata_error"] = (
-                    "Unable to retrieve certificate "
-                    "metadata after verification failure"
+                    "Unable to retrieve certificate metadata after verification failure"
                 )
 
             return result
 
         except socket.timeout:
-
-            result["error"] = (
-                "TLS connection timed out"
-            )
+            result["error"] = "TLS connection timed out"
 
         except ConnectionRefusedError:
-
-            result["error"] = (
-                "Connection to port 443 refused"
-            )
+            result["error"] = "Connection to port 443 refused"
 
         except ssl.SSLError:
-
-            result["error"] = (
-                "TLS handshake failed"
-            )
+            result["error"] = "TLS handshake failed"
 
         except OSError as error:
-
-            result["error"] = (
-                f"Connection to {address}:443 failed: {error}"
-            )
+            result["error"] = f"Connection to {address}:443 failed: {error}"
 
             result["connected_ip"] = address
-            
-        except ValueError:
 
-            result["error"] = (
-                "Unable to parse certificate"
-            )
+        except ValueError:
+            result["error"] = "Unable to parse certificate"
 
     return result

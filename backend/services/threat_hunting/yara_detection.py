@@ -31,7 +31,11 @@ class RulesetError(Exception):
 def read_rule_bundle():
     """Read a bounded, deterministic, flat set of trusted source rules."""
     try:
-        paths = sorted(path for path in RULES_DIR.iterdir() if path.suffix.lower() in {".yar", ".yara"})
+        paths = sorted(
+            path
+            for path in RULES_DIR.iterdir()
+            if path.suffix.lower() in {".yar", ".yara"}
+        )
         if not paths or len(paths) > MAX_RULE_FILES:
             raise RulesetError("No rules or too many local YARA rule files")
         sources = []
@@ -40,15 +44,28 @@ def read_rule_bundle():
         digest = hashlib.sha256()
         for path in paths:
             namespace = path.stem
-            if path.is_symlink() or not path.is_file() or not NAMESPACE.fullmatch(namespace) or namespace in namespaces:
-                raise RulesetError("Invalid local YARA rule filename or duplicate namespace")
+            if (
+                path.is_symlink()
+                or not path.is_file()
+                or not NAMESPACE.fullmatch(namespace)
+                or namespace in namespaces
+            ):
+                raise RulesetError(
+                    "Invalid local YARA rule filename or duplicate namespace"
+                )
             namespaces.add(namespace)
             with path.open("rb") as handle:
                 body = handle.read(MAX_RULE_BYTES - size + 1)
             size += len(body)
             if size > MAX_RULE_BYTES:
                 raise RulesetError("Local YARA rule source size limit reached")
-            digest.update(namespace.encode("ascii") + b"\0" + str(len(body)).encode("ascii") + b"\0" + body)
+            digest.update(
+                namespace.encode("ascii")
+                + b"\0"
+                + str(len(body)).encode("ascii")
+                + b"\0"
+                + body
+            )
             sources.append((namespace, body.decode("utf-8-sig")))
         return digest.hexdigest(), tuple(sources)
     except (OSError, UnicodeError) as exc:
@@ -79,10 +96,13 @@ def rule_metadata(rule):
     if confidence not in ("low", "medium", "high"):
         confidence = "unspecified"
     return {
-        "namespace": rule.namespace, "rule": rule.identifier,
+        "namespace": rule.namespace,
+        "rule": rule.identifier,
         "title": safe_text(meta.get("title"), rule.identifier, 120),
         "description": safe_text(meta.get("description")),
-        "classification": classification, "priority": priority, "confidence": confidence,
+        "classification": classification,
+        "priority": priority,
+        "confidence": confidence,
         "tags": list(rule.tags[:16]),
         # Trusted local rule provenance accompanies both the catalog and matches.
         "category": safe_text(meta.get("category"), None, 120),
@@ -99,7 +119,9 @@ def compile_bundle(fingerprint, sources):
     try:
         import yara_x
     except (ImportError, OSError) as exc:
-        raise RulesetError("YARA-X engine unavailable; install backend requirements") from exc
+        raise RulesetError(
+            "YARA-X engine unavailable; install backend requirements"
+        ) from exc
     compiler = yara_x.Compiler()
     compiler.enable_includes(False)
     try:
@@ -111,7 +133,9 @@ def compile_bundle(fingerprint, sources):
             raise RulesetError("Local YARA rules have compiler errors or warnings")
         compiled = compiler.build()
         if compiled.imports():
-            raise RulesetError("YARA module imports are not enabled for JavaScript scanning")
+            raise RulesetError(
+                "YARA module imports are not enabled for JavaScript scanning"
+            )
         catalog = []
         for rule in compiled:
             if len(catalog) >= MAX_RULES or len(rule.patterns) > MAX_PATTERNS_PER_RULE:
@@ -120,8 +144,11 @@ def compile_bundle(fingerprint, sources):
         if not catalog:
             raise RulesetError("No compiled YARA rules")
         info = {
-            "ruleset_sha256": fingerprint, "engine": "YARA-X", "engine_version": version("yara-x"),
-            "rules_loaded": len(catalog), "rules": catalog,
+            "ruleset_sha256": fingerprint,
+            "engine": "YARA-X",
+            "engine_version": version("yara-x"),
+            "rules_loaded": len(catalog),
+            "rules": catalog,
         }
         return compiled, info
     except yara_x.CompileError as exc:
@@ -150,8 +177,11 @@ def worker_ruleset():
 
 def unavailable(reason, info=None):
     return {
-        "status": "unavailable", "reason": reason, "ruleset_sha256": info["ruleset_sha256"] if info else None,
-        "matches": [], "evidence_limited": False,
+        "status": "unavailable",
+        "reason": reason,
+        "ruleset_sha256": info["ruleset_sha256"] if info else None,
+        "matches": [],
+        "evidence_limited": False,
     }
 
 
@@ -170,6 +200,7 @@ def scan_yara(body, *, deadline=None):
     if deadline is not None and deadline - monotonic() < SCAN_TIMEOUT:
         return unavailable("YARA analysis time budget reached", info)
     import yara_x
+
     try:
         scanner = yara_x.Scanner(compiled)
         scanner.set_timeout(SCAN_TIMEOUT)
@@ -186,14 +217,23 @@ def scan_yara(body, *, deadline=None):
                 sample_count = min(len(instances), OFFSET_SAMPLES, remaining_samples)
                 limited |= len(instances) > sample_count
                 remaining_samples -= sample_count
-                evidence.append({
-                    "pattern": pattern.identifier, "occurrences": len(instances),
-                    "samples": [{"offset": match.offset, "length": match.length} for match in instances[:sample_count]],
-                })
+                evidence.append(
+                    {
+                        "pattern": pattern.identifier,
+                        "occurrences": len(instances),
+                        "samples": [
+                            {"offset": match.offset, "length": match.length}
+                            for match in instances[:sample_count]
+                        ],
+                    }
+                )
             matches.append({**rule_metadata(rule), "evidence": evidence})
         return {
-            "status": "ok", "reason": None, "ruleset_sha256": info["ruleset_sha256"],
-            "matches": matches, "evidence_limited": limited,
+            "status": "ok",
+            "reason": None,
+            "ruleset_sha256": info["ruleset_sha256"],
+            "matches": matches,
+            "evidence_limited": limited,
         }
     except yara_x.TimeoutError:
         return unavailable("YARA scan timed out", info)
@@ -214,7 +254,9 @@ def summarize_yara(rows, discovered, collection_incomplete):
         status = "partial"
     else:
         status = "ok"
-    fingerprints = {scan["ruleset_sha256"] for scan in unique.values() if scan["ruleset_sha256"]}
+    fingerprints = {
+        scan["ruleset_sha256"] for scan in unique.values() if scan["ruleset_sha256"]
+    }
     info = None
     if len(fingerprints) == 1:
         try:
@@ -227,9 +269,14 @@ def summarize_yara(rows, discovered, collection_incomplete):
         status = "partial"
     matches = [match for scan in scanned for match in scan["matches"]]
     return {
-        "status": status, "ruleset": info, "scanned_scripts": len(scanned),
-        "unavailable_scripts": failed, "scripts_with_matches": sum(bool(scan["matches"]) for scan in scanned),
-        "distinct_rules_matched": len({(match["namespace"], match["rule"]) for match in matches}),
+        "status": status,
+        "ruleset": info,
+        "scanned_scripts": len(scanned),
+        "unavailable_scripts": failed,
+        "scripts_with_matches": sum(bool(scan["matches"]) for scan in scanned),
+        "distinct_rules_matched": len(
+            {(match["namespace"], match["rule"]) for match in matches}
+        ),
         "rule_matches": len(matches),
         "evidence_limited": any(scan["evidence_limited"] for scan in scanned),
     }

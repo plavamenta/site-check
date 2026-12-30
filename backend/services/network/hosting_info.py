@@ -3,7 +3,6 @@
 import ipaddress
 
 from schemas.api import APIStatus as S
-
 from services.common.api_result import utc_now
 from services.common.ipinfo import CACHE_TTL, get_ip_details
 from services.common.network import is_public_ip

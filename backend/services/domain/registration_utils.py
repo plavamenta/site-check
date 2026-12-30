@@ -10,7 +10,7 @@ def empty_registration(domain):
         "domain_age": None,
         "registrar": None,
         "domain_status": [],
-        "rdap_server": None
+        "rdap_server": None,
     }
 
 
@@ -25,10 +25,7 @@ def calculate_domain_age(registration_date, *, normalize_z=False):
         created = datetime.fromisoformat(registration_date)
         now = datetime.now(timezone.utc)
 
-        return round(
-            (now - created).total_seconds() / (365.2425 * 86400),
-            2
-        )
+        return round((now - created).total_seconds() / (365.2425 * 86400), 2)
 
     except (ValueError, TypeError):
         return None

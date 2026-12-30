@@ -33,7 +33,15 @@ def test_entropy_known_values_and_normalized_source():
 def test_literal_shapes_entropy_and_size_without_returning_contents():
     encoded = base64.b64encode(bytes(range(192)))
     hex_text = bytes(range(32)).hex().encode()
-    result = scan(b'const encoded = "' + encoded + b'";\nconst hex = "' + hex_text + b'";\nconst long = "' + b'Z' * 300 + b'";')
+    result = scan(
+        b'const encoded = "'
+        + encoded
+        + b'";\nconst hex = "'
+        + hex_text
+        + b'";\nconst long = "'
+        + b"Z" * 300
+        + b'";'
+    )
     metrics = result["metrics"]
     assert result["status"] == "ok"
     assert metrics["quoted_strings"] == 3
@@ -50,17 +58,20 @@ def test_literal_shapes_entropy_and_size_without_returning_contents():
     assert "Z" * 300 not in str(result)
 
 
-@pytest.mark.parametrize("data", [b"ABC" * 22, b"ABcd1234" * 8 + b"!", b"ABcd1234" * 8 + b"=", b"ABcd1234+_" * 8])
+@pytest.mark.parametrize(
+    "data",
+    [b"ABC" * 22, b"ABcd1234" * 8 + b"!", b"ABcd1234" * 8 + b"=", b"ABcd1234+_" * 8],
+)
 def test_base64_shape_rejects_non_candidates(data):
     assert not obf.base64_like(data)
 
 
 def test_comments_and_escaped_backslashes_not_misclassified():
-    source = br'''// eval("fixture"); atob("fixture"); \x41\x42\x43\x44\x45\x46\x47\x48
+    source = rb"""// eval("fixture"); atob("fixture"); \x41\x42\x43\x44\x45\x46\x47\x48
 const code = "eval('fixture'); atob('fixture');";
 const slash = "\\x41";
 const message = "hello";
-'''
+"""
     result = scan(source)
     metrics = result["metrics"]
     assert result["status"] == "ok"
@@ -70,12 +81,12 @@ const message = "hello";
 
 
 def test_ast_escape_concat_computed_and_cooccurrence():
-    result = scan(br'''const value = "\x41\x42\x43\x44\u0045\u0046\u0047\u0048";
+    result = scan(rb"""const value = "\x41\x42\x43\x44\u0045\u0046\u0047\u0048";
 const key = "name";
 const combined = "a" + "b";
 const result = obj[key];
 eval("fixture");
-atob("fixture");''')
+atob("fixture");""")
     m = result["metrics"]
     assert m["hex_escapes"] == 4 and m["unicode_escapes"] == 4
     assert m["computed_property_accesses"] == 1
@@ -87,7 +98,7 @@ atob("fixture");''')
 
 
 def test_minification_characteristics_are_not_malware_verdicts():
-    result = scan(b'function f(a,b){' + b'a=b+a;' * 400 + b'return a;}')
+    result = scan(b"function f(a,b){" + b"a=b+a;" * 400 + b"return a;}")
     assert result["status"] == "ok"
     assert result["metrics"]["short_identifier_ratio"] >= 0.7
     assert result["metrics"]["long_lines"] == 1
@@ -96,7 +107,7 @@ def test_minification_characteristics_are_not_malware_verdicts():
 
 
 def test_null_entropy_and_ratio_without_qualifying_nodes():
-    result = scan(b'// no code')
+    result = scan(b"// no code")
     assert result["metrics"]["max_literal_entropy"] is None
     assert result["metrics"]["short_identifier_ratio"] is None
     assert result["indicators"] == []
@@ -105,17 +116,21 @@ def test_null_entropy_and_ratio_without_qualifying_nodes():
 def test_parse_limits_and_encoding_do_not_fabricate_complete_features():
     with patch.object(ast, "AST_MAX_NODES", 4):
         assert scan(b'const abc = "hello"; const def = "world";')["status"] == "partial"
-    result = scan(b'\xff')
+    result = scan(b"\xff")
     assert result["status"] == "unavailable" and result["metrics"] is None
-    result = scan(b'const = ;')
+    result = scan(b"const = ;")
     assert result["status"] == "partial"
 
 
 def test_unique_content_scan_summary_and_missing_content():
     cache = {}
     with patch.object(si, "scan_ast", wraps=ast.scan_ast) as parse:
-        first = si.metadata(b'const string = "' + b'X' * 300 + b'";', "inline_utf8", cache=cache)
-        second = si.metadata(b'const string = "' + b'X' * 300 + b'";', "response_bytes", cache=cache)
+        first = si.metadata(
+            b'const string = "' + b"X" * 300 + b'";', "inline_utf8", cache=cache
+        )
+        second = si.metadata(
+            b'const string = "' + b"X" * 300 + b'";', "response_bytes", cache=cache
+        )
     assert parse.call_count == 1
     assert first["obfuscation"] == second["obfuscation"]
     assert "obfuscation" not in first["ast"]

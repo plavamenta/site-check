@@ -3,8 +3,8 @@ from time import monotonic
 
 import dns.exception
 import dns.resolver
-from schemas.api import APIStatus as S
 
+from schemas.api import APIStatus as S
 from services.common.outcomes import mark_failure
 from services.dns.resolver import create_named_resolver
 
@@ -26,9 +26,7 @@ S3_WEBSITE = re.compile(
     rf"(?P<region>{REGION})\.amazonaws\.com"
 )
 
-GCS_ENDPOINT = re.compile(
-    rf"(?P<bucket>{BUCKET})\.storage\.googleapis\.com"
-)
+GCS_ENDPOINT = re.compile(rf"(?P<bucket>{BUCKET})\.storage\.googleapis\.com")
 
 
 # Provider service endpoints, not guesses based on brand names.
@@ -147,7 +145,10 @@ def storage_alias_references(aliases):
                 "access_status": "not_verified",
             }
         record_type = hop.get("record_type")
-        if record_type in {"A", "AAAA"} and record_type not in references[key]["record_types"]:
+        if (
+            record_type in {"A", "AAAA"}
+            and record_type not in references[key]["record_types"]
+        ):
             references[key]["record_types"].append(record_type)
     return list(references.values())
 
@@ -175,9 +176,7 @@ def get_cloud_storage(domain, hostname):
     deadline = monotonic() + DNS_BUDGET
 
     try:
-        resolver = create_named_resolver(
-            "cloudflare", timeout=2, lifetime=DNS_BUDGET
-        )
+        resolver = create_named_resolver("cloudflare", timeout=2, lifetime=DNS_BUDGET)
 
         for _ in range(MAX_HOPS):
             if current in visited:
@@ -200,21 +199,25 @@ def get_cloud_storage(domain, hostname):
 
             target = str(records[0].target).lower().rstrip(".")
 
-            report["cname_chain"].append({
-                "hostname": current,
-                "target": target,
-            })
+            report["cname_chain"].append(
+                {
+                    "hostname": current,
+                    "target": target,
+                }
+            )
 
             storage = identify_storage(target)
 
             if storage:
-                report["references"].append({
-                    **storage,
-                    "hostname": current,
-                    "endpoint": target,
-                    "source": "DNS CNAME",
-                    "access_status": "not_verified",
-                })
+                report["references"].append(
+                    {
+                        **storage,
+                        "hostname": current,
+                        "endpoint": target,
+                        "source": "DNS CNAME",
+                        "access_status": "not_verified",
+                    }
+                )
                 report["status"] = "found"
                 return report
 

@@ -133,13 +133,13 @@ test('last activity logs finished runs, groups one operation and includes the la
 test('every finding the app can produce explains risk, exceptions and fix', () => {
   const source = path => readFileSync(new URL('../../backend/services/server_side/' + path, import.meta.url), 'utf8')
   const titles = new Set()
+  // Match finding literals regardless of how Ruff wraps Python arguments.
   for (const [file, pattern] of [
-    ['csp_analysis.py', /(?:finding\(|check\([^\n]*?)"csp_[a-z_]+",\s*"([^"{]+)"/g],
-    ['csp_analysis.py', /"csp_[a-z_]+", "([^"{]+)"/g],
-    ['header_analysis.py', /finding\("[a-z_]+",\s*"([^"]+)"/g],
-    ['cors_analysis.py', /"[a-z_]+", "(?:warning|info)",\s*"([^"]+)"/g],
-    ['cookie_security.py', /"message": "([^"]+)"\n\s*\}\)/g],
-    ['cookie_security.py', /add\("([^"]+)",/g]
+    ['csp_analysis.py', /"csp_[a-z_]+",\s*"([^"{]+)"/g],
+    ['header_analysis.py', /finding\(\s*"[a-z_]+",\s*"([^"]+)"/g],
+    ['cors_analysis.py', /"[a-z_]+",\s*"(?:warning|info)",\s*"([^"]+)"/g],
+    ['cookie_security.py', /"message":\s*"([^"]+)"\s*,?\s*\}\s*\)/g],
+    ['cookie_security.py', /add\(\s*"([^"]+)",/g]
   ]) for (const match of source(file).matchAll(pattern)) titles.add(match[1])
   for (const directive of ['base-uri', 'form-action', 'frame-ancestors']) titles.add('CSP uses broad ' + directive + ' sources')
   // Cookie advice messages are recommendations, not finding titles.

@@ -1,4 +1,5 @@
 """Offline cache policy, isolation and concurrency regression tests."""
+
 from concurrent.futures import Future, ThreadPoolExecutor
 from threading import Event
 from unittest.mock import Mock
@@ -11,14 +12,21 @@ from services.common.ttl_cache import TTLCache
 from services.discovery import reverse_ip, subdomains
 from services.dns.dns_comparison import create_comparison_cache
 from services.domain import domain_info
-from services.reputation.cache import create_reputation_cache
 from services.reputation import virustotal_reputation as vt
+from services.reputation.cache import create_reputation_cache
 from services.server_side import cache as server_cache
-from services.server_side import cors_analysis, public_documents, security_headers, tls_capabilities
+from services.server_side import (
+    cors_analysis,
+    public_documents,
+    security_headers,
+    tls_capabilities,
+)
 
 
 def cache(**kwargs):
-    return TTLCache(ttl=60, max_entries=2, cacheable=lambda r: r["status"] == "ok", **kwargs)
+    return TTLCache(
+        ttl=60, max_entries=2, cacheable=lambda r: r["status"] == "ok", **kwargs
+    )
 
 
 def report(value=1):
@@ -51,7 +59,9 @@ def test_lru_capacity_and_nested_snapshot_isolation():
     assert hit == {**report(), "cached": True}
     hit["value"].append(101)
     c.get_or_fetch("c", lambda: report(3))
-    assert c.get_or_fetch("a", lambda: pytest.fail("recently used entry evicted"))["value"] == [1]
+    assert c.get_or_fetch("a", lambda: pytest.fail("recently used entry evicted"))[
+        "value"
+    ] == [1]
     assert not c.get_or_fetch("b", lambda: report(4))["cached"]
 
 
@@ -69,7 +79,10 @@ def test_failed_refresh_evicts_old_result_and_retry_is_live():
     c = cache()
     c.get_or_fetch("a", report)
     failure = {"status": "rate_limited", "error": "quota"}
-    assert c.get_or_fetch("a", lambda: failure, refresh=True) == {**failure, "cached": False}
+    assert c.get_or_fetch("a", lambda: failure, refresh=True) == {
+        **failure,
+        "cached": False,
+    }
     assert c.get_or_fetch("a", lambda: report(2)) == {**report(2), "cached": False}
 
 
@@ -97,7 +110,10 @@ def test_concurrent_same_key_waits_and_can_retry_after_exception(monkeypatch, ra
         try:
             assert started.wait(3)
             second = pool.submit(
-                c.get_or_fetch, "a", lambda: pytest.fail("duplicate fetch"), refresh=True
+                c.get_or_fetch,
+                "a",
+                lambda: pytest.fail("duplicate fetch"),
+                refresh=True,
             )
             assert joined.wait(3)
         finally:
@@ -114,7 +130,8 @@ def test_concurrent_same_key_waits_and_can_retry_after_exception(monkeypatch, ra
             waiter["value"].append(99)
             assert owner["value"] == [1]
             assert c.get_or_fetch("a", lambda: pytest.fail("cache miss")) == {
-                **report(), "cached": True
+                **report(),
+                "cached": True,
             }
 
 
@@ -141,7 +158,10 @@ def test_slow_virustotal_target_does_not_block_independent_target(monkeypatch):
         assert slow.result(timeout=3)["target"] == "slow.example.com"
 
 
-@pytest.mark.parametrize("status", ["ok", "no_data", "partial", "error", "unavailable", "blocked", "rate_limited"])
+@pytest.mark.parametrize(
+    "status",
+    ["ok", "no_data", "partial", "error", "unavailable", "blocked", "rate_limited"],
+)
 def test_reputation_cache_preserves_provider_status_policies(status):
     for statuses in (("ok", "no_data"), ("ok",)):
         c = create_reputation_cache(statuses)
@@ -151,25 +171,47 @@ def test_reputation_cache_preserves_provider_status_policies(status):
         assert fetch.call_count == (1 if status in statuses else 2)
 
 
-@pytest.mark.parametrize("addresses,errors,expected", [
-    (["8.8.8.8"], {}, True), ([], {}, False), (["8.8.8.8"], {"AAAA": "Timeout"}, False),
-])
+@pytest.mark.parametrize(
+    "addresses,errors,expected",
+    [
+        (["8.8.8.8"], {}, True),
+        ([], {}, False),
+        (["8.8.8.8"], {"AAAA": "Timeout"}, False),
+    ],
+)
 def test_dns_comparison_preserves_cache_policy(addresses, errors, expected):
     c = create_comparison_cache()
-    fetch = Mock(return_value={"resolvers": [{"errors": errors}], "unique_ipv4": addresses, "unique_ipv6": []})
+    fetch = Mock(
+        return_value={
+            "resolvers": [{"errors": errors}],
+            "unique_ipv4": addresses,
+            "unique_ipv6": [],
+        }
+    )
     assert not c.get_or_fetch("example.com", fetch)["cached"]
     assert c.get_or_fetch("example.com", fetch)["cached"] == expected
 
 
 def test_subfinder_scope_keys_and_api_cache_provenance(monkeypatch):
-    monkeypatch.setattr(subdomains, "CACHE", TTLCache(ttl=3600, max_entries=128, cacheable=lambda _: True))
+    monkeypatch.setattr(
+        subdomains,
+        "CACHE",
+        TTLCache(ttl=3600, max_entries=128, cacheable=lambda _: True),
+    )
+
     def run(scope):
         return {
-            "total_found": 1, "retained_count": 1, "subdomains": ["www." + scope],
-            "details": {"www." + scope: []}, "truncated": False,
-            "source_counts": {}, "dynamic_count": 0,
-            "snapshot_id": "a" * 32, "checked_at": "2026-01-01T00:00:00Z",
+            "total_found": 1,
+            "retained_count": 1,
+            "subdomains": ["www." + scope],
+            "details": {"www." + scope: []},
+            "truncated": False,
+            "source_counts": {},
+            "dynamic_count": 0,
+            "snapshot_id": "a" * 32,
+            "checked_at": "2026-01-01T00:00:00Z",
         }
+
     fetch = Mock(side_effect=run)
     monkeypatch.setattr(subdomains, "run_subfinder", fetch)
     first = discovery.subdomain_info("shop.example.com")
@@ -184,11 +226,21 @@ def test_subfinder_scope_keys_and_api_cache_provenance(monkeypatch):
 
 
 def test_reverse_ip_failure_is_not_cached_and_success_exposes_cache_flag(monkeypatch):
-    monkeypatch.setattr(reverse_ip, "CACHE", TTLCache(ttl=3600, max_entries=256, cacheable=lambda _: True))
-    fetch = Mock(side_effect=[
-        reverse_ip.ServiceFailure("VirusTotal API quota exceeded", reverse_ip.S.RATE_LIMITED, "PROVIDER_RATE_LIMIT"),
-        {"domains": ["example.com"], "checked_at": "2026-01-01T00:00:00Z"},
-    ])
+    monkeypatch.setattr(
+        reverse_ip,
+        "CACHE",
+        TTLCache(ttl=3600, max_entries=256, cacheable=lambda _: True),
+    )
+    fetch = Mock(
+        side_effect=[
+            reverse_ip.ServiceFailure(
+                "VirusTotal API quota exceeded",
+                reverse_ip.S.RATE_LIMITED,
+                "PROVIDER_RATE_LIMIT",
+            ),
+            {"domains": ["example.com"], "checked_at": "2026-01-01T00:00:00Z"},
+        ]
+    )
     monkeypatch.setattr(reverse_ip, "_fetch_domains", fetch)
     failed = discovery.reverse_ip_lookup("8.8.8.8")
     first = discovery.reverse_ip_lookup("8.8.8.8")
@@ -204,12 +256,18 @@ def test_reverse_ip_failure_is_not_cached_and_success_exposes_cache_flag(monkeyp
 def test_rdap_bootstrap_refreshes_once_day_has_elapsed(monkeypatch):
     clock = [0.0]
     monkeypatch.setattr(ttl_cache, "monotonic", lambda: clock[0])
-    monkeypatch.setattr(domain_info, "RDAP_SERVICES_CACHE", TTLCache(
-        ttl=86400, max_entries=1, cacheable=bool, mark_cached=False
-    ))
-    fetch = Mock(side_effect=[ValueError("registry unavailable"),
-                              [[["com"], ["https://first.example.com"]]],
-                              [[["com"], ["https://second.example.com"]]]])
+    monkeypatch.setattr(
+        domain_info,
+        "RDAP_SERVICES_CACHE",
+        TTLCache(ttl=86400, max_entries=1, cacheable=bool, mark_cached=False),
+    )
+    fetch = Mock(
+        side_effect=[
+            ValueError("registry unavailable"),
+            [[["com"], ["https://first.example.com"]]],
+            [[["com"], ["https://second.example.com"]]],
+        ]
+    )
     monkeypatch.setattr(domain_info, "_fetch_rdap_services", fetch)
     with pytest.raises(ValueError):
         domain_info.get_rdap_services()
@@ -222,15 +280,37 @@ def test_rdap_bootstrap_refreshes_once_day_has_elapsed(monkeypatch):
 
 
 def test_server_side_cache_is_shared_but_keys_isolate_modules_and_targets(monkeypatch):
-    assert all(module.CACHE is server_cache.CACHE for module in (
-        cors_analysis, public_documents, security_headers, tls_capabilities
-    ))
+    assert all(
+        module.CACHE is server_cache.CACHE
+        for module in (
+            cors_analysis,
+            public_documents,
+            security_headers,
+            tls_capabilities,
+        )
+    )
     c = TTLCache(ttl=1200, max_entries=256, cacheable=lambda r: r["status"] == "ok")
     lookups = [
-        (security_headers, "_fetch_security_headers", lambda: security_headers.get_security_headers("example.com", path="/a")),
-        (cors_analysis, "_run_cors_analysis", lambda: cors_analysis.get_cors_analysis("example.com", path="/a")),
-        (public_documents, "_fetch_public_documents", lambda: public_documents.get_public_documents("example.com")),
-        (tls_capabilities, "_fetch_tls_capabilities", lambda: tls_capabilities.get_tls_capabilities("example.com")),
+        (
+            security_headers,
+            "_fetch_security_headers",
+            lambda: security_headers.get_security_headers("example.com", path="/a"),
+        ),
+        (
+            cors_analysis,
+            "_run_cors_analysis",
+            lambda: cors_analysis.get_cors_analysis("example.com", path="/a"),
+        ),
+        (
+            public_documents,
+            "_fetch_public_documents",
+            lambda: public_documents.get_public_documents("example.com"),
+        ),
+        (
+            tls_capabilities,
+            "_fetch_tls_capabilities",
+            lambda: tls_capabilities.get_tls_capabilities("example.com"),
+        ),
     ]
     for i, (module, fetch_name, _) in enumerate(lookups):
         monkeypatch.setattr(module, "CACHE", c)
@@ -239,4 +319,6 @@ def test_server_side_cache_is_shared_but_keys_isolate_modules_and_targets(monkey
         assert lookup()["value"] == [i]
         assert lookup()["cached"] is True
     assert not security_headers.get_security_headers("example.com", path="/b")["cached"]
-    assert not cors_analysis.get_cors_analysis("example.com", path="/a", scheme="http")["cached"]
+    assert not cors_analysis.get_cors_analysis("example.com", path="/a", scheme="http")[
+        "cached"
+    ]

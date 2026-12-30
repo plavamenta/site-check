@@ -2,6 +2,7 @@ import ipaddress
 import os
 
 from fastapi import APIRouter, HTTPException
+
 from schemas.api import (
     API_ERROR_RESPONSES,
     AbuseIPDBData,
@@ -25,7 +26,11 @@ from validators import validate_domain, validate_public_ip
 router = APIRouter(responses=API_ERROR_RESPONSES, prefix="/api/reputation")
 
 
-@router.get("/provider-health", response_model=APIResponse[ProviderHealthData], response_model_exclude_unset=True)
+@router.get(
+    "/provider-health",
+    response_model=APIResponse[ProviderHealthData],
+    response_model_exclude_unset=True,
+)
 def provider_health():
     """Configuration only: never expose credentials or contact external providers."""
     providers = {
@@ -35,24 +40,36 @@ def provider_health():
         "urlscan.io": ("URLSCAN_API_KEY",),
         "ThreatFox": ("THREATFOX_API_KEY",),
     }
-    return response(None, "Site/Check", {
-        "providers": [
-            {"name": name, "configured": any(bool(os.getenv(key, "").strip()) for key in keys)}
-            for name, keys in providers.items()
-        ],
-    })
+    return response(
+        None,
+        "Site/Check",
+        {
+            "providers": [
+                {
+                    "name": name,
+                    "configured": any(bool(os.getenv(key, "").strip()) for key in keys),
+                }
+                for name, keys in providers.items()
+            ],
+        },
+    )
 
 
-@router.get("/virustotal/{domain}", response_model=APIResponse[VirusTotalData], response_model_exclude_unset=True)
-def virustotal_reputation(
-    domain: str,
-    url: str | None = None,
-    refresh: bool = False
-):
+@router.get(
+    "/virustotal/{domain}",
+    response_model=APIResponse[VirusTotalData],
+    response_model_exclude_unset=True,
+)
+def virustotal_reputation(domain: str, url: str | None = None, refresh: bool = False):
     domain = validate_domain(domain)
 
     if url is None:
-        return respond(domain, "VirusTotal", get_virustotal_reputation(domain, "domain", refresh=refresh), reputation_outcome)
+        return respond(
+            domain,
+            "VirusTotal",
+            get_virustotal_reputation(domain, "domain", refresh=refresh),
+            reputation_outcome,
+        )
 
     try:
         validate_provider_page_url(domain, url)
@@ -64,37 +81,68 @@ def virustotal_reputation(
                 "Enter a public HTTP(S) URL belonging "
                 "to the selected hostname, without "
                 "credentials, query parameters or fragments."
-            )
+            ),
         ) from error
 
-    return respond(url, "VirusTotal", get_virustotal_reputation(url, "url", refresh=refresh), reputation_outcome)
+    return respond(
+        url,
+        "VirusTotal",
+        get_virustotal_reputation(url, "url", refresh=refresh),
+        reputation_outcome,
+    )
 
 
-@router.get("/abuseipdb/{ip}", response_model=APIResponse[AbuseIPDBData], response_model_exclude_unset=True)
+@router.get(
+    "/abuseipdb/{ip}",
+    response_model=APIResponse[AbuseIPDBData],
+    response_model_exclude_unset=True,
+)
 def abuseipdb_reputation(ip: str, refresh: bool = False):
     try:
         ip = validate_public_ip(ip)
-        return respond(ip, "AbuseIPDB", get_abuseipdb_reputation(ip, refresh=refresh), reputation_outcome)
+        return respond(
+            ip,
+            "AbuseIPDB",
+            get_abuseipdb_reputation(ip, refresh=refresh),
+            reputation_outcome,
+        )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
-@router.get("/urlhaus/{domain}", response_model=APIResponse[URLhausData], response_model_exclude_unset=True)
+@router.get(
+    "/urlhaus/{domain}",
+    response_model=APIResponse[URLhausData],
+    response_model_exclude_unset=True,
+)
 def urlhaus_reputation(domain: str, refresh: bool = False):
     domain = validate_domain(domain)
-    return respond(domain, "URLhaus", get_urlhaus_reputation(domain, refresh), reputation_outcome)
+    return respond(
+        domain, "URLhaus", get_urlhaus_reputation(domain, refresh), reputation_outcome
+    )
 
 
-@router.get("/urlscan/{domain}", response_model=APIResponse[URLScanData], response_model_exclude_unset=True)
+@router.get(
+    "/urlscan/{domain}",
+    response_model=APIResponse[URLScanData],
+    response_model_exclude_unset=True,
+)
 def urlscan_reputation(domain: str, refresh: bool = False):
     domain = validate_domain(domain)
-    return respond(domain, "urlscan.io", get_urlscan_reputation(domain, refresh), reputation_outcome)
+    return respond(
+        domain,
+        "urlscan.io",
+        get_urlscan_reputation(domain, refresh),
+        reputation_outcome,
+    )
 
 
 @router.get("/threatfox/{indicator}", response_model=APIResponse[ThreatFoxData])
 def threatfox_reputation(indicator: str, refresh: bool = False):
     if "%" in indicator:
-        raise HTTPException(status_code=400, detail="Scoped IP addresses are not supported")
+        raise HTTPException(
+            status_code=400, detail="Scoped IP addresses are not supported"
+        )
     try:
         ipaddress.ip_address(indicator)
     except ValueError:

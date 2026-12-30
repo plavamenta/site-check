@@ -193,10 +193,14 @@ From `backend/` with the virtual environment active:
 ```bash
 python -m pip install -r requirements-dev.txt
 python -m pip check
+python -m ruff check .
+python -m ruff format --check .
 python -m pytest tests/ -q
 python -c "from main import app; print('Backend OK')"
 ```
 
+Ruff checks imports, common Python errors and exception chaining, and enforces consistent formatting with an 88-character preferred line length. To fix sortable imports and formatting locally, run `python -m ruff check --fix .` and `python -m ruff format .`.
+
 Regression tests exercise network validation, error handling, redirect handling, header analysis, discovery, client-side analysis, and related logic. External network operations are mocked where appropriate.
 
-The GitHub Actions CI workflow runs backend dependency checks and pytest, and frontend unit tests, lint and production build checks. A separate Security workflow runs `pip-audit`, `npm audit` and a gitleaks scan of the whole history on pushes, pull requests and once a week, and Dependabot proposes dependency updates. These checks complement, but do not replace, security review.
+The GitHub Actions CI workflow runs backend dependency checks, Ruff lint and formatting checks, and pytest, as well as frontend unit tests, lint and production build checks. A separate Security workflow runs `pip-audit`, `npm audit` and a gitleaks scan of the whole history on pushes, pull requests and once a week, and Dependabot proposes dependency updates. These checks complement, but do not replace, security review.

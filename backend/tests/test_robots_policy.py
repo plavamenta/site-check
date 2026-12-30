@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 import pytest
+
 from services.client_side import document_client as document
 from services.common.document_fetch import UnexpectedContentType
 

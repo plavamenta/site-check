@@ -1,10 +1,9 @@
 import re
+
 import tldextract
 
 from services.common.cancellation import AnalysisExecutor
-
 from services.dns.doh_client import doh_query, get_txt_records
-
 
 extract_domain = tldextract.TLDExtract(suffix_list_urls=())
 
@@ -25,29 +24,24 @@ def check_dnssec(domain):
         "status": "Unknown",
         "authenticated": soa["authenticated"],
         "ds_records": ds["records"],
-        "error": None
+        "error": None,
     }
 
     if soa["error"]:
-
         result["error"] = soa["error"]
 
         return result
 
     if soa["response_code"] == 3:
-
         result["status"] = "NXDOMAIN"
 
     elif soa["authenticated"] and soa["records"]:
-
         result["status"] = "Validated"
 
     elif ds["records"]:
-
         result["status"] = "Not validated"
 
     elif not ds["error"] and not ds["records"]:
-
         result["status"] = "No DS observed"
 
     return result
@@ -63,30 +57,23 @@ def check_spf(domain):
     records = [
         value
         for value in get_txt_records(query)
-        if re.match(
-            r"^v=spf1(?:\s|$)",
-            value,
-            re.IGNORECASE
-        )
+        if re.match(r"^v=spf1(?:\s|$)", value, re.IGNORECASE)
     ]
 
     result = {
         "status": "Not found",
         "records": records,
         "policy": None,
-        "error": query["error"]
+        "error": query["error"],
     }
 
     if query["error"]:
-
         result["status"] = "Unavailable"
 
     elif len(records) > 1:
-
         result["status"] = "Multiple SPF records"
 
     elif len(records) == 1:
-
         result["status"] = "Present"
 
         last_term = records[0].split()[-1].lower()
@@ -96,13 +83,10 @@ def check_spf(domain):
             "~all": "Soft Fail",
             "?all": "Neutral",
             "+all": "Pass All",
-            "all": "Pass All"
+            "all": "Pass All",
         }
 
-        result["policy"] = policies.get(
-            last_term,
-            "Other / redirect"
-        )
+        result["policy"] = policies.get(last_term, "Other / redirect")
 
     return result
 
@@ -112,19 +96,12 @@ def check_spf(domain):
 
 def check_dmarc(domain):
 
-    query = doh_query(
-        f"_dmarc.{domain}",
-        "TXT"
-    )
+    query = doh_query(f"_dmarc.{domain}", "TXT")
 
     records = [
         value
         for value in get_txt_records(query)
-        if re.match(
-            r"^v=DMARC1\s*(?:;|$)",
-            value,
-            re.IGNORECASE
-        )
+        if re.match(r"^v=DMARC1\s*(?:;|$)", value, re.IGNORECASE)
     ]
 
     result = {
@@ -132,30 +109,23 @@ def check_dmarc(domain):
         "records": records,
         "policy": None,
         "subdomain_policy": None,
-        "error": query["error"]
+        "error": query["error"],
     }
 
     if query["error"]:
-
         result["status"] = "Unavailable"
 
     elif len(records) > 1:
-
         result["status"] = "Multiple DMARC records"
 
     elif len(records) == 1:
-
         tags = {}
 
         for part in records[0].split(";"):
-
             if "=" in part:
-
                 key, value = part.split("=", 1)
 
-                tags[key.strip().lower()] = (
-                    value.strip()
-                )
+                tags[key.strip().lower()] = value.strip()
 
         policy = tags.get("p")
 
@@ -163,16 +133,10 @@ def check_dmarc(domain):
 
         result["subdomain_policy"] = tags.get("sp")
 
-        if policy in [
-            "none",
-            "quarantine",
-            "reject"
-        ]:
-
+        if policy in ["none", "quarantine", "reject"]:
             result["status"] = policy.capitalize()
 
         else:
-
             result["status"] = "Invalid policy"
 
     return result
@@ -187,7 +151,7 @@ def check_caa(hostname):
         "status": "Not found",
         "records": [],
         "record_domain": None,
-        "error": None
+        "error": None,
     }
 
     labels = hostname.split(".")
@@ -196,25 +160,24 @@ def check_caa(hostname):
     # Bound the number of requests.
 
     for index in range(min(len(labels), 10)):
-
         candidate = ".".join(labels[index:])
 
         query = doh_query(candidate, "CAA")
 
         if query["error"]:
-
             result["status"] = "Unavailable"
             result["error"] = query["error"]
 
             return result
 
         if query["records"]:
-
-            result.update({
-                "status": "Present",
-                "records": query["records"],
-                "record_domain": candidate
-            })
+            result.update(
+                {
+                    "status": "Present",
+                    "records": query["records"],
+                    "record_domain": candidate,
+                }
+            )
 
             return result
 
@@ -233,47 +196,33 @@ def check_dkim(domain, selector=None):
         "status": "Not verified",
         "selector": selector,
         "records": [],
-        "error": None
+        "error": None,
     }
 
     if not selector:
-
         return result
 
-    if not re.fullmatch(
-        r"[a-zA-Z0-9_-]{1,63}",
-        selector
-    ):
-
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,63}", selector):
         raise ValueError("Invalid DKIM selector")
 
-    query = doh_query(
-        f"{selector}._domainkey.{domain}",
-        "TXT"
-    )
+    query = doh_query(f"{selector}._domainkey.{domain}", "TXT")
 
     records = [
         value
         for value in get_txt_records(query)
-        if re.search(
-            r"(?:^|;)\s*p\s*=",
-            value
-        )
+        if re.search(r"(?:^|;)\s*p\s*=", value)
     ]
 
     result["records"] = records
 
     if query["error"]:
-
         result["status"] = "Unavailable"
         result["error"] = query["error"]
 
     elif records:
-
         result["status"] = "Key record present"
 
     else:
-
         result["status"] = "Not found"
 
     return result
@@ -287,26 +236,18 @@ def check_mx(domain):
     query = doh_query(domain, "MX")
 
     if query["error"]:
-
         status = "Unavailable"
 
     elif query["records"] == ["0 ."]:
-
         status = "Null MX"
 
     elif query["records"]:
-
         status = "MX records present"
 
     else:
-
         status = "No MX records"
 
-    return {
-        "status": status,
-        "records": query["records"],
-        "error": query["error"]
-    }
+    return {"status": status, "records": query["records"], "error": query["error"]}
 
 
 # Main analysis
@@ -316,54 +257,26 @@ def get_dns_security(domain, selector=None):
 
     extracted = extract_domain(domain)
 
-    registered_domain = (
-        extracted.top_domain_under_public_suffix
-    )
+    registered_domain = extracted.top_domain_under_public_suffix
 
     if not registered_domain:
-
-        raise ValueError(
-            "Invalid registered domain"
-        )
+        raise ValueError("Invalid registered domain")
 
     with AnalysisExecutor(max_workers=6) as executor:
-
         tasks = {
-            "dnssec": executor.submit(
-                check_dnssec, registered_domain
-            ),
-
-            "spf": executor.submit(
-                check_spf, registered_domain
-            ),
-
-            "dmarc": executor.submit(
-                check_dmarc, registered_domain
-            ),
-
-            "caa": executor.submit(
-                check_caa, domain
-            ),
-
-            "dkim": executor.submit(
-                check_dkim,
-                registered_domain,
-                selector
-            ),
-
-            "mx": executor.submit(
-                check_mx, registered_domain
-            )
+            "dnssec": executor.submit(check_dnssec, registered_domain),
+            "spf": executor.submit(check_spf, registered_domain),
+            "dmarc": executor.submit(check_dmarc, registered_domain),
+            "caa": executor.submit(check_caa, domain),
+            "dkim": executor.submit(check_dkim, registered_domain, selector),
+            "mx": executor.submit(check_mx, registered_domain),
         }
 
-        results = {
-            name: future.result()
-            for name, future in tasks.items()
-        }
+        results = {name: future.result() for name, future in tasks.items()}
 
     return {
         "domain": domain,
         "registered_domain": registered_domain,
         "source": "Google Public DNS (DoH)",
-        **results
+        **results,
     }

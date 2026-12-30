@@ -1,4 +1,5 @@
 """Translate discovery observations into API outcomes."""
+
 from schemas.api import APIStatus as S
 from services.common.outcomes import failure_status
 
@@ -18,8 +19,11 @@ def reverse_ip_outcome(report):
         return failure_status(report), []
     warnings = []
     if report.get("potentially_truncated"):
-        warnings.append("More provider records may be available." if report.get("next_cursor")
-                        else "Provider pagination could not continue.")
+        warnings.append(
+            "More provider records may be available."
+            if report.get("next_cursor")
+            else "Provider pagination could not continue."
+        )
     if report.get("skipped_records"):
         warnings.append("Some resolution records were malformed or incomplete.")
     if warnings:
@@ -40,8 +44,11 @@ def wildcard_outcome(report):
     status = report.get("status")
     if status == "inconclusive":
         resolvers = report.get("resolvers", [])
-        useful = any(sample.get("status") in {"resolved", "nxdomain", "no_address"}
-                     for row in resolvers for sample in row.get("samples", []))
+        useful = any(
+            sample.get("status") in {"resolved", "nxdomain", "no_address"}
+            for row in resolvers
+            for sample in row.get("samples", [])
+        )
         return (S.PARTIAL if useful else S.UNAVAILABLE), [report.get("note")]
     return S.OK, []
 
@@ -57,7 +64,9 @@ def cloud_outcome(report):
         return S.NO_DATA, []
     if report.get("cname_chain") or report.get("references"):
         return S.PARTIAL, [error or report.get("note")]
-    return (failure_status(report, S.UNAVAILABLE) if error else S.UNAVAILABLE), [report.get("note")]
+    return (failure_status(report, S.UNAVAILABLE) if error else S.UNAVAILABLE), [
+        report.get("note")
+    ]
 
 
 def content_outcome(report):

@@ -1,4 +1,5 @@
 """Observe ASGI disconnects without consuming the application's request body."""
+
 import asyncio
 from contextlib import suppress
 
@@ -35,7 +36,9 @@ class RequestCancellationMiddleware:
 
         async def forwarded_send(message):
             nonlocal finished
-            if message["type"] == "http.response.body" and not message.get("more_body", False):
+            if message["type"] == "http.response.body" and not message.get(
+                "more_body", False
+            ):
                 finished = True
             await send(message)
 

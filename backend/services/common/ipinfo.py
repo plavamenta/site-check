@@ -7,8 +7,8 @@ from hashlib import sha256
 from threading import BoundedSemaphore
 
 import requests
-from schemas.api import APIStatus as S
 
+from schemas.api import APIStatus as S
 from services.common import provider_http
 from services.common.network import is_public_ip
 from services.common.outcomes import (

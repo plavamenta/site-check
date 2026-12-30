@@ -1,12 +1,13 @@
 """Read-only BGP network information from RIPEstat."""
+
 import ipaddress
 import re
 from datetime import datetime, timezone
 from threading import BoundedSemaphore
 
 import requests
-from schemas.api import APIStatus as S
 
+from schemas.api import APIStatus as S
 from services.common import provider_http
 from services.common.network import is_public_ip
 from services.common.outcomes import http_failure, json_object, mark_failure
@@ -66,7 +67,12 @@ def parse_network_info(address, payload):
         raise ValueError("Invalid RIPEstat response")
 
     if payload.get("status") != "ok":
-        report = mark_failure(report, S.UNAVAILABLE, "PROVIDER_REJECTED", "RIPEstat could not complete the lookup")
+        report = mark_failure(
+            report,
+            S.UNAVAILABLE,
+            "PROVIDER_REJECTED",
+            "RIPEstat could not complete the lookup",
+        )
         return report
 
     data = payload.get("data")
@@ -88,14 +94,16 @@ def parse_network_info(address, payload):
     if network.version != ip.version or ip not in network:
         raise ValueError("Prefix does not contain the requested IP")
 
-    report.update({
-        "status": "observed",
-        "prefix": str(network),
-        "prefix_length": network.prefixlen,
-        # String to preserve exact large IPv6 counts in JavaScript.
-        "address_count": str(network.num_addresses),
-        "origin_asns": asns,
-    })
+    report.update(
+        {
+            "status": "observed",
+            "prefix": str(network),
+            "prefix_length": network.prefixlen,
+            # String to preserve exact large IPv6 counts in JavaScript.
+            "address_count": str(network.num_addresses),
+            "origin_asns": asns,
+        }
+    )
     return report
 
 
@@ -103,7 +111,9 @@ def fetch_bgp_info(address):
     report = new_report(address)
 
     if not WORKERS.acquire(blocking=False):
-        report = mark_failure(report, S.UNAVAILABLE, "BUSY", "BGP lookups are busy. Try again later.")
+        report = mark_failure(
+            report, S.UNAVAILABLE, "BUSY", "BGP lookups are busy. Try again later."
+        )
         return report
 
     try:
@@ -116,18 +126,40 @@ def fetch_bgp_info(address):
         )
 
         if response.status_code == 429:
-            report = mark_failure(report, S.RATE_LIMITED, "PROVIDER_RATE_LIMIT", "RIPEstat rate limit exceeded")
+            report = mark_failure(
+                report,
+                S.RATE_LIMITED,
+                "PROVIDER_RATE_LIMIT",
+                "RIPEstat rate limit exceeded",
+            )
         elif response.status_code != 200:
-            report = mark_failure(report, http_failure(response.status_code), "PROVIDER_HTTP_ERROR", f"RIPEstat returned HTTP {response.status_code}")
+            report = mark_failure(
+                report,
+                http_failure(response.status_code),
+                "PROVIDER_HTTP_ERROR",
+                f"RIPEstat returned HTTP {response.status_code}",
+            )
         else:
             return parse_network_info(address, json_object(response))
 
     except requests.Timeout:
-        report = mark_failure(report, S.UNAVAILABLE, "PROVIDER_TIMEOUT", "RIPEstat lookup timed out")
+        report = mark_failure(
+            report, S.UNAVAILABLE, "PROVIDER_TIMEOUT", "RIPEstat lookup timed out"
+        )
     except (ValueError, TypeError):
-        report = mark_failure(report, S.ERROR, "INVALID_PROVIDER_RESPONSE", "Invalid or incomplete RIPEstat response")
+        report = mark_failure(
+            report,
+            S.ERROR,
+            "INVALID_PROVIDER_RESPONSE",
+            "Invalid or incomplete RIPEstat response",
+        )
     except requests.RequestException:
-        report = mark_failure(report, S.UNAVAILABLE, "PROVIDER_CONNECTION", "Unable to connect to RIPEstat")
+        report = mark_failure(
+            report,
+            S.UNAVAILABLE,
+            "PROVIDER_CONNECTION",
+            "Unable to connect to RIPEstat",
+        )
     finally:
         WORKERS.release()
 

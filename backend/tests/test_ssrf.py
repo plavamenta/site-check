@@ -1,10 +1,12 @@
 """Destinations SiteCheck must never reach, however they are written."""
+
 import ast
 import socket
 from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+
 from services.common.http_client import (
     PublicHTTPConnection,
     PublicHTTPSConnection,
@@ -16,22 +18,54 @@ from services.common.web_target import validate_destination
 BACKEND = Path(__file__).resolve().parents[1]
 
 NON_PUBLIC = [
-    "127.0.0.1", "127.255.255.254", "0.0.0.0", "10.0.0.1", "172.16.0.1", "172.31.255.255",
-    "192.168.1.1", "169.254.169.254", "100.64.0.1", "100.100.100.200", "168.63.129.16",
-    "198.18.0.1", "224.0.0.1", "240.0.0.1", "255.255.255.255",
-    "::", "::1", "::ffff:127.0.0.1", "::ffff:8.8.8.8", "fe80::1", "fc00::1", "fd00:ec2::254",
-    "ff02::1", "64:ff9b::7f00:1", "2002:7f00:1::1", "2001:db8::1", "::127.0.0.1",
+    "127.0.0.1",
+    "127.255.255.254",
+    "0.0.0.0",
+    "10.0.0.1",
+    "172.16.0.1",
+    "172.31.255.255",
+    "192.168.1.1",
+    "169.254.169.254",
+    "100.64.0.1",
+    "100.100.100.200",
+    "168.63.129.16",
+    "198.18.0.1",
+    "224.0.0.1",
+    "240.0.0.1",
+    "255.255.255.255",
+    "::",
+    "::1",
+    "::ffff:127.0.0.1",
+    "::ffff:8.8.8.8",
+    "fe80::1",
+    "fc00::1",
+    "fd00:ec2::254",
+    "ff02::1",
+    "64:ff9b::7f00:1",
+    "2002:7f00:1::1",
+    "2001:db8::1",
+    "::127.0.0.1",
 ]
 
 
 def answers(*addresses):
-    return [(socket.AF_INET6 if ":" in ip else socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 443))
-            for ip in addresses]
+    return [
+        (
+            socket.AF_INET6 if ":" in ip else socket.AF_INET,
+            socket.SOCK_STREAM,
+            6,
+            "",
+            (ip, 443),
+        )
+        for ip in addresses
+    ]
 
 
 @pytest.fixture
 def no_network():
-    with patch("socket.create_connection", side_effect=AssertionError("Unexpected connection")) as connect:
+    with patch(
+        "socket.create_connection", side_effect=AssertionError("Unexpected connection")
+    ) as connect:
         yield connect
 
 
@@ -55,7 +89,9 @@ def test_one_private_answer_blocks_the_whole_name():
             resolve_public_addresses("attacker.example")
 
 
-@pytest.mark.parametrize("name", ["localhost", "2130706433", "0x7f000001", "127.1", "0177.0.0.1"])
+@pytest.mark.parametrize(
+    "name", ["localhost", "2130706433", "0x7f000001", "127.1", "0177.0.0.1"]
+)
 def test_alternative_spellings_of_loopback_are_refused(name):
     # Real system resolver: these never leave the machine.
     try:
@@ -65,12 +101,21 @@ def test_alternative_spellings_of_loopback_are_refused(name):
     pytest.fail(f"{name} was accepted")
 
 
-@pytest.mark.parametrize("url", [
-    "file:///etc/passwd", "gopher://example.com/", "ftp://example.com/",
-    "https://user:password@example.com/", "https://example.com@127.0.0.1/",
-    "https://example.com:22/", "http://example.com:6379/", "https:///path",
-    "https://example.com\\@127.0.0.1/", "https://example.com/\r\nHost: localhost",
-])
+@pytest.mark.parametrize(
+    "url",
+    [
+        "file:///etc/passwd",
+        "gopher://example.com/",
+        "ftp://example.com/",
+        "https://user:password@example.com/",
+        "https://example.com@127.0.0.1/",
+        "https://example.com:22/",
+        "http://example.com:6379/",
+        "https:///path",
+        "https://example.com\\@127.0.0.1/",
+        "https://example.com/\r\nHost: localhost",
+    ],
+)
 def test_unsafe_urls_are_refused(url):
     with pytest.raises(ValueError):
         validate_destination(url)
@@ -100,7 +145,11 @@ def test_every_socket_is_opened_through_the_shared_function():
         if source.name == "network.py" and source.parent.name == "common":
             continue
         for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) \
-                    and node.value.id == "socket" and node.attr in {"create_connection", "socket"}:
+            if (
+                isinstance(node, ast.Attribute)
+                and isinstance(node.value, ast.Name)
+                and node.value.id == "socket"
+                and node.attr in {"create_connection", "socket"}
+            ):
                 offenders.append(f"{source.name}:{node.lineno}")
     assert not offenders

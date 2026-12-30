@@ -8,8 +8,15 @@ from schemas.ioc_reputation import IOCReputationSnapshot
 
 class LocalReference(BaseModel):
     host: str
-    category: Literal["local_hostname", "loopback", "link_local", "unspecified",
-                      "private_ipv4", "private_ipv6", "shared_ipv4"]
+    category: Literal[
+        "local_hostname",
+        "loopback",
+        "link_local",
+        "unspecified",
+        "private_ipv4",
+        "private_ipv6",
+        "shared_ipv4",
+    ]
     scheme: Literal["http", "https", "ws", "wss"] | None
     port: int | None
     kind: Literal["url", "literal"]
@@ -34,7 +41,9 @@ class LocalNetworkSummary(BaseModel):
 class ASTObservation(BaseModel):
     id: str
     label: str
-    category: Literal["dynamic_code", "decoding", "network", "loading", "dom", "storage"]
+    category: Literal[
+        "dynamic_code", "decoding", "network", "loading", "dom", "storage"
+    ]
     first_line: int
     occurrences: int
 
@@ -258,7 +267,9 @@ IOCContext = Literal["url_reference", "url_host", "quoted_host", "hash_label"]
 class IOCIdentity(BaseModel):
     type: IOCType
     value: str
-    address_scope: Literal["public", "non_public", "local", "special_use", "unresolved"] | None
+    address_scope: (
+        Literal["public", "non_public", "local", "special_use", "unresolved"] | None
+    )
     scheme: Literal["http", "https", "ws", "wss"] | None
     port: int | None
     host: str | None

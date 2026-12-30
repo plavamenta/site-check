@@ -3,7 +3,6 @@
 import ipaddress
 import socket
 
-
 GLOBAL_IPV6_NETWORK = ipaddress.ip_network("2000::/3")
 # Every client that follows redirects on an analyzed site stops here.
 MAX_REDIRECTS = 10
@@ -12,7 +11,6 @@ PLATFORM_ADDRESSES = {ipaddress.ip_address("168.63.129.16")}
 
 
 class DestinationBlocked(ValueError):
-
     def __init__(self, reason, address=None):
 
         super().__init__(reason)
@@ -82,7 +80,9 @@ def connect_public(address, port, timeout):
     try:
         category = classify_ip(address)
     except ValueError:
-        raise DestinationBlocked("Destination was not resolved to an IP address") from None
+        raise DestinationBlocked(
+            "Destination was not resolved to an IP address"
+        ) from None
     if category != "Public":
         raise DestinationBlocked(f"Blocked destination: {category}", address)
     return socket.create_connection((address, port), timeout=timeout)
