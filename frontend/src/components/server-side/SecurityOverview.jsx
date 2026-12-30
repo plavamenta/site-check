@@ -47,12 +47,16 @@ export default function SecurityOverview({ domain, result, supplemental, loading
       ) : findings.length ? (
         <div className="sitecheck-compact-table">
           <table>
-            <thead><tr><th>Severity</th><th>Finding</th><th>Evidence</th><th>Recommendation</th></tr></thead>
+            <thead><tr><th>Severity</th><th>Finding</th><th>Evidence</th><th>Remediation</th></tr></thead>
             <tbody>{visible.map((finding, i) => (
               <tr key={i}>
                 <td><span className={'sitecheck-pill sitecheck-' + finding.severity}>{levels.find(([l]) => l === finding.severity)[1]}</span></td>
                 <td><button type="button" className="web-summary-link" onClick={() => onOpen(finding.panel)}>{finding.title}</button></td>
-                <td>{finding.evidence}</td><td>{finding.recommendation || 'Review the source panel.'}</td>
+                <td>{finding.evidence}</td><td><details className="sitecheck-finding-details"><summary>Impact &amp; remediation</summary>
+                  <dl><dt>Potential impact</dt><dd>{finding.potentialImpact}</dd>
+                    <dt>Recommendation</dt><dd>{finding.recommendation}</dd>
+                    <dt>Limitation</dt><dd>{finding.limitation}</dd></dl>
+                </details></td>
               </tr>
             ))}</tbody>
           </table>

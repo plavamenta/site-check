@@ -10,6 +10,17 @@ let epoch = 0
 let dropped = 0
 let bytes = 0
 let entries = []
+let revision = 0
+const listeners = new Set()
+export function subscribeCollected(listener) {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+export const collectedRevision = () => revision
+function notifyCollected() {
+  revision++
+  for (const listener of listeners) listener()
+}
 
 export function setCollectedInvestigation(domain) {
   if (root === domain) return
@@ -17,6 +28,7 @@ export function setCollectedInvestigation(domain) {
   epoch++
   sequence = dropped = bytes = 0
   entries = []
+  notifyCollected()
 }
 export const collectedEpoch = () => epoch
 const special = (key, label, keys) => ({
@@ -98,6 +110,7 @@ export function rememberCollectedResponse(requestPath, raw, requestEpoch) {
       bytes -= entries.shift().size
       dropped++
     }
+    notifyCollected()
   } catch {
     // Reporting must never interfere with the original analysis request.
     dropped++

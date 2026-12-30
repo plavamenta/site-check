@@ -31,11 +31,11 @@ const row = (id, label, url, project, options = {}) => ({ id, label, url, projec
 const ipRow = (id, label, prefix, project, options = {}) => row(id, label, null, project, { ipPrefix: prefix, ...options })
 const certs = r => ({ endpoints: array(r.endpoints).map(e => ({ ip: e.ip, ssl: pick(e.ssl, ['valid', 'certificate_present', 'issuer', 'subject', 'expiration_date', 'issued_date', 'fingerprint_sha256', 'expired', 'days_remaining', 'san', 'tls_version', 'cipher']) })) })
 const network = fields('domain', 'ipv4', 'ipv6', 'public_addresses', 'hosting', 'dns_address_status', 'endpoints')
-const rep = fields('status', 'stats', 'total_engines', 'last_analysis_at', 'last_analysis_date', 'last_reported_at', 'provider_status', 'latest_event_at', 'abuse_confidence_score', 'total_reports', 'url_count', 'total_scans', 'malicious_count', 'returned_count', 'event_at', 'last_analysis_date', 'last_reported_at', 'last_seen', 'first_seen', 'related_indicators', 'iocs', 'results', 'urls', 'scans', 'total_capped', 'online_count', 'offline_count', 'not_flagged_count', 'unknown_count', 'last_analysis_stats', 'country', 'isp', 'usage_type', 'is_tor', 'is_whitelisted')
+const rep = fields('status', 'kind', 'target', 'ip', 'final_url', 'categories', 'tags', 'engines', 'stats', 'total_engines', 'last_analysis_at', 'last_analysis_date', 'last_reported_at', 'provider_status', 'latest_event_at', 'abuse_confidence_score', 'total_reports', 'url_count', 'total_scans', 'malicious_count', 'returned_count', 'event_at', 'last_analysis_date', 'last_reported_at', 'last_seen', 'first_seen', 'related_indicators', 'iocs', 'results', 'urls', 'scans', 'total_capped', 'online_count', 'offline_count', 'not_flagged_count', 'unknown_count', 'last_analysis_stats', 'country', 'isp', 'usage_type', 'is_tor', 'is_whitelisted')
 const headers = r => ({
   ...pick(r, ['http_status', 'response_scheme', 'requested_path', 'requested_scheme', 'url', 'connected_ip', 'summary', 'analysis_warning']),
   security_headers: array(r.security_headers).map(h => pick(h, ['name', 'status', 'findings', 'policies'])),
-  cookies: array(r.cookie_security?.cookies).map(c => pick(c, ['name', 'domain', 'path', 'status', 'secure', 'http_only', 'same_site', 'expired', 'findings'])),
+  cookies: array(r.cookie_security?.cookies).map(c => pick(c, ['name', 'domain', 'path', 'status', 'secure', 'http_only', 'same_site', 'expired', 'findings', 'prefix', 'prefix_status', 'prefix_requirements_missing', 'partitioned', 'expiry_source', 'duplicate_attributes', 'path_source'])),
   blocked_response: r.blocked_response_headers ? '403 headers observed; not evaluated as normal-page headers' : undefined,
   findings: buildSecurityFindings(r).filter(f => ['headers', 'cookies'].includes(f.panel))
 })

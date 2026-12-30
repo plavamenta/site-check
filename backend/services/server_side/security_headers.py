@@ -144,7 +144,8 @@ def _fetch_security_headers(domain, path="/", scheme="https"):
     cookie_security = get_cookie_security(
         headers,
         response_hostname,
-        request_path
+        request_path,
+        https=parsed_url.scheme == "https"
     )
 
     complete = (
@@ -186,7 +187,7 @@ def get_security_headers(
         raise ValueError("Unsupported entry scheme")
 
     cache_key = (
-        "server-side-v7",
+        "server-side-v8",
         scheme,
         domain,
         path

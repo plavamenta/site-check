@@ -697,3 +697,26 @@
   color: #151922;
   border-color: #66D9C7;
 }
+
+.web-csp-correlation {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--ed-line);
+}
+.sitecheck-path-input {
+  display: block;
+  width: min(100%, 460px);
+  box-sizing: border-box;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--ed-line);
+  border-radius: 6px;
+  padding: 10px;
+  margin: 8px 0;
+  resize: vertical;
+}
+.sitecheck-finding-details summary { cursor: pointer; font-weight: 600; }
+.sitecheck-finding-details dl { margin: 10px 0 0; }
+.sitecheck-finding-details dt { font-weight: 600; margin-top: 8px; }
+.sitecheck-finding-details dd { margin: 3px 0 0; }

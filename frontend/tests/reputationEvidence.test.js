@@ -73,3 +73,32 @@ test('failed/no-data reports contribute no indicator evidence', () => {
     urlhaus: { status: 'no_data', urls: [{ url: 'hxxps://example[.]com' }] }
   }), [])
 })
+
+test('historical and manual hash observations preserve provider event time and do not imply IP compromise', () => {
+  const rows = collectRelatedIndicators({
+    virusTotal: { domain: { status: 'ok', kind: 'domain', target: 'example.com', stats: { malicious: 0 }, last_analysis_date: latest } },
+    history: [{ base_key: 'reputation:virustotal-domain', provider_status: 'ok', provider_target: 'example.com',
+      data: { kind: 'domain', stats: { malicious: 1 }, last_analysis_date: time, categories: { vendor: 'Phishing' } } }],
+    manual: [{ provider_status: 'ok', data: { lookup_kind: 'hash', provider: 'VirusTotal', value: 'a'.repeat(64), metrics: { malicious: 2 }, event_at: time } }],
+    urlscan: { status: 'ok', scans: [{ hostname: 'example.com', ip: '8.8.8.8', scanned_at: latest, malicious: true }] },
+    threatfox: { domain: { status: 'ok', iocs: [{ ioc_type: 'domain', indicator: 'example.com', threat_type: 'botnet_cc', first_seen: time }] } }
+  })
+  const domain = rows.find(row => row.type === 'Domain')
+  assert.deepEqual(domain.categories, ['C2', 'Malware', 'Phishing'])
+  assert.deepEqual(domain.directProviders, ['ThreatFox', 'VirusTotal'])
+  assert.equal(domain.lastFlagged, '2026-12-03T11:00:00.000Z')
+  assert.equal(rows.find(row => row.type === 'IP').lastFlagged, null)
+  assert.equal(rows.find(row => row.type === 'Hash').indicator, 'a'.repeat(64))
+})
+
+test('redacted URLs may correlate as related evidence but not as exact direct matches', () => {
+  const rows = collectRelatedIndicators({
+    virusTotal: { url: { status: 'ok', kind: 'url', target: 'https://example.com/a', stats: { malicious: 1 } } },
+    urlhaus: { status: 'ok', urls: [{ url: 'https://example.com/a?token=secret', threat: 'malware_download' }] }
+  })
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].flaggedProviders.length, 2)
+  assert.equal(rows[0].directProviders.length, 0)
+  assert.equal(rows[0].lastFlagged, null)
+  assert.ok(!JSON.stringify(rows).includes('secret'))
+})

@@ -73,6 +73,9 @@ def _fetch(domain):
                 "server": page.get("server"),
                 "http_status": page.get("status"),
                 "malicious": malicious,
+                "categories": [value[:80] for value in (
+                    overall.get("categories") if isinstance(overall.get("categories"), list) else []
+                )[:20] if isinstance(value, str)],
                 "report_url": report_url
             })
         total = data.get("total")

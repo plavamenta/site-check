@@ -52,27 +52,38 @@ def analyze_cookie(cookie):
             "message": "Cookie declares a Domain attribute"
         })
 
-    if cookie["name"].startswith("__Secure-"):
+    def add(message, recommendation, severity="warning"):
+        findings.append({"severity": severity, "message": message, "recommendation": recommendation})
 
-        if not cookie["secure"]:
+    if cookie.get("prefix_requirements_missing"):
+        add(f'Invalid {cookie["prefix"]} cookie configuration',
+            "Meet the prefix requirements: " + ", ".join(cookie["prefix_requirements_missing"]) + ".")
+    if cookie.get("partitioned") and not cookie["secure"]:
+        add("Partitioned cookie requires Secure", "Set Secure and deliver the cookie over HTTPS.")
+    if cookie.get("secure") and cookie.get("https_response") is False:
+        add("Secure cookie issued over HTTP", "Issue Secure cookies from an HTTPS response.")
+    if cookie.get("domain_matches_host") is False:
+        add("Cookie Domain does not match response hostname", "Remove Domain or select an applicable parent domain.")
+    if cookie.get("invalid_path"):
+        add("Invalid cookie Path", "Use an absolute cookie path beginning with /. Otherwise the browser may apply its default path.", "review")
+    if cookie.get("invalid_expires"):
+        add("Invalid Expires attribute", "Use a valid HTTP-date or an explicit Max-Age.", "review")
+    if cookie.get("invalid_max_age"):
+        add("Invalid Max-Age attribute", "Set Max-Age in whole seconds; valid Max-Age takes precedence over Expires.", "review")
+    if cookie.get("duplicate_attributes"):
+        add("Duplicate security-relevant cookie attributes",
+            "Emit each attribute once: " + ", ".join(cookie["duplicate_attributes"]) + ".", "review")
 
-            findings.append({
-                "severity": "warning",
-                "message": "Invalid __Secure- cookie configuration"
-            })
-
-    if cookie["name"].startswith("__Host-"):
-
-        if (
-            not cookie["secure"]
-            or not cookie["host_only"]
-            or not cookie["path_explicit_root"]
-        ):
-
-            findings.append({
-                "severity": "warning",
-                "message": "Invalid __Host- cookie configuration"
-            })
+    recommendations = {
+        "Secure flag is missing": "Set Secure on cookies intended for HTTPS.",
+        "Cookie is accessible to JavaScript": "Set HttpOnly for sensitive cookies that do not require script access.",
+        "SameSite policy is not explicitly set": "Choose Lax or Strict when compatible with the application; use None only for required cross-site use with Secure.",
+        "Invalid SameSite attribute": "Use Strict, Lax or None (with Secure).",
+        "SameSite=None requires Secure": "Set Secure and serve over HTTPS for cross-site cookies.",
+        "Cookie declares a Domain attribute": "Omit Domain unless sharing across subdomains is explicitly required.",
+    }
+    for finding in findings:
+        finding.setdefault("recommendation", recommendations.get(finding["message"], "Review the specific cookie attribute."))
 
     if cookie["expired"]:
 
@@ -187,7 +198,8 @@ def get_cookie_recommendations(cookie):
 def get_cookie_security(
     headers,
     hostname,
-    request_path="/"
+    request_path="/",
+    https=None
 ):
 
     cookies = []
@@ -198,7 +210,8 @@ def get_cookie_security(
         cookie = parse_cookie(
             header,
             hostname,
-            request_path
+            request_path,
+            https=https
         )
 
         if cookie is None:

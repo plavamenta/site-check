@@ -34,7 +34,9 @@ export function buildServerExport(domain, result, supplemental = {}, findings = 
       header_statuses: result.security_headers?.map(({ name, status }) => ({ name, status })) ?? null,
       cookie_attributes: result.cookie_security?.cookies?.map(c => ({
         name: c.name, domain: c.domain, secure: c.secure, http_only: c.http_only,
-        same_site: c.same_site, status: c.status, host_only: c.host_only, expired: c.expired
+        same_site: c.same_site, status: c.status, host_only: c.host_only, expired: c.expired,
+        prefix: c.prefix, prefix_status: c.prefix_status, prefix_requirements_missing: c.prefix_requirements_missing,
+        partitioned: c.partitioned, expiry_source: c.expiry_source, duplicate_attributes: c.duplicate_attributes
       })) ?? null,
       redirects: result.https_redirects,
       technologies: result.response_insights?.information_disclosure?.technologies ?? [],
@@ -66,8 +68,8 @@ export function buildServerExport(domain, result, supplemental = {}, findings = 
   }
   const json = { schema_version: 1, scope: 'server-side', domain, exported_at: new Date().toISOString(), findings, coverage, reports }
   const csv = [
-    ['Section', 'Severity / status', 'Finding / observation', 'Evidence', 'Recommendation'],
-    ...findings.map(f => [f.panel, f.severity, f.title, f.evidence, f.recommendation]),
+    ['Section', 'Severity / status', 'Finding / observation', 'Evidence', 'Recommendation', 'Potential impact', 'Limitation'],
+    ...findings.map(f => [f.panel, f.severity, f.title, f.evidence, f.recommendation, f.potentialImpact, f.limitation]),
     ...coverage.map(c => ['coverage', c.status, c.name, '', '']),
     ...(reports.response?.header_statuses || []).map(h => ['headers', h.status, h.name, '', '']),
     ...(reports.response?.csp_directives || []).flatMap(group => group.policies.flatMap((policy, index) =>
@@ -83,7 +85,7 @@ export function buildServerExport(domain, result, supplemental = {}, findings = 
     ...(reports.tls?.cipher_samples || []).map(v => ['tls cipher sample', v.status, v.offered_cipher, v.cipher || v.reason, '']),
     ...(reports.public_documents?.documents || []).map(d => ['documents', d.status, d.document, d.details || d.reason, ''])
   ]
-  return { json, csv }
+  return { json, csv: csv.map(row => [...row, ...Array(Math.max(0, 7 - row.length)).fill('')]) }
 }
 
 export function buildHostExport(domain, inventory) {

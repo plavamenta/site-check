@@ -6,7 +6,7 @@ from email.utils import parsedate_to_datetime
 
 # ==================== COOKIE PARSING ====================
 
-def parse_cookie(header, hostname, request_path="/"):
+def parse_cookie(header, hostname, request_path="/", https=None):
 
     parts = header.split(";")
 
@@ -32,12 +32,15 @@ def parse_cookie(header, hostname, request_path="/"):
         return None
 
     attributes = {}
+    duplicates = set()
 
     for part in parts[1:]:
 
         key, separator, value = part.strip().partition("=")
 
         if key:
+            if key.lower() in attributes:
+                duplicates.add(key.lower())
             attributes[key.lower()] = (
                 value.strip() if separator else True
             )
@@ -94,7 +97,8 @@ def parse_cookie(header, hostname, request_path="/"):
     if isinstance(max_age, str):
 
         try:
-            parsed_max_age = int(max_age)
+            if re.fullmatch(r"-?[0-9]+", max_age):
+                parsed_max_age = int(max_age)
 
         except ValueError:
             pass
@@ -119,8 +123,40 @@ def parse_cookie(header, hostname, request_path="/"):
             <= datetime.now(timezone.utc)
         )
 
+    prefix = next((p for p in ("__Host-Http-", "__Host-", "__Http-", "__Secure-")
+                   if name.startswith(p)), None)
+    requirements = []
+    if prefix:
+        if not secure:
+            requirements.append("Secure")
+        if https is False:
+            requirements.append("HTTPS response")
+        if prefix in ("__Host-", "__Host-Http-"):
+            if "domain" in attributes:
+                requirements.append("No Domain")
+            if path != "/":
+                requirements.append("Explicit Path=/")
+        if prefix in ("__Http-", "__Host-Http-") and not http_only:
+            requirements.append("HttpOnly")
+    normalized_domain = domain.lstrip(".").lower() if isinstance(domain, str) else ""
+    domain_matches = None if "domain" not in attributes else bool(
+        normalized_domain and (hostname.lower() == normalized_domain or hostname.lower().endswith("." + normalized_domain))
+    )
     return {
         "name": name,
+        "prefix": prefix,
+        "prefix_requirements_missing": requirements,
+        "prefix_status": ("Not applicable" if not prefix else "Requirements missing" if requirements
+                          else "HTTPS not verified" if https is None else "Observed requirements met"),
+        "partitioned": "partitioned" in attributes,
+        "duplicate_attributes": sorted(duplicates & {"secure", "httponly", "samesite", "domain", "path", "expires", "max-age", "partitioned"}),
+        "domain_matches_host": domain_matches,
+        "path_source": "Explicit" if isinstance(path, str) and path.startswith("/") else "Default",
+        "invalid_path": "path" in attributes and not (isinstance(path, str) and path.startswith("/")),
+        "invalid_expires": "expires" in attributes and parsed_expires is None,
+        "invalid_max_age": "max-age" in attributes and parsed_max_age is None,
+        "expiry_source": "Max-Age" if parsed_max_age is not None else "Expires" if parsed_expires is not None else "Session",
+        "https_response": https,
         "purpose": identify_cookie_purpose(name),
         "value_analysis": analyze_cookie_value(cookie_value),
         "secure": secure,
@@ -218,7 +254,13 @@ def identify_cookie_purpose(name):
 
     name = name.lower()
 
-    if name.startswith("__host-"):
+    if name.startswith("__host-http-"):
+        name = name[12:]
+
+    elif name.startswith("__http-"):
+        name = name[7:]
+
+    elif name.startswith("__host-"):
         name = name[7:]
 
     elif name.startswith("__secure-"):

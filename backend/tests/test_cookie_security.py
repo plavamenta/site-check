@@ -112,3 +112,31 @@ class CookieSecurityTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_extended_cookie_attributes_and_prefixes():
+    parsed = parse_cookie(
+        "__Host-Http-session=private-cookie-value; Secure; HttpOnly; Path=/; SameSite=Lax; Partitioned",
+        "example.com", https=True,
+    )
+    result = analyze_cookie(parsed)
+    assert result["prefix"] == "__Host-Http-"
+    assert result["prefix_status"] == "Observed requirements met"
+    assert result["partitioned"] is True
+    assert result["findings"] == []
+    assert "private-cookie-value" not in json.dumps(result)
+
+    result = analyze_cookie(parse_cookie(
+        "__Host-Http-session=secret; Domain=other.example; Path=invalid; Partitioned; Max-Age=oops; SameSite=Lax; SameSite=None",
+        "example.com", "/app/login", https=False,
+    ))
+    assert set(result["prefix_requirements_missing"]) == {"Secure", "No Domain", "Explicit Path=/", "HTTPS response", "HttpOnly"}
+    assert result["path_source"] == "Default"
+    assert result["duplicate_attributes"] == ["samesite"]
+    assert result["domain_matches_host"] is False
+    assert result["invalid_max_age"]
+    assert all(finding["recommendation"] for finding in result["findings"])
+    messages = {finding["message"] for finding in result["findings"]}
+    assert "Partitioned cookie requires Secure" in messages
+    assert "Duplicate security-relevant cookie attributes" in messages
+    assert "Invalid __Host-Http- cookie configuration" in messages

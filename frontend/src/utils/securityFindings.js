@@ -10,12 +10,81 @@ const headerNotes = {
   'Referrer-Policy': 'Review the intended referrer policy.',
   'Permissions-Policy': 'Review which browser features this application requires.'
 }
+const guidance = {
+  headers: ['Reduced browser-side defense in depth or an unintended response policy.',
+    'Review the header against the intended application behavior.',
+    'The sampled header does not establish an exploitable vulnerability. Application behavior and other defenses were not verified.'],
+  cookies: ['Depending on purpose, session or other sensitive data may receive less protection than intended.',
+    'Configure attributes according to cookie purpose, transport and scope.',
+    'Cookie purpose is inferred from its name. Browser acceptance, actual sensitivity and exploitability are not verified.'],
+  redirects: ['Navigation may fail, expose plaintext traffic or lead to an unexpected destination.',
+    'Review the redirect chain and enforce intended HTTPS destinations.',
+    'Only sampled unauthenticated redirects were observed. No intercepted data or user impact was demonstrated.'],
+  information: ['Detailed versions can help identify software requiring review.',
+    'Remove unnecessary banners while maintaining patch management.',
+    'A banner does not verify the installed version or confirm a vulnerable version.'],
+  cors: ['Cross-origin access or intermediary caching may differ from the intended access policy.',
+    'Review origin allowlists, credentials and cache variation for the sampled resource.',
+    'Unauthenticated GET samples do not establish authenticated access, sensitive data exposure or browser exploitation.'],
+  tls: ['Deprecated transport protocols may weaken protection for compatible clients.',
+    'Review the endpoint TLS configuration.',
+    'A sampled successful handshake does not establish traffic compromise or coverage of every endpoint.'],
+  documents: ['Outdated disclosure contact information may delay handling security reports.',
+    'Publish current contact and expiry information.',
+    'The sampled document does not establish the effectiveness of the disclosure process.']
+}
+const missingHeaders = {
+  'Content-Security-Policy': ['Missing Content Security Policy',
+    'Content-Security-Policy was not found in the sampled HTTP response.',
+    'An additional layer of protection against certain client-side attacks is missing.',
+    'Deploy an appropriate CSP tailored to the application’s actual resources. Test with Report-Only before enforcing, then restrict script and other resource sources.',
+    'The absence of CSP alone does not confirm an XSS vulnerability.'],
+  'Strict-Transport-Security': ['Missing Strict Transport Security', 'Strict-Transport-Security was not observed in the sampled response.',
+    'Compatible browsers may not remember to use HTTPS on later visits.', 'Enable HSTS on HTTPS after verifying HTTPS coverage; consider subdomains and preload separately.',
+    'Absence does not demonstrate interception or an HTTPS downgrade.'],
+  'X-Frame-Options': ['Missing X-Frame-Options', 'X-Frame-Options was not observed in the sampled response.',
+    'Framing may be unrestricted unless another policy controls embedding.', 'Use appropriate CSP frame-ancestors or X-Frame-Options when needed.',
+    'Missing X-Frame-Options alone does not confirm clickjacking; CSP and UI behavior may provide protection.'],
+  'X-Content-Type-Options': ['Missing X-Content-Type-Options', 'X-Content-Type-Options was not observed in the sampled response.',
+    'Some browsers may interpret content differently from the declared MIME type.', 'Serve correct Content-Type values and set X-Content-Type-Options: nosniff.',
+    'No MIME-type confusion or executable upload was demonstrated.'],
+  'Referrer-Policy': ['Missing Referrer-Policy', 'Referrer-Policy was not observed in the sampled response.',
+    'The browser default may disclose more referrer information than intended.', 'Select a suitable explicit Referrer-Policy such as strict-origin-when-cross-origin where compatible.',
+    'Browser defaults vary; no confidential referrer data was observed.'],
+  'Permissions-Policy': ['Missing Permissions-Policy', 'Permissions-Policy was not observed in the sampled response.',
+    'Browser feature access may be broader than required.', 'Explicitly restrict unused sensitive features and approved embedding origins.',
+    'Browser defaults and permission prompts still apply; no feature misuse was demonstrated.']
+}
+const corsRecommendations = {
+  credentialed_reflection: 'Replace arbitrary origin reflection with an explicit allowlist; enable credentials only for trusted origins that require them.',
+  single_credentialed_reflection: 'Verify the sampled origin is intentionally trusted; restrict credentialed CORS to known application origins.',
+  origin_reflection: 'Allow arbitrary origins only for intentionally public resources; otherwise use an explicit allowlist.',
+  sample_reflection: 'Review whether the sampled origin should be allowed.',
+  wildcard: 'Keep wildcard CORS only for intentionally public non-credentialed resources.',
+  wildcard_credentials: 'Remove credentials or use a validated explicit allowed origin. Do not combine wildcard ACAO with credentialed requests.',
+  invalid_origin_header: 'Emit one valid Access-Control-Allow-Origin value for each response.',
+  null_origin_header: 'Avoid allowing null origins unless the use case is explicitly required and reviewed.',
+  vary_origin_missing: 'Emit Vary: Origin on responses whose Access-Control-Allow-Origin depends on the request origin.',
+  different_final_urls: 'Review redirect routing before comparing the origin policies of the same resource.'
+}
+const cookieImpact = {
+  'Secure flag is missing': 'The cookie might be sent over unencrypted connections if HTTP is reachable.',
+  'Cookie is accessible to JavaScript': 'Scripts running in the cookie scope can access the cookie; sensitive tokens may be exposed if script execution is compromised.',
+  'SameSite policy is not explicitly set': 'Cross-site transmission depends on browser defaults rather than explicit application intent.',
+  'Invalid SameSite attribute': 'Browsers may ignore the invalid attribute or apply their default behavior.',
+  'SameSite=None requires Secure': 'Supporting browsers may reject the cross-site cookie.',
+  'Cookie declares a Domain attribute': 'Eligible subdomains can share the cookie, extending its scope.',
+  'Partitioned cookie requires Secure': 'Supporting browsers may reject the partitioned cookie.',
+  'Duplicate security-relevant cookie attributes': 'Ambiguous configuration can lead to an unintended effective attribute.',
+}
 const list = value => Array.isArray(value) ? value : []
 
 export function buildSecurityFindings(result, supplemental = {}) {
   const findings = []
-  const add = (panel, severity, title, evidence, recommendation = '') => {
-    findings.push({ panel, severity, title, evidence: String(evidence || '—'), recommendation })
+  const add = (panel, severity, title, evidence, recommendation = '', potentialImpact, limitation) => {
+    const [impact, action, constraint] = guidance[panel] || guidance.headers
+    findings.push({ panel, severity, title, evidence: String(evidence || '—'),
+      potentialImpact: potentialImpact || impact, recommendation: recommendation || action, limitation: limitation || constraint })
   }
   const redirects = result?.https_redirects
   if (redirects?.https_downgrade === true || list(supplemental.cors?.probes).some(p => p.https_downgrade)) {
@@ -35,11 +104,17 @@ export function buildSecurityFindings(result, supplemental = {}) {
       if (list(header.findings).length) {
         for (const finding of header.findings) {
           add('headers', finding.severity === 'warning' ? 'warning' : 'info',
-            finding.title, finding.detail, finding.recommendation || headerNotes[header.name])
+            finding.title, finding.detail, finding.recommendation || headerNotes[header.name],
+            finding.code?.startsWith('csp_') ? 'The observed CSP may provide less restriction than intended for certain client-side content.' : undefined,
+            finding.code?.startsWith('csp_') ? 'Static CSP analysis does not verify browser execution or prove XSS.' : undefined)
         }
       } else if (header.status === 'Missing') {
         const severity = ['Permissions-Policy', 'Referrer-Policy'].includes(header.name) ? 'info' : 'warning'
-        add('headers', severity, header.name + ' missing', 'Not observed in the sampled HTTP response.', headerNotes[header.name])
+        const specific = missingHeaders[header.name]
+        if (specific) {
+          const [title, evidence, impact, recommendation, limitation] = specific
+          add('headers', severity, title, evidence, recommendation, impact, limitation)
+        } else add('headers', severity, header.name + ' missing', 'Not observed in the sampled HTTP response.', headerNotes[header.name])
       } else if (header.status === 'Review required') {
         const normalReview = ['Content-Security-Policy', 'Permissions-Policy'].includes(header.name)
         add('headers', normalReview ? 'info' : 'warning', header.name + ' requires review',
@@ -51,7 +126,8 @@ export function buildSecurityFindings(result, supplemental = {}) {
       for (const finding of list(cookie.findings)) {
         add('cookies', finding.severity === 'warning' ? 'warning' : 'info',
           finding.message, 'Cookie: ' + cookie.name + (cookie.domain ? ' · ' + cookie.domain : ''),
-          'Review this cookie attribute in the context of its intended purpose.')
+          finding.recommendation || 'Review this cookie attribute in the context of its intended purpose.',
+          cookieImpact[finding.message] || (finding.message.startsWith('Invalid __') ? 'Supporting browsers may reject cookies that violate prefix restrictions.' : undefined))
       }
     }
     if (result.cookie_security?.unparsed_count > 0) {
@@ -66,7 +142,7 @@ export function buildSecurityFindings(result, supplemental = {}) {
   }
   for (const finding of list(supplemental.cors?.findings)) {
     if (finding.code === 'https_downgrade') continue
-    add('cors', finding.severity === 'warning' ? 'warning' : 'info', finding.title, finding.detail)
+    add('cors', finding.severity === 'warning' ? 'warning' : 'info', finding.title, finding.detail, corsRecommendations[finding.code])
   }
   for (const version of list(supplemental.tls?.versions)) {
     if (version.status === 'supported' && ['TLS 1.0', 'TLS 1.1'].includes(version.version)) {

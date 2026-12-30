@@ -1,7 +1,8 @@
 from schemas.api import API_ERROR_RESPONSES, APIResponse, ReportResponse, ThreatFoxData
-from services.common.api_result import wrap
+from services.common.api_result import wrap, response
 from urllib.parse import urlsplit
 import ipaddress
+import os
 
 from fastapi import APIRouter, HTTPException
 
@@ -13,6 +14,24 @@ from services.reputation.threatfox import get_threatfox_reputation
 from validators import validate_domain, validate_public_ip
 
 router = APIRouter(responses=API_ERROR_RESPONSES, prefix="/api/reputation")
+
+
+@router.get("/provider-health", response_model=ReportResponse)
+def provider_health():
+    """Configuration only: never expose credentials or contact external providers."""
+    providers = {
+        "VirusTotal": ("VIRUSTOTAL_API_KEY", "VT_API_KEY"),
+        "AbuseIPDB": ("ABUSEIPDB_API_KEY",),
+        "URLhaus": ("URLHAUS_API_KEY",),
+        "urlscan.io": ("URLSCAN_API_KEY",),
+        "ThreatFox": ("THREATFOX_API_KEY",),
+    }
+    return response(None, "Site/Check", {
+        "providers": [
+            {"name": name, "configured": any(bool(os.getenv(key, "").strip()) for key in keys)}
+            for name, keys in providers.items()
+        ],
+    })
 
 
 @router.get("/virustotal/{domain}", response_model=ReportResponse)
