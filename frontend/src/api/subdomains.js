@@ -37,10 +37,9 @@ export async function getDiscoveryPage(domain, {
     search, provider, hide_dynamic: String(hideDynamic), interesting: String(interesting)
   })
   if (snapshotId) query.set('snapshot_id', snapshotId)
-  if (refresh) query.set('refresh', 'true')
   const data = await apiRequest(
     `/api/subdomains/${encodeURIComponent(domain)}?${query}`,
-    { signal, errorMessage: 'Subdomain lookup failed' }
+    { signal, refresh, errorMessage: 'Subdomain lookup failed' }
   )
   return readDiscoveryPage(domain, data, snapshotId)
 }

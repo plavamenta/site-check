@@ -1,5 +1,5 @@
 import { ALL_REPORT_ITEMS, projectResult, reportContext } from './reportDefinitions.js'
-import { transferKey } from './reportTransfer.js'
+import { inheritObservationOrder, requestKey } from './analysisRequestIdentity.js'
 import { needsDNSVerification } from './dnsVerification.js'
 import { needsRetry } from './retry.js'
 
@@ -35,7 +35,7 @@ export function mergeRetry(previous, next, keys) {
     const retried = fresh.get(row.key)
     if (!retried) return row
     if (improves(row, retried)) return retried
-    return { ...row, warnings: [...new Set([...(row.warnings || []), NOT_IMPROVED])] }
+    return inheritObservationOrder(row, { ...row, warnings: [...new Set([...(row.warnings || []), NOT_IMPROVED])] })
   })
   const ipChoice = { ...previous.ip_choice }
   for (const row of results) {
@@ -76,7 +76,7 @@ export function mergeTransfer(previous, next, report) {
   const context = reportContext(next.domain, next.scope, next.targetURL)
   const itemsByURL = new Map()
   for (const item of ALL_REPORT_ITEMS.filter(item => item.url && !item.operation)) {
-    const key = transferKey(item.url(context))
+    const key = requestKey(item.url(context))
     itemsByURL.set(key, [...(itemsByURL.get(key) || []), item])
   }
   const responses = Object.assign(Object.create(null), previous.responses)

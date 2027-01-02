@@ -1,3 +1,4 @@
+import { canImportObservation } from '../../utils/analysisRequestIdentity'
 import { hostEvidence, EVIDENCE_LABELS } from '../../utils/discoveryResearch'
 import { useReportRun } from '../../hooks/useReportRun'
 import { useCheckAll, useCheckAllStep } from '../../hooks/useCheckAll'
@@ -93,10 +94,11 @@ function Subdomains({ domain, marked = [], onMark }) {
   const [manual, setManual] = useState('')
   const requestRef = useRef(null)
   const transfer = useReportRun()?.transfer
-  const [seenTransfer, setSeenTransfer] = useState(null)
-  if (seenTransfer !== transfer && !busy) {
-    setSeenTransfer(transfer)
-    if (transfer?.scope === scope && transfer.discovery) {
+  const importedDiscovery = transfer?.scope === scope ? transfer.discovery : null
+  const [seenDiscovery, setSeenDiscovery] = useState(null)
+  if (seenDiscovery !== importedDiscovery && !busy) {
+    setSeenDiscovery(importedDiscovery)
+    if (canImportObservation(importedDiscovery)) {
       setHideDynamic(true); setSearch(''); setProvider(''); setFilter('all'); setPage(1); setRefreshVersion(0)
     }
   }

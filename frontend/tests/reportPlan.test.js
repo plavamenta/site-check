@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ALL_REPORT_ITEMS, TEMPLATES, reportContext, runReport, safeEvidence } from '../src/utils/reportPlan.js'
-import { rememberReportRequest, recentReportRequest, clearReportRequests, requestKey } from '../src/utils/reportRequestCache.js'
+import { createReportRequestCache } from '../src/utils/reportRequestCache.js'
+import { requestKey } from '../src/utils/analysisRequestIdentity.js'
 import { renderReportHTML, reportFindings } from '../src/utils/reportExport.js'
 import { summaryChecks, reportSummaryMetrics } from '../src/utils/investigationSummary.js'
 import { DOC_PAGES, docMatches, findDocPage } from '../src/utils/documentation.js'
@@ -60,17 +61,16 @@ test('recent exact response reuse preserves original provider cache metadata and
   assert.equal(report.results[0].reused, true)
   assert.equal(report.results[0].cached, false)
   assert.equal(report.results[0].checked_at, at)
-  clearReportRequests()
+  const cache = createReportRequestCache()
   const now = Date.parse(at)
-  rememberReportRequest('/api/threat-hunting/scripts/shop.example.com?scheme=http&path=%2Fproducts&include_third_party=false&refresh=true', response({ summary: {}, ioc_reputation: { snapshot_id: 'must-not-retain' } }), now)
+  cache.remember('/api/threat-hunting/scripts/shop.example.com?scheme=http&path=%2Fproducts&include_third_party=false&refresh=true', response({ summary: {}, ioc_reputation: { snapshot_id: 'must-not-retain' } }), now)
   const path = '/api/threat-hunting/scripts/shop.example.com?path=%2Fproducts&scheme=http'
-  assert.ok(recentReportRequest(path, now + 100))
-  assert.equal(recentReportRequest(path, now + 100).ioc_reputation, undefined)
-  assert.equal(recentReportRequest(path.replace('scheme=http', 'scheme=https'), now + 100), null)
-  assert.equal(recentReportRequest(path + '&include_third_party=true', now + 100), null)
-  assert.equal(recentReportRequest(path, now + 61000), null)
+  assert.ok(cache.recent(path, now + 100))
+  assert.equal(cache.recent(path, now + 100).ioc_reputation, undefined)
+  assert.equal(cache.recent(path.replace('scheme=http', 'scheme=https'), now + 100), null)
+  assert.equal(cache.recent(path + '&include_third_party=true', now + 100), null)
+  assert.equal(cache.recent(path, now + 61000), null)
   assert.equal(requestKey('/api/dns-records/example.com?resolver=cloudflare'), '/api/dns-records/example.com')
-  clearReportRequests()
 })
 
 test('privacy-sensitive checks require consent; saved IOC reputation never triggers network', async () => {

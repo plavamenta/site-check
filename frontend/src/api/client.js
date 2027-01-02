@@ -1,6 +1,5 @@
-import { collectedEpoch, rememberCollectedFailure, rememberCollectedResponse } from '../utils/collectedEvidence.js'
-import { forgetReportRequest, rememberReportRequest, reportCacheGeneration } from '../utils/reportRequestCache.js'
-import { noteAvailability } from '../utils/siteAvailability.js'
+import { beginAnalysisRequest } from '../utils/analysisResults.js'
+import { isRefreshRequest, withRefresh } from '../utils/analysisRequestIdentity.js'
 
 export class ApiError extends Error {
   constructor(message, { code = 'API_ERROR', status = null, apiStatus = null, cause } = {}) {
@@ -98,19 +97,15 @@ export function requestTimeoutMs(url, method = 'GET') {
 
 export async function apiRequest(
   url,
-  { errorMessage = 'Request failed', keepReport = false, timeoutMs,
+  { errorMessage = 'Request failed', keepReport = false, timeoutMs, refresh = false,
     signal: callerSignal, ...options } = {}
 ) {
-  const generation = reportCacheGeneration()
-  const evidenceEpoch = collectedEpoch()
-  const cacheable = !options.method || options.method.toUpperCase() === 'GET'
-  const updateCache = report => {
-    if (!cacheable || generation !== reportCacheGeneration()) return
-    if (report) rememberReportRequest(url, report)
-    else forgetReportRequest(url)
-  }
-
   callerSignal?.throwIfAborted()
+  const method = options.method || 'GET'
+  const requestURL = method.toUpperCase() === 'GET' ? withRefresh(url, refresh) : url
+  const observation = beginAnalysisRequest(requestURL, method)
+  const transportOptions = method.toUpperCase() === 'GET' && isRefreshRequest(requestURL)
+    ? { ...options, cache: 'no-store' } : options
   const deadline = new AbortController()
   const signal = callerSignal
     ? AbortSignal.any([callerSignal, deadline.signal])
@@ -130,15 +125,15 @@ export async function apiRequest(
       if (signal.aborted) onAbort()
       else signal.addEventListener('abort', onAbort, { once: true })
     })
-    if (/[?&]refresh=true(?:&|$)/.test(url)) updateCache()
     report = await Promise.race([
       cancelled,
-      fetchReport(url, errorMessage, { ...options, signal })
+      fetchReport(requestURL, errorMessage, { ...transportOptions, signal })
     ])
     signal.throwIfAborted()
   } catch (error) {
     const timedOut = signal.reason === timeoutReason
     if (!timedOut && isCancelled(error, signal)) {
+      observation.cancel()
       throw signal.aborted ? signal.reason : error
     }
     const failure = timedOut
@@ -146,8 +141,7 @@ export async function apiRequest(
         code: 'TIMEOUT', apiStatus: 'unavailable', cause: error
       })
       : error
-    updateCache()
-    rememberCollectedFailure(url, failure, evidenceEpoch)
+    observation.fail(failure)
     throw failure
   } finally {
     clearTimeout(timer)
@@ -156,9 +150,7 @@ export async function apiRequest(
 
   // Publish only after the deadline race succeeds. A late answer cannot write
   // to the cache, journal or availability store once the request has settled.
-  rememberCollectedResponse(url, report, evidenceEpoch)
-  noteAvailability(url, report)
-  updateCache(report)
+  observation.publish(report)
   if (FAILED.has(report.api.status) && !keepReport) {
     throw new ApiError(report.api.error.message, { code: report.api.error.code, apiStatus: report.api.status })
   }

@@ -183,9 +183,8 @@ export default function ResourceIntelligence({ domain, targetURL, clientReport }
         const params = new URLSearchParams({ path: selected.path, scheme: selected.scheme })
         if (thirdParty) params.set('include_third_party', 'true')
         if (lookup) params.set('lookup_advisories', 'true')
-        if (refresh) params.set('refresh', 'true')
         const data = await apiRequest('/api/client-side/resources/' + encodeURIComponent(domain) + '?' + params,
-          { signal, cache: 'no-store', keepReport: true, errorMessage: 'Resource analysis failed' })
+          { signal, refresh, cache: 'no-store', keepReport: true, errorMessage: 'Resource analysis failed' })
         signal.throwIfAborted()
         if (!Array.isArray(data.scripts) || data.target_url !== selected.url || data.hostname !== domain)
           throw new Error('Unexpected resource analysis result.')

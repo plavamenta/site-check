@@ -1,17 +1,9 @@
-import { requestKey } from './reportRequestCache.js'
+import { canImportObservation, copyNativeResponse, requestKey } from './analysisRequestIdentity.js'
 import { inScope, normalizeHostname, CNAME_STATUSES } from './hostInventory.js'
 import { collectDNSUpdates } from './dnsVerification.js'
 import { normalizeIP } from './infrastructureMapping.js'
 
 const usable = raw => ['ok', 'partial', 'no_data'].includes(raw?.api?.status)
-export function transferKey(path) {
-  if (!path) return null
-  try {
-    const params = new URL(path, 'http://sitecheck.local').searchParams
-    if ([...new Set(params.keys())].some(key => params.getAll(key).length > 1)) return null
-    return requestKey(path)
-  } catch { return null }
-}
 export function targetRequest(prefix, domain, value, extra = {}) {
   try {
     const target = new URL(value)
@@ -27,22 +19,22 @@ export function createReportTransfer(context, observations, report, discovery = 
   const responses = Object.create(null)
   const verification = {}, cnameReports = {}, bgpReports = {}, hostingReports = {}, discoverySources = {}
   const scope = context.scope
-  const discoveryRaw = usable(discovery) && discovery.domain === scope ? discovery : null
+  const discoveryRaw = usable(discovery) && discovery.domain === scope && canImportObservation(discovery)
+    ? copyNativeResponse(discovery) : null
   for (const { url, method, body, raw } of observations) {
-    const key = transferKey(url)
+    const key = requestKey(url)
     if (!key || (!usable(raw) && !(url.startsWith('/api/server-side/headers/') && raw?.blocked_response_headers))) continue
     const path = new URL(url, 'http://sitecheck.local')
     if (method === 'POST' && path.pathname === '/api/subdomains/' + encodeURIComponent(scope) + '/verify') {
       try {
         const names = JSON.parse(body).hostnames.filter(name => name !== scope && inScope(name, scope))
-        Object.assign(verification, collectDNSUpdates(names, raw))
+        Object.assign(verification, collectDNSUpdates(names, copyNativeResponse(raw)))
       } catch { /* invalid batches cannot be imported */ }
       continue
     }
-    if (method !== 'GET') continue
+    if (method !== 'GET' || !canImportObservation(raw)) continue
     // Never restore short-lived IOC authorization from report history.
-    const data = { ...raw }
-    delete data.ioc_reputation
+    const data = copyNativeResponse(raw)
     responses[key] = data
     if (path.pathname === '/api/dangling-dns/' + encodeURIComponent(scope)) {
       const name = normalizeHostname(path.searchParams.get('hostname'))
@@ -66,7 +58,8 @@ export function createReportTransfer(context, observations, report, discovery = 
 }
 
 export function transferredResponse(transfer, url) {
-  return transfer?.responses?.[transferKey(url)] || null
+  const key = requestKey(url)
+  return key ? transfer?.responses?.[key] || null : null
 }
 
 // The collected prefix is NOT a full discovery snapshot. Pages outside it
@@ -94,4 +87,44 @@ export function targetTransferResponses(transfer, domain, prefixes, extra = {}) 
 
 export function transferredTarget(transfer, domain, prefixes, extra = {}) {
   return targetTransferResponses(transfer, domain, prefixes, extra).some(Boolean) ? transfer.targetURL : null
+}
+
+// Publish only new, compatible observations. On retry, unchanged references
+// from the previous transfer are retained without trying to import them again.
+function currentTransfer(previous, incoming) {
+  if (!incoming) return incoming
+  const responses = Object.create(null)
+  let changed = false
+  for (const [key, raw] of Object.entries(incoming.responses || {})) {
+    if (previous?.responses?.[key] === raw || canImportObservation(raw)) responses[key] = raw
+    else changed = true
+  }
+  const discovery = incoming.discovery && (
+    previous?.discovery === incoming.discovery || canImportObservation(incoming.discovery)
+  ) ? incoming.discovery : null
+  if (incoming.discovery && !discovery) changed = true
+  const inventory = {}
+  for (const [field, entries] of Object.entries(incoming.inventory || {})) {
+    if (field === 'discoverySources' && incoming.discovery && !discovery) {
+      if (Object.keys(entries).length) changed = true
+      inventory[field] = {}
+      continue
+    }
+    inventory[field] = Object.fromEntries(Object.entries(entries).filter(([key, entry]) => {
+      const keep = !entry.report || previous?.inventory?.[field]?.[key] === entry || canImportObservation(entry.report)
+      if (!keep) changed = true
+      return keep
+    }))
+  }
+  return changed ? { ...incoming, responses, inventory, discovery } : incoming
+}
+
+// A collected-only export does not replace the native transfer. Other runs
+// publish their report and transfer as one snapshot.
+export function reportSnapshot(previous, report, transfer) {
+  const current = transfer === undefined ? previous.transfer : currentTransfer(previous.transfer, transfer)
+  return {
+    report,
+    transfer: transfer === undefined || !current || current.report === report ? current : { ...current, report }
+  }
 }

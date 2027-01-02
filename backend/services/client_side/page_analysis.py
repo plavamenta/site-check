@@ -200,8 +200,11 @@ def _analyze_page(hostname, scheme, path):
             report, S.UNAVAILABLE, "TIMEOUT", "Page analysis time budget reached"
         )
     except OSError:
-        report["error"] = (
-            f"Unable to connect to the {current_scheme.upper() if report['last_attempted_url'] else scheme.upper()} {'robots.txt' if stage == 'robots' else 'page'}"
+        report = mark_failure(
+            report,
+            S.UNAVAILABLE,
+            "CONNECTION_FAILED",
+            f"Unable to connect to the {current_scheme.upper() if report['last_attempted_url'] else scheme.upper()} {'robots.txt' if stage == 'robots' else 'page'}",
         )
         report["failure_stage"] = stage
         # No fallback after a page response, or after policy/TLS rejection.

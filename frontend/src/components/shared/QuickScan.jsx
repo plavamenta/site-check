@@ -41,7 +41,7 @@ export default function QuickScan({ domain, scope }) {
       } })
       if (controller.current !== current) return
       const result = { ...output, quick_scan: true }
-      publishRun(current, result, transfer && { ...transfer, report: result })
+      publishRun(current, result, transfer)
       setMessage((result.cancelled ? 'Quick scan cancelled' : 'Quick scan finished') + ' · ' + countsLabel(countResults(result.results)) + (retryableRows(result).length ? ' · retry the rest from the report' : ''))
     } catch (error) {
       if (controller.current === current) setMessage(error.message)

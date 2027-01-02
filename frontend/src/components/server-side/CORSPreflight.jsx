@@ -30,9 +30,8 @@ export default function CORSPreflight({ domain, targetURL, report, onReport }) {
 
       try {
         const params = new URLSearchParams({ path: target.pathname || '/', scheme: target.protocol.slice(0, -1) })
-        if (refresh) params.set('refresh', 'true')
         const data = await apiRequest(`/api/server-side/cors-preflight/${encodeURIComponent(domain)}?${params}`,
-          { signal, keepReport: true, errorMessage: 'OPTIONS check failed' })
+          { signal, refresh, keepReport: true, errorMessage: 'OPTIONS check failed' })
         signal.throwIfAborted()
         onReport(data)
       } catch (err) {

@@ -8,8 +8,8 @@ import { getDiscovery } from '../api/discovery'
 const providerReport = report => ({ ...report, status: report.api.status, error: report.api.error?.message || report.error })
 
 // Preserve provider metadata even when its lookup fails.
-async function getReputationReport(url, errorMessage, signal) {
-  const report = await apiRequest(url, { signal, errorMessage, keepReport: true })
+async function getReputationReport(url, errorMessage, signal, refresh) {
+  const report = await apiRequest(url, { signal, refresh, errorMessage, keepReport: true })
   return providerReport(report)
 }
 
@@ -39,12 +39,11 @@ function useVirusTotal(domain, consent) {
       try {
         const params = new URLSearchParams()
         if (kind === 'url') params.set('url', targetURL)
-        if (refresh) params.set('refresh', 'true')
 
         const query = params.size ? '?' + params.toString() : ''
         const data = await getReputationReport(
           `/api/reputation/virustotal/${encodeURIComponent(domain)}${query}`,
-          'Lookup failed', signal
+          'Lookup failed', signal, refresh
         )
         signal.throwIfAborted()
 
@@ -107,8 +106,8 @@ function useAbuseIPDB(domain, consent) {
         setSelectedIP(target)
 
         const data = await getReputationReport(
-          `/api/reputation/abuseipdb/${encodeURIComponent(target)}${refresh ? '?refresh=true' : ''}`,
-          'AbuseIPDB lookup failed', signal
+          `/api/reputation/abuseipdb/${encodeURIComponent(target)}`,
+          'AbuseIPDB lookup failed', signal, refresh
         )
         signal.throwIfAborted()
 
@@ -136,8 +135,8 @@ function useDomainProvider(domain, consent, provider, errorMessage) {
 
       try {
         const data = await getReputationReport(
-          `/api/reputation/${provider}/${encodeURIComponent(domain)}${refresh ? '?refresh=true' : ''}`,
-          errorMessage, signal
+          `/api/reputation/${provider}/${encodeURIComponent(domain)}`,
+          errorMessage, signal, refresh
         )
         signal.throwIfAborted()
 
@@ -167,8 +166,8 @@ function useThreatFoxIP(domain, consent) {
 
       try {
         const data = await getReputationReport(
-          `/api/reputation/threatfox/${encodeURIComponent(ip)}${refresh ? '?refresh=true' : ''}`,
-          'ThreatFox IP lookup failed', signal
+          `/api/reputation/threatfox/${encodeURIComponent(ip)}`,
+          'ThreatFox IP lookup failed', signal, refresh
         )
         signal.throwIfAborted()
 

@@ -167,8 +167,8 @@ export function ProtocolAndHSTS({ domain, result, loading, onReport }) {
       setError(null)
       try {
         const data = await apiRequest(
-          `/api/server-side/hsts-preload/${encodeURIComponent(domain)}${refresh ? '?refresh=true' : ''}`,
-          { signal, keepReport: true, errorMessage: 'HSTS preload status check failed' }
+          `/api/server-side/hsts-preload/${encodeURIComponent(domain)}`,
+          { signal, refresh, keepReport: true, errorMessage: 'HSTS preload status check failed' }
         )
         signal.throwIfAborted()
         if (data?.domain !== domain.toLowerCase().replace(/\.$/, '') ||

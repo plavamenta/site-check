@@ -137,11 +137,10 @@ export function useClientSideAnalysis(domain) {
 
       try {
         const params = new URLSearchParams({ path: target.path, scheme: target.scheme })
-        if (refresh) params.set('refresh', 'true')
 
         const data = await apiRequest(
           `/api/client-side/${encodeURIComponent(hostname)}?${params}`,
-          { signal, cache: 'no-store', keepReport: true, errorMessage: 'Client-side analysis failed' }
+          { signal, refresh, cache: 'no-store', keepReport: true, errorMessage: 'Client-side analysis failed' }
         )
         signal.throwIfAborted()
 

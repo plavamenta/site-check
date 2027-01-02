@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react'
-import { collectedRevision, collectedSnapshot, subscribeCollected } from '../../utils/collectedEvidence'
+import { collectedRevision, collectedSnapshot, subscribeCollected } from '../../utils/analysisResults'
 import { collectedClientPage, collectedServerPage, correlateCSP } from '../../utils/cspCorrelation'
 import { formatDateTime } from '../../utils/formatters'
 import AnalysisState from '../shared/AnalysisState'

@@ -2,8 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { apiRequest, unpackReport } from '../src/api/client.js'
 import { getDiscovery } from '../src/api/discovery.js'
-import { collectedSnapshot, setCollectedInvestigation } from '../src/utils/collectedEvidence.js'
-import { clearReportRequests, recentReportRequest, rememberReportRequest } from '../src/utils/reportRequestCache.js'
+import { beginAnalysisRequest, collectedSnapshot, setAnalysisInvestigation, recentReportRequest } from '../src/utils/analysisResults.js'
 
 function envelope(status = 'ok', data = {}, extra = {}) {
   const failure = ['unavailable', 'blocked', 'rate_limited', 'error'].includes(status)
@@ -109,17 +108,18 @@ test('request failures invalidate short-lived reuse and record exactly one error
     [async () => json(envelope('blocked'), 403), 'BLOCKED']
   ]
   const fetch = t.mock.method(globalThis, 'fetch', cases[0][0])
-  t.after(() => { setCollectedInvestigation(null); clearReportRequests() })
+  t.after(() => setAnalysisInvestigation(null, { reset: true }))
   for (const [request, code] of cases) {
-    clearReportRequests()
-    setCollectedInvestigation(null)
-    setCollectedInvestigation(host)
-    rememberReportRequest(path, unpackReport(envelope('ok', {}, { checked_at: new Date().toISOString() })))
+    setAnalysisInvestigation(host, { reset: true })
+    beginAnalysisRequest(path).publish(unpackReport(envelope('ok', {}, { checked_at: new Date().toISOString() })))
     assert.ok(recentReportRequest(path))
     fetch.mock.mockImplementation(request)
     await assert.rejects(apiRequest(path), { code })
     assert.equal(recentReportRequest(path), null, code)
-    assert.equal(collectedSnapshot(host).calls, 1, code)
+    assert.equal(collectedSnapshot(host).calls, 2, code)
+    const failures = collectedSnapshot(host).results.filter(row => row.observation === 2)
+    assert.ok(failures.length > 0)
+    assert.ok(failures.every(row => row.error?.code === code))
   }
 })
 
@@ -128,21 +128,20 @@ test('terminal API outcomes publish the original report once with or without kee
   const path = '/api/dns-comparison/' + host
   const body = envelope('unavailable', {}, { target: host, source: 'Synthetic DNS provider' })
   t.mock.method(globalThis, 'fetch', async () => json(body))
-  t.after(() => { setCollectedInvestigation(null); clearReportRequests() })
+  t.after(() => setAnalysisInvestigation(null, { reset: true }))
   for (const keepReport of [false, true]) {
-    clearReportRequests()
-    setCollectedInvestigation(null)
-    setCollectedInvestigation(host)
-    rememberReportRequest(path, unpackReport(envelope('ok', {}, { checked_at: new Date().toISOString() })))
+    setAnalysisInvestigation(host, { reset: true })
+    beginAnalysisRequest(path).publish(unpackReport(envelope('ok', {}, { checked_at: new Date().toISOString() })))
     if (keepReport) {
       assert.equal((await apiRequest(path, { keepReport })).api.status, 'unavailable')
     } else {
       await assert.rejects(apiRequest(path, { keepReport }), { apiStatus: 'unavailable', code: 'UNAVAILABLE' })
     }
     const snapshot = collectedSnapshot(host)
-    assert.equal(snapshot.calls, 1)
-    assert.ok(snapshot.results.length > 0)
-    assert.ok(snapshot.results.every(result => result.source === body.source))
+    assert.equal(snapshot.calls, 2)
+    const terminal = snapshot.results.filter(row => row.observation === 2)
+    assert.ok(terminal.length > 0)
+    assert.ok(terminal.every(result => result.source === body.source))
     assert.equal(recentReportRequest(path), null)
   }
 })
@@ -151,19 +150,16 @@ test('a stale request cannot update or invalidate a new investigation cache or j
   const host = 'generation.example.com'
   const path = '/api/dns-comparison/' + host
   const reply = marker => json(envelope('ok', { marker }, { target: host, checked_at: new Date().toISOString() }))
-  t.after(() => { setCollectedInvestigation(null); clearReportRequests() })
+  t.after(() => setAnalysisInvestigation(null, { reset: true }))
   for (const rejectLate of [false, true]) {
-    clearReportRequests()
-    setCollectedInvestigation(null)
-    setCollectedInvestigation(host)
+    setAnalysisInvestigation(host, { reset: true })
     let settle, fail
     const deferred = new Promise((resolve, reject) => { settle = resolve; fail = reject })
     let calls = 0
     const fetch = t.mock.method(globalThis, 'fetch', () => ++calls === 1 ? deferred : Promise.resolve(reply('current')))
     const old = apiRequest(path)
-    clearReportRequests()
-    setCollectedInvestigation('another.example.com')
-    setCollectedInvestigation(host)
+    setAnalysisInvestigation('another.example.com')
+    setAnalysisInvestigation(host)
     await apiRequest(path)
     if (rejectLate) {
       fail(new TypeError('Late network failure'))
@@ -181,8 +177,8 @@ test('a stale request cannot update or invalidate a new investigation cache or j
 test('POST requests forward their body without reading or writing the report reuse cache', async t => {
   const path = '/api/subdomains/example.com/verify'
   const body = JSON.stringify({ hostnames: ['a.example.com'] })
-  clearReportRequests()
-  t.after(clearReportRequests)
+  setAnalysisInvestigation(null, { reset: true })
+  t.after(() => setAnalysisInvestigation(null, { reset: true }))
   const fetch = t.mock.method(globalThis, 'fetch', async () => json(envelope('ok', {}, { checked_at: new Date().toISOString() })))
   await apiRequest(path, { method: 'POST', body, headers: { 'Content-Type': 'application/json' } })
   assert.equal(fetch.mock.calls[0].arguments[1].method, 'POST')

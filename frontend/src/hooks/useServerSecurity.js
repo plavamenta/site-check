@@ -42,11 +42,10 @@ export function useServerSecurity(domain) {
           path: target.pathname || '/',
           scheme: target.protocol.slice(0, -1)
         })
-        if (refresh) params.set('refresh', 'true')
 
         const data = await apiRequest(
           `/api/server-side/headers/${encodeURIComponent(domain)}?${params}`,
-          { signal, keepReport: true, errorMessage: 'Server-side security check failed' }
+          { signal, refresh, keepReport: true, errorMessage: 'Server-side security check failed' }
         )
         signal.throwIfAborted()
 

@@ -139,9 +139,9 @@ def verify_subdomain_dns(domain: str, request: DNSVerificationRequest):
 
 
 @router.get("/discovery/{domain}", response_model=APIResponse[DiscoveryData])
-def discovery_info(domain: str):
+def discovery_info(domain: str, refresh: bool = False):
     domain = validate_domain(domain)
-    comparison = compare_dns_resolvers(domain)
+    comparison = compare_dns_resolvers(domain, refresh=refresh)
     addresses = []
 
     for resolver in comparison["resolvers"]:

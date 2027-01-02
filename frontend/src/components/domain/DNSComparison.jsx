@@ -24,14 +24,14 @@ function DNSComparison({ domain, resolutionSource, addressStatus }) {
   useReportHydration(['/api/dns-comparison/' + encodeURIComponent(domain)], ([data]) => { if (Array.isArray(data?.resolvers)) { setResult(data); setError(null) } }, loading)
 
   useAnalysisCheck('general', 'dns-comparison', result, {loading, error, failure})
-  function handleCompare() {
+  function handleCompare(refresh = false) {
     return run(true, async signal => {
       setError(null)
       setResult(null)
       try {
         const data = await apiRequest(
           `/api/dns-comparison/${encodeURIComponent(domain)}`,
-          { signal, keepReport: true, errorMessage: 'DNS comparison failed' }
+          { signal, refresh, keepReport: true, errorMessage: 'DNS comparison failed' }
         )
         signal.throwIfAborted()
         setResult(data)
@@ -41,7 +41,7 @@ function DNSComparison({ domain, resolutionSource, addressStatus }) {
     })
   }
 
-  useCheckAllStep('dns-comparison', handleCompare, { busy: loading })
+  useCheckAllStep('dns-comparison', () => handleCompare(), { retry: () => handleCompare(true), busy: loading })
 
   return (
 

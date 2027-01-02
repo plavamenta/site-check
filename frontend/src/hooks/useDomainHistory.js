@@ -21,8 +21,8 @@ export function useDomainHistory(domain, endpoint, listField) {
 
       try {
         const data = await apiRequest(
-          `/api/domain/${encodeURIComponent(domain)}/${endpoint}${refresh ? '?refresh=true' : ''}`,
-          { signal, keepReport: true, errorMessage: 'History lookup failed' }
+          `/api/domain/${encodeURIComponent(domain)}/${endpoint}`,
+          { signal, refresh, keepReport: true, errorMessage: 'History lookup failed' }
         )
         signal.throwIfAborted()
         if (data.domain !== domain || data.api.target !== domain || !Array.isArray(data[listField])) {

@@ -181,6 +181,9 @@ and display status:
 | `api/client.js` | Validates the wire envelope, enforces request deadlines and exposes fields from `data` with metadata under `report.api`. HTTP errors throw `ApiError`; terminal outcomes also throw unless the caller explicitly requests their report with `keepReport`. |
 | `context/` and `hooks/` | Shared domain and scope data, module-specific analysis state, network inventory, Check All and analysis coverage. |
 | `context/ReportRunProvider.jsx` | Gives Quick Scan, report generation and retry a shared run gate; publishes reports and compatible raw response transfers together. |
+| `utils/analysisResults.js` | Owns the investigation lifetime and dispatches completed API outcomes to reusable responses, the evidence journal and page availability. Shared DNS requests and results belong to the same lifetime. |
+| `utils/analysisRequestIdentity.js` | Supplies a common exact-request key and detached native response snapshots for report reuse and transfer. Ambiguous duplicate parameters are never reused. |
+| `utils/requestOrdering.js` | Tracks authoritative GET observations by request identity; retains at most 1,024 completed keys plus active requests. |
 | `utils/reportRequestCache.js` | Short-lived reuse of exact applicable GET results for report generation (up to 48 entries, 60 seconds). Normal tab requests use the backend's cache policy. |
 | `utils/collectedEvidence.js` | Bounded in-memory journal of completed API calls (200 entries / approximately 6 MB), separate from the current result for a module. |
 | `utils/reportPlan.js`, `utils/reportRetry.js`, `hooks/useReportTransfer.js` | Select checks, schedule shared requests, retry incomplete sections and hydrate compatible native analysis panels. |
@@ -197,7 +200,25 @@ when replacing the whole response would degrade another section. Report export
 rows (schema version 1) are bounded separately from raw response transfer.
 Cancellation does not turn a late response into completed report evidence.
 
-The frontend does not have one universal result store: component/hook state,
-shared contexts, short-lived report cache, native response transfer and evidence
-journal have separate responsibilities. Frontend `not_checked`, running and
+Changing the investigation clears reusable observations, the evidence journal,
+page availability and the shared DNS cache together. Requests from an earlier
+investigation cannot publish results into the new one. Cache invalidation
+does not erase historical evidence. The selected report and compatible native
+transfer are published atomically; a collected-evidence export does not replace
+the native transfer. Component and hook state continues to own interactive
+panel selections and in-progress checks. Frontend `not_checked`, running and
 report cancellation states are not backend API outcomes.
+
+A newer issued GET for the same identity owns current reusable results and
+availability. An older completed call remains historical evidence, but cannot
+overwrite current state or be newly imported into native panels. Cancellation
+of an ordinary request does not erase the last completed observation.
+Explicit refresh bypasses HTTP reuse and invalidates frontend reuse for the
+same identity; DNS discovery and comparison share an invalidation family, as
+do Subfinder pages for the same scope. Both DNS routes forward refresh to
+their shared backend cache. Other services retain their own backend cache
+policies. The shared frontend DNS cache uses the observation timestamp rather
+than extending its validity on every cached response. Coalesced DNS lookups
+remain active while at least one caller is waiting; cancellation of the last
+caller aborts the underlying HTTP request. Explicit defaults for web scheme
+and path are equivalent to omitted defaults in request identity.

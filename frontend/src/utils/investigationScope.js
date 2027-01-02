@@ -37,3 +37,31 @@ export function updateScopeInventory(inventories, scope, field, update) {
   if (Object.is(previous[field], value)) return inventories
   return { ...inventories, [scope]: { ...previous, [field]: value } }
 }
+
+function inventoryObservationTime(field, entry) {
+  if (field === 'verification') return Date.parse(entry?.verified_at)
+  return Date.parse(entry?.report?.api?.checked_at || entry?.report?.checked_at)
+}
+
+export function mergeInventoryTransfer(inventories, transfer, previous) {
+  let next = inventories
+  const sameScope = previous?.scope === transfer.scope && previous?.domain === transfer.domain
+  for (const [field, entries] of Object.entries(transfer.inventory || {})) {
+    next = updateScopeInventory(next, transfer.scope, field, before => {
+      let merged = before
+      for (const [key, entry] of Object.entries(entries)) {
+        // A retry of one section must not re-import saved native references
+        // from unrelated sections over newer manual work.
+        if (sameScope && previous.inventory?.[field]?.[key] === entry) continue
+        const oldTime = inventoryObservationTime(field, before[key])
+        const newTime = inventoryObservationTime(field, entry)
+        if (Number.isFinite(oldTime) && (!Number.isFinite(newTime) || newTime <= oldTime)) continue
+        if (before[key] === entry) continue
+        if (merged === before) merged = { ...before }
+        merged[key] = entry
+      }
+      return merged
+    })
+  }
+  return next
+}

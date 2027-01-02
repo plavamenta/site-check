@@ -2,8 +2,7 @@ import { test } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
 import assert from 'node:assert/strict'
 import { apiRequest, unpackReport, requestTimeoutMs, DEFAULT_REQUEST_TIMEOUT_MS, SUBFINDER_REQUEST_TIMEOUT_MS } from '../src/api/client.js'
-import { collectedSnapshot, setCollectedInvestigation } from '../src/utils/collectedEvidence.js'
-import { clearReportRequests, recentReportRequest, rememberReportRequest } from '../src/utils/reportRequestCache.js'
+import { beginAnalysisRequest, collectedSnapshot, setAnalysisInvestigation, recentReportRequest } from '../src/utils/analysisResults.js'
 import { siteWarning } from '../src/utils/siteAvailability.js'
 
 const envelope = {
@@ -68,7 +67,7 @@ test('successful request is not aborted after completion', async t => {
 })
 
 test('a late success after timeout cannot repopulate report request cache', async t => {
-  clearReportRequests()
+  setAnalysisInvestigation(null, { reset: true })
   let finish
   t.mock.method(globalThis, 'fetch', () => new Promise(resolve => { finish = resolve }))
   const path = '/api/dns-comparison/example.com'
@@ -103,9 +102,8 @@ test('a caller-provided TimeoutError is still caller cancellation', async t => {
 test('late JSON completion after timeout cannot publish availability or a second journal entry', async t => {
   const host = 'late-json.example.com'
   const path = '/api/server-side/headers/' + host
-  clearReportRequests()
-  setCollectedInvestigation(host)
-  t.after(() => { setCollectedInvestigation(null); clearReportRequests() })
+  setAnalysisInvestigation(host, { reset: true })
+  t.after(() => setAnalysisInvestigation(null, { reset: true }))
   let finish
   t.mock.method(globalThis, 'fetch', async () => ({
     ok: true, headers: new Headers({ 'content-type': 'application/json' }),
@@ -123,9 +121,8 @@ test('late JSON completion after timeout cannot publish availability or a second
 test('manual cancellation never publishes a late result or a synthetic error observation', async t => {
   const host = 'late-cancel.example.com'
   const path = '/api/server-side/headers/' + host
-  clearReportRequests()
-  setCollectedInvestigation(host)
-  t.after(() => { setCollectedInvestigation(null); clearReportRequests() })
+  setAnalysisInvestigation(host, { reset: true })
+  t.after(() => setAnalysisInvestigation(null, { reset: true }))
   let finish
   t.mock.method(globalThis, 'fetch', () => new Promise(resolve => { finish = resolve }))
   const caller = new AbortController()
@@ -143,9 +140,9 @@ test('manual cancellation never publishes a late result or a synthetic error obs
 
 test('a pre-cancelled refresh leaves a completed cached observation intact', async t => {
   const path = '/api/dns-comparison/pre-cancel.example.com'
-  clearReportRequests()
-  t.after(clearReportRequests)
-  rememberReportRequest(path, unpackReport({ ...envelope, checked_at: new Date().toISOString() }))
+  setAnalysisInvestigation(null, { reset: true })
+  t.after(() => setAnalysisInvestigation(null, { reset: true }))
+  beginAnalysisRequest(path).publish(unpackReport({ ...envelope, checked_at: new Date().toISOString() }))
   const fetch = t.mock.method(globalThis, 'fetch', async () => response())
   const caller = new AbortController()
   caller.abort()
@@ -156,8 +153,8 @@ test('a pre-cancelled refresh leaves a completed cached observation intact', asy
 
 test('caller abort after completion cannot undo a published report', async t => {
   const path = '/api/dns-comparison/completed.example.com'
-  clearReportRequests()
-  t.after(clearReportRequests)
+  setAnalysisInvestigation(null, { reset: true })
+  t.after(() => setAnalysisInvestigation(null, { reset: true }))
   t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({
     ...envelope, checked_at: new Date().toISOString()
   }), { headers: { 'content-type': 'application/json' } }))
@@ -170,9 +167,9 @@ test('caller abort after completion cannot undo a published report', async t => 
 
 test('refresh invalidates reusable data before starting and publishes the new result', async t => {
   const path = '/api/dns-comparison/refresh.example.com'
-  clearReportRequests()
-  t.after(clearReportRequests)
-  rememberReportRequest(path, unpackReport({
+  setAnalysisInvestigation(null, { reset: true })
+  t.after(() => setAnalysisInvestigation(null, { reset: true }))
+  beginAnalysisRequest(path).publish(unpackReport({
     ...envelope, checked_at: new Date().toISOString(), data: { marker: 'old' }
   }))
   t.mock.method(globalThis, 'fetch', async () => {
@@ -187,9 +184,9 @@ test('refresh invalidates reusable data before starting and publishes the new re
 
 test('cancelling a normal GET preserves previously completed reusable evidence', async t => {
   const path = '/api/dns-comparison/cancel-cache.example.com'
-  clearReportRequests()
-  t.after(clearReportRequests)
-  rememberReportRequest(path, unpackReport({
+  setAnalysisInvestigation(null, { reset: true })
+  t.after(() => setAnalysisInvestigation(null, { reset: true }))
+  beginAnalysisRequest(path).publish(unpackReport({
     ...envelope, checked_at: new Date().toISOString(), data: { marker: 'old' }
   }))
   t.mock.method(globalThis, 'fetch', () => new Promise(() => {}))

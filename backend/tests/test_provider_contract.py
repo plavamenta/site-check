@@ -156,6 +156,48 @@ def test_invalid_ipinfo_fields_do_not_crash_domain_aggregation(monkeypatch):
     assert "_failure" not in result["ip_details"][0]
 
 
+@pytest.mark.parametrize(
+    "operator_fields,service",
+    [
+        ({}, None),
+        ({"operator": None}, None),
+        ({"operator": {}}, None),
+        ({"operator": {"name": "Example VPN"}}, "Example VPN"),
+    ],
+)
+def test_proxycheck_optional_operator_preserves_valid_detections(
+    operator_fields, service
+):
+    payload = {
+        "status": "ok",
+        "8.8.8.8": {
+            "detections": {"vpn": False, "hosting": True},
+            **operator_fields,
+        },
+    }
+    with patch.object(ip_privacy.provider_http, "get", return_value=answer(payload)):
+        result = ip_privacy._fetch_ip_privacy("8.8.8.8")
+    assert result["error"] is None
+    assert result["vpn"] is False
+    assert result["hosting"] is True
+    assert result["proxy"] is None
+    assert result["service"] == service
+
+
+@pytest.mark.parametrize("operator", [[], False, "unexpected", {"name": 42}])
+def test_proxycheck_malformed_operator_is_still_rejected(operator):
+    payload = {
+        "status": "ok",
+        "8.8.8.8": {
+            "detections": {"vpn": True},
+            "operator": operator,
+        },
+    }
+    with patch.object(ip_privacy.provider_http, "get", return_value=answer(payload)):
+        result = ip_privacy._fetch_ip_privacy("8.8.8.8")
+    assert result.failure.code == "INVALID_PROVIDER_RESPONSE"
+
+
 def test_malformed_privacy_detection_is_not_a_negative_finding():
     with patch.object(
         ip_privacy.provider_http,

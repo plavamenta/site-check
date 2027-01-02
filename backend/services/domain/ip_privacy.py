@@ -78,7 +78,9 @@ def _fetch_ip_privacy(ip: str):
             )
 
         detections = object_value(info.get("detections", {}))
-        operator = object_value(info.get("operator", {}))
+        # ProxyCheck v3 returns null when no operator is identified.
+        operator = info.get("operator")
+        operator = {} if operator is None else object_value(operator)
 
         return {
             "ip": ip,

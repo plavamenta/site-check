@@ -17,8 +17,8 @@ function CheckActions({ domain, endpoint, report, onReport, label }) {
     return run(true, async signal => {
       setError(null)
       try {
-        const data = await apiRequest('/api/server-side/' + endpoint + '/' + encodeURIComponent(domain) + (refresh ? '?refresh=true' : ''),
-          { signal, keepReport: true, errorMessage: label + ' failed' })
+        const data = await apiRequest('/api/server-side/' + endpoint + '/' + encodeURIComponent(domain),
+          { signal, refresh, keepReport: true, errorMessage: label + ' failed' })
         signal.throwIfAborted()
         onReport(data)
       } catch (err) {

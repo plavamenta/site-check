@@ -1,6 +1,7 @@
 """Service outcomes remain independent of presentation and transport."""
 
 import json
+import ssl
 import subprocess
 from copy import deepcopy
 from unittest.mock import patch
@@ -10,6 +11,7 @@ import pytest
 from schemas.api import APIStatus as S
 from services.common import process_runner
 from services.common.api_result import respond
+from services.common.deadline import DeadlineExceeded
 from services.common.network import DestinationBlocked
 from services.common.outcomes import failure_code, failure_status, mark_failure
 from services.common.ttl_cache import TTLCache
@@ -17,6 +19,7 @@ from services.reputation.outcomes import reputation_outcome
 from services.server_side import (
     cors_analysis,
     cors_preflight,
+    https_redirects,
     public_documents,
     security_headers,
 )
@@ -124,6 +127,32 @@ def test_header_challenge_metadata_survives_cache():
     for value in (result, cached):
         value["access_status"] = "New user-facing label"
         assert headers_outcome(value)[0] == S.BLOCKED
+
+
+@pytest.mark.parametrize(
+    "error,status,code",
+    [
+        (DestinationBlocked("Policy refusal"), S.BLOCKED, "DESTINATION_BLOCKED"),
+        (ssl.SSLError("Certificate rejected"), S.UNAVAILABLE, "TLS_FAILED"),
+        (
+            ConnectionRefusedError("Connection refused"),
+            S.UNAVAILABLE,
+            "CONNECTION_FAILED",
+        ),
+        (DeadlineExceeded("Budget expired"), S.UNAVAILABLE, "TIMEOUT"),
+        (ValueError("Unexpected protocol data"), S.UNAVAILABLE, "RESPONSE_UNAVAILABLE"),
+    ],
+)
+def test_header_transport_failure_keeps_typed_outcome(error, status, code):
+    with patch.object(https_redirects, "fetch_http_response", side_effect=error):
+        report = security_headers._fetch_security_headers("example.com")
+    report["analysis_warning"] = "Diagnostic wording has changed."
+    result = respond("https://example.com/", "HTTP response", report, headers_outcome)
+    assert result["status"] == status.value
+    assert result["error"]["code"] == code
+    assert result["data"]["http_status"] is None
+    assert "_failure" not in result["data"]
+    assert "_failure" not in result["data"]["https_redirects"]["https"]
 
 
 @pytest.mark.parametrize("status", [S.BLOCKED, S.RATE_LIMITED])

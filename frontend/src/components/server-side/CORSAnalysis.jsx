@@ -45,10 +45,9 @@ export default function CORSAnalysis({ domain, targetURL, onReport }) {
         const params = new URLSearchParams({
           path: target.pathname || '/', scheme: target.protocol.slice(0, -1)
         })
-        if (refresh) params.set('refresh', 'true')
         const data = await apiRequest(
           `/api/server-side/cors/${encodeURIComponent(domain)}?${params}`,
-          { signal, keepReport: true, errorMessage: 'CORS check failed' }
+          { signal, refresh, keepReport: true, errorMessage: 'CORS check failed' }
         )
         signal.throwIfAborted()
         setReport(data)

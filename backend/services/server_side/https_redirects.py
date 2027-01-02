@@ -1,6 +1,8 @@
 import http.client
+import ssl
 from urllib.parse import urlsplit
 
+from schemas.api import APIStatus as S
 from services.common.deadline import (
     SERVER_ANALYSIS_SECONDS,
     DeadlineExceeded,
@@ -8,6 +10,7 @@ from services.common.deadline import (
 )
 from services.common.http_client import fetch_http_response
 from services.common.network import DestinationBlocked
+from services.common.outcomes import Failure, ServiceReport
 from services.common.redirects import (
     MAX_REDIRECTS,
     REDIRECT_CODES,
@@ -50,6 +53,7 @@ def trace_redirects(start_url, responses):
     blocked_destination = None
 
     error = None
+    failure = None
     completed = False
 
     # Initial canonicalization remains inside the guarded fetch loop.
@@ -66,6 +70,7 @@ def trace_redirects(start_url, responses):
             response = responses[current_url]
 
         except DestinationBlocked as err:
+            failure = Failure(S.BLOCKED, "DESTINATION_BLOCKED")
             blocked = True
             blocked_ip = err.address
 
@@ -86,10 +91,22 @@ def trace_redirects(start_url, responses):
             break
 
         except DeadlineExceeded:
+            failure = Failure(S.UNAVAILABLE, "TIMEOUT")
             error = "Redirect analysis time budget reached"
             break
 
-        except (OSError, ValueError, http.client.HTTPException, UnicodeError):
+        except ssl.SSLError:
+            failure = Failure(S.UNAVAILABLE, "TLS_FAILED")
+            error = "Unable to connect to destination"
+            break
+
+        except OSError:
+            failure = Failure(S.UNAVAILABLE, "CONNECTION_FAILED")
+            error = "Unable to connect to destination"
+            break
+
+        except (ValueError, http.client.HTTPException, UnicodeError):
+            failure = Failure(S.UNAVAILABLE, "RESPONSE_UNAVAILABLE")
             error = "Unable to connect to destination"
             break
 
@@ -253,32 +270,35 @@ def trace_redirects(start_url, responses):
             )
             break
 
-    return {
-        "chain": chain,
-        # Count transitions for which a subsequent response was received.
-        # The last response can still advertise a further, unfollowed redirect.
-        "redirect_count": max(0, len(chain) - 1),
-        "redirects_observed": sum(hop["status"] in REDIRECT_CODES for hop in chain),
-        "max_redirects": MAX_REDIRECTS,
-        "final_url": (chain[-1]["url"] if completed else None),
-        "last_url": (chain[-1]["url"] if chain else None),
-        "final_status": (chain[-1]["status"] if completed else None),
-        "completed": completed,
-        "downgrade": downgrade,
-        "hostname_change": hostname_change,
-        "www_hostname_change": www_hostname_change,
-        "other_hostname_change": other_hostname_change,
-        "https_upgrade": https_upgrade,
-        "redirect_loop": redirect_loop,
-        "blocked": blocked,
-        "blocked_ip": blocked_ip,
-        "blocked_destination": blocked_destination,
-        "findings": findings,
-        "error": error,
-        # Internal data only.
-        "_response": last_response,
-        "_https_response": last_https_response,
-    }
+    return ServiceReport(
+        {
+            "chain": chain,
+            # Count transitions for which a subsequent response was received.
+            # The last response can still advertise a further, unfollowed redirect.
+            "redirect_count": max(0, len(chain) - 1),
+            "redirects_observed": sum(hop["status"] in REDIRECT_CODES for hop in chain),
+            "max_redirects": MAX_REDIRECTS,
+            "final_url": (chain[-1]["url"] if completed else None),
+            "last_url": (chain[-1]["url"] if chain else None),
+            "final_status": (chain[-1]["status"] if completed else None),
+            "completed": completed,
+            "downgrade": downgrade,
+            "hostname_change": hostname_change,
+            "www_hostname_change": www_hostname_change,
+            "other_hostname_change": other_hostname_change,
+            "https_upgrade": https_upgrade,
+            "redirect_loop": redirect_loop,
+            "blocked": blocked,
+            "blocked_ip": blocked_ip,
+            "blocked_destination": blocked_destination,
+            "findings": findings,
+            "error": error,
+            # Internal data only.
+            "_response": last_response,
+            "_https_response": last_https_response,
+        },
+        failure=failure,
+    )
 
 
 # ==================== HTTPS AND REDIRECT ANALYSIS ====================

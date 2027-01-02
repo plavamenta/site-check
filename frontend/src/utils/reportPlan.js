@@ -1,5 +1,6 @@
 import { apiRequest } from '../api/client.js'
-import { recentReportRequest } from './reportRequestCache.js'
+import { hasRecentReportRequest, recentReportRequest } from './analysisResults.js'
+import { inheritObservationOrder, requestKey, withRefresh } from './analysisRequestIdentity.js'
 import { createReportTransfer } from './reportTransfer.js'
 import { inScope } from './hostInventory.js'
 import { SUBDOMAIN_LIMITS, DNS_CHECK_LIMITS, validLimit, enc, array, urls, usable, projectResult, unavailable, pick, safeEvidence, EXPORT_LIMIT_WARNING } from './reportDefinitions.js'
@@ -28,10 +29,10 @@ export function classifyVerification(context, fresh) {
 // Mirrors the request plan of runReport without sending anything. Rows that
 // share a URL count once; the number of DNS checks depends on what discovery
 // finds, so those are reported as a range.
-export function estimateRequests(items, context, { recent = recentReportRequest, addresses = {} } = {}) {
+export function estimateRequests(items, context, { recent = hasRecentReportRequest, addresses = {} } = {}) {
   const calls = new Set()
   const reused = new Set()
-  const add = url => (recent(url) ? reused : calls).add(url)
+  const add = url => (recent(url) ? reused : calls).add(requestKey(url) || url)
   const has = operation => items.some(item => item.operation === operation)
   let least = 0
   let most = 0
@@ -94,10 +95,10 @@ export async function runReport(items, context, { signal, onUpdate = () => {}, o
   const limited = fn => new Promise((resolve, reject) => { queue.push({ fn, resolve, reject }); pump() })
   // A retry asks the backend to skip its cache; observations keep the plain URL.
   function lookup(url, options = {}, fresh = false) {
-    const key = url + (options.body || '')
+    const key = JSON.stringify([options.method || 'GET', requestKey(url) || url, options.body || null, fresh])
     if (!dedup.has(key)) {
       const cached = fresh || options.method || signal?.aborted ? null : recent(url)
-      const sent = fresh && !options.method ? url + (url.includes('?') ? '&' : '?') + 'refresh=true' : url
+      const sent = !options.method ? withRefresh(url, fresh) : url
       const promise = cached ? Promise.resolve({ raw: cached, reused: true }) : limited(async () => ({
         raw: await request(sent, { ...options, signal, keepReport: true }), reused: false
       }))
@@ -163,7 +164,7 @@ export async function runReport(items, context, { signal, onUpdate = () => {}, o
       }
       const aggregated = { raw: { ...first.raw, subdomains: [...names], details,
         api: { ...first.raw.api, cached, warnings: [...new Set(warnings)], status: incomplete ? 'partial' : names.size ? 'ok' : 'no_data' } }, reused }
-      collectedDiscovery = aggregated.raw
+      collectedDiscovery = inheritObservationOrder(first.raw, aggregated.raw)
       return aggregated
     })()
     return discoveryPromise
@@ -236,8 +237,8 @@ export async function runReport(items, context, { signal, onUpdate = () => {}, o
       if (item.operation === 'subdomains') {
         const { raw, reused } = await discover()
         const names = array(raw.subdomains).slice(0, subdomainLimit)
-        return projectResult(item, { ...raw, requested_limit: subdomainLimit, included_count: names.length,
-          subdomains: names, details: Object.fromEntries(names.map(name => [name, array(raw.details?.[name])])) }, reused)
+        return projectResult(item, inheritObservationOrder(raw, { ...raw, requested_limit: subdomainLimit, included_count: names.length,
+          subdomains: names, details: Object.fromEntries(names.map(name => [name, array(raw.details?.[name])])) }), reused)
       }
       if (item.operation === 'verify' || item.operation === 'cname') {
         if (item.operation === 'verify') {
@@ -270,7 +271,7 @@ export async function runReport(items, context, { signal, onUpdate = () => {}, o
       }
       const { raw, reused } = await lookup(url, {}, retry)
       const projected = projectResult(item, raw, reused)
-      return notes.length ? { ...projected, warnings: [...projected.warnings, ...notes] } : projected
+      return notes.length ? inheritObservationOrder(projected, { ...projected, warnings: [...projected.warnings, ...notes] }) : projected
     } catch (error) {
       return unavailable(item, context.domain, signal?.aborted ? 'Cancelled.' : error.message || 'Lookup failed.', signal?.aborted ? 'cancelled' : error.apiStatus || 'error')
     }

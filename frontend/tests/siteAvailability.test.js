@@ -5,6 +5,7 @@ import { classifyPage, noteAvailability, siteWarning } from '../src/utils/siteAv
 const headers = host => '/api/server-side/headers/' + host + '?path=%2F&scheme=http'
 const html = host => '/api/client-side/' + host + '?path=%2F&scheme=http'
 const state = (url, report) => classifyPage(url, report)?.state ?? null
+const failure = (code, message = 'Changed diagnostic message') => ({ api: { status: 'unavailable', error: { code, message } } })
 
 test('only page responses say whether the site answers', () => {
   assert.equal(state(headers('a.test'), { http_status: 200 }), 'up')
@@ -13,18 +14,18 @@ test('only page responses say whether the site answers', () => {
   assert.equal(state(headers('a.test'), { http_status: 503 }), 'server_error')
   assert.equal(state(headers('a.test'), { http_status: 429 }), null)
   assert.equal(state(headers('a.test'), { http_status: 405 }), 'refused')
-  assert.equal(state(headers('a.test'), { http_status: 503, access_status: 'Challenge detected' }), 'refused')
-  assert.equal(state(headers('a.test'), { http_status: null, access_status: 'Unavailable', https_redirects: {} }), 'unreachable')
-  assert.equal(state(html('a.test'), { error: 'Unable to connect to the HTTP robots.txt' }), 'unreachable')
+  assert.equal(state(headers('a.test'), { http_status: 503, api: { status: 'blocked' } }), 'refused')
+  assert.equal(state(headers('a.test'), { http_status: null, https_redirects: {}, ...failure('CONNECTION_FAILED') }), 'unreachable')
+  assert.equal(state(html('a.test'), failure('CONNECTION_FAILED')), 'unreachable')
   assert.equal(state('/api/domain/a.test', { http_status: 500 }), null)
   assert.equal(state('/api/client-side/resources/a.test?scheme=http', { http_status: 500 }), null)
 })
 
 test('a working other entry point, a blocked address or a busy worker is not an outage', () => {
-  assert.equal(state(headers('a.test'), { access_status: 'Unavailable', https_redirects: { https_available: true } }), null)
-  assert.equal(state(headers('a.test'), { access_status: 'Unavailable', https_redirects: { blocked: true } }), null)
-  assert.equal(state(html('a.test'), { error: 'Client-side analysis timed out' }), null)
-  assert.equal(state(html('a.test'), { error: 'TLS connection or certificate verification failed' }), 'certificate')
+  assert.equal(state(headers('a.test'), { https_redirects: { https_available: true }, ...failure('CONNECTION_FAILED') }), null)
+  assert.equal(state(headers('a.test'), { https_redirects: { blocked_destination: true }, ...failure('CONNECTION_FAILED') }), null)
+  assert.equal(state(html('a.test'), failure('WORKER_TIMEOUT')), null)
+  assert.equal(state(html('a.test'), failure('TLS_FAILED')), 'certificate')
 })
 
 test('the newest answer wins and hosts are kept apart', () => {
@@ -35,7 +36,17 @@ test('the newest answer wins and hosts are kept apart', () => {
   assert.equal(siteWarning('down.test'), siteWarning('down.test'), 'stable snapshot for React')
   noteAvailability(html('down.test'), { http_status: 200 })
   assert.equal(siteWarning('down.test'), null)
-  noteAvailability(html('tls.test'), { error: 'TLS connection or certificate verification failed' })
-  noteAvailability(headers('tls.test'), { access_status: 'Unavailable', https_redirects: {} })
+  noteAvailability(html('tls.test'), failure('TLS_FAILED'))
+  noteAvailability(headers('tls.test'), { https_redirects: {}, ...failure('CONNECTION_FAILED') })
   assert.equal(siteWarning('tls.test').state, 'certificate')
+})
+
+test('typed failures distinguish policy, timeout and transport failures without reading display text', () => {
+  assert.equal(state(html('a.test'), { error: 'TLS connection or certificate verification failed', ...failure('WORKER_TIMEOUT') }), null)
+  assert.equal(state(html('a.test'), { error: 'Unable to connect to the HTTP page', ...failure('POLICY_BLOCKED') }), null)
+  assert.equal(state(headers('a.test'), failure('TIMEOUT')), null)
+  assert.equal(state(headers('a.test'), failure('RESPONSE_UNAVAILABLE')), null)
+  assert.equal(state(headers('a.test'), failure('DESTINATION_BLOCKED')), null)
+  assert.equal(state(headers('a.test'), failure('TLS_FAILED')), 'certificate')
+  assert.equal(state(headers('a.test'), { https_redirects: { http: { blocked: true } }, ...failure('CONNECTION_FAILED') }), null)
 })

@@ -60,10 +60,10 @@ export function useScriptInventory(domain) {
       try {
         const params = new URLSearchParams({
           path: target.path, scheme: target.scheme,
-          include_third_party: String(includeThirdParty), refresh: String(refresh === true)
+          include_third_party: String(includeThirdParty)
         })
         const data = await apiRequest('/api/threat-hunting/scripts/' + encodeURIComponent(domain) + '?' + params, {
-          signal, cache: 'no-store', keepReport: true, errorMessage: 'Script collection failed'
+          signal, refresh, cache: 'no-store', keepReport: true, errorMessage: 'Script collection failed'
         })
         signal.throwIfAborted()
         if (data.hostname !== domain || data.target_url !== target.url ||

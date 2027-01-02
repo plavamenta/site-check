@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { ReportRunContext } from '../hooks/useReportRun'
 import { createReportRunGate } from '../utils/reportRunGate'
+import { reportSnapshot } from '../utils/reportTransfer'
 
 export default function ReportRunProvider({ children }) {
   const [gate] = useState(createReportRunGate)
@@ -17,7 +18,7 @@ export default function ReportRunProvider({ children }) {
   }, [gate])
   const publishRun = useCallback((run, report, transfer) => {
     if (!gate.current(run)) return false
-    setSnapshot(previous => ({ report, transfer: transfer === undefined ? previous.transfer : transfer }))
+    setSnapshot(previous => reportSnapshot(previous, report, transfer))
     return true
   }, [gate])
 

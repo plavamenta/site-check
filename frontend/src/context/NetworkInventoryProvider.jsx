@@ -4,7 +4,7 @@ import { apiRequest } from '../api/client'
 import { NetworkInventoryContext } from '../hooks/useNetworkInventory'
 import { normalizeHostname } from '../utils/hostInventory'
 import {
-  getScopeInventory, readScopeMetadata, updateScopeInventory
+  getScopeInventory, mergeInventoryTransfer, readScopeMetadata, updateScopeInventory
 } from '../utils/investigationScope'
 import { readInventorySession, saveInventorySession } from '../utils/inventorySession'
 
@@ -20,13 +20,7 @@ export default function NetworkInventoryProvider({ domain, children }) {
   if (seenTransfer !== transfer) {
     setSeenTransfer(transfer)
     if (transfer?.domain === targetHostname && initial.inventories && transfer.scope) {
-      setInventories(previous => {
-        let next = previous
-        for (const [field, entries] of Object.entries(transfer.inventory)) {
-          if (Object.keys(entries).length) next = updateScopeInventory(next, transfer.scope, field, old => ({ ...old, ...entries }))
-        }
-        return next
-      })
+      setInventories(previous => mergeInventoryTransfer(previous, transfer, seenTransfer))
     }
   }
 
