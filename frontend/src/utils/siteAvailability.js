@@ -1,13 +1,19 @@
 // "Is the page there?" taken from responses the app already receives, so no
-// extra request is sent. Kept in memory for the current browser session.
+// extra request is sent. Kept in memory for the current investigation.
 const SOURCES = [['headers', /^\/api\/server-side\/headers\/([^/]+)$/], ['html', /^\/api\/client-side\/([^/]+)$/]]
 
 export function classifyPage(url, report) {
-  const { pathname, searchParams } = new URL(url, 'http://sitecheck.local')
+  let parsed
+  try {
+    parsed = new URL(url, 'http://sitecheck.local')
+    if (parsed.origin !== 'http://sitecheck.local') return null
+  } catch { return null }
+  const { pathname, searchParams } = parsed
   const match = SOURCES.map(([source, pattern]) => [source, pattern.exec(pathname)]).find(([, found]) => found)
   if (!match || !report) return null
   const [source, found] = match
-  const host = decodeURIComponent(found[1])
+  let host
+  try { host = decodeURIComponent(found[1]) } catch { return null }
   const scheme = searchParams.get('scheme') || 'https'
   const observation = (state, status = null) => ({ host, source, state, status, url: scheme + '://' + host + (searchParams.get('path') || '/'), checkedAt: report.api?.checked_at || null })
   const status = report.http_status
@@ -16,17 +22,19 @@ export function classifyPage(url, report) {
     if (status === 429) return null
     if (status === 404 || status === 410) return observation('missing', status)
     // A bot challenge can arrive as 503; the site is up, it just does not serve us.
-    if (report.access_status === 'Challenge detected') return observation('refused', status)
+    if (report.api?.status === 'blocked') return observation('refused', status)
     return observation(status >= 500 ? 'server_error' : 'refused', status)
   }
-  if (source === 'html') {
-    if (/^TLS connection or certificate/.test(report.error || '')) return observation('certificate')
-    return /^Unable to connect to the /.test(report.error || '') ? observation('unreachable') : null
+  const code = report.api?.error?.code
+  if (source === 'headers') {
+    const redirects = report.https_redirects
+    // A responding entry point or a blocked destination is not an outage.
+    const otherAnswers = scheme === 'https' ? redirects?.http_available : redirects?.https_available
+    if (otherAnswers || redirects?.blocked_destination || redirects?.[scheme]?.blocked) return null
   }
-  const redirects = report.https_redirects
-  // Another entry point answering, or a destination we refuse to contact, is not an outage.
-  const otherAnswers = scheme === 'https' ? redirects?.http_available : redirects?.https_available
-  return report.access_status === 'Unavailable' && !redirects?.blocked && !otherAnswers ? observation('unreachable') : null
+  if (code === 'TLS_FAILED') return observation('certificate')
+  if (code === 'CONNECTION_FAILED') return observation('unreachable')
+  return null
 }
 
 const hosts = new Map()
@@ -36,6 +44,12 @@ let sequence = 0
 export function subscribeAvailability(listener) {
   listeners.add(listener)
   return () => listeners.delete(listener)
+}
+
+export function clearAvailability() {
+  hosts.clear()
+  sequence = 0
+  for (const listener of listeners) listener()
 }
 
 export function noteAvailability(url, report) {

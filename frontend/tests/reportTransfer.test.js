@@ -34,6 +34,8 @@ test('completed DNS observations merge only requested, in-scope hostnames and ke
   const transfer = createReportTransfer(ctx, [row], {})
   assert.deepEqual(Object.keys(transfer.inventory.verification), ['www.example.com'])
   assert.equal(transfer.inventory.verification['www.example.com'].status, 'Resolved')
+  row.raw.results[0].ipv4.push('203.0.113.5')
+  assert.deepEqual(transfer.inventory.verification['www.example.com'].ipv4, ['203.0.113.4'])
 })
 
 test('imported Subfinder prefix provides only complete pages of original non-dynamic matching results', () => {

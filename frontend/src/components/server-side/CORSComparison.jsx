@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import { useAnalysisRequest } from '../../hooks/useAnalysisRequest'
 import { apiRequest } from '../../api/client'
 import { comparisonTargets, corsDifferences } from '../../utils/corsComparison'
 import { formatDateTime } from '../../utils/formatters'
@@ -9,47 +10,38 @@ export default function CORSComparison({ domain, targetURL }) {
   })
   const [rows, setRows] = useState([])
   const [error, setError] = useState('')
-  const [pending, setPending] = useState(false)
+  const { pending: requestPending, run, cancel: cancelRequest } = useAnalysisRequest(domain + ':' + targetURL)
+  const pending = Boolean(requestPending)
   const [cancelled, setCancelled] = useState(false)
-  const request = useRef(null)
-  useEffect(() => () => request.current?.abort(), [])
+  function compare() {
+    return run(true, async signal => {
+      let targets
+      try { targets = comparisonTargets(paths, domain, targetURL) }
+      catch (err) { setError(err.message); return }
+      setError('')
+      setRows([])
+      setCancelled(false)
 
-  async function compare() {
-    if (request.current) return
-    let targets
-    try { targets = comparisonTargets(paths, domain, targetURL) }
-    catch (err) { setError(err.message); return }
-    setError('')
-    setRows([])
-    setCancelled(false)
-    setPending(true)
-    const controller = new AbortController()
-    request.current = controller
-    try {
       for (const url of targets) {
-        if (controller.signal.aborted) break
+        if (signal.aborted) break
         const target = new URL(url)
         const params = new URLSearchParams({ path: target.pathname, scheme: target.protocol.slice(0, -1) })
         let row
         try {
           const report = await apiRequest('/api/server-side/cors/' + encodeURIComponent(domain) + '?' + params, {
-            signal: controller.signal, keepReport: true, errorMessage: 'CORS comparison lookup failed'
+            signal, keepReport: true, errorMessage: 'CORS comparison lookup failed'
           })
           row = { url, report }
         } catch (err) {
-          if (controller.signal.aborted) break
+          if (signal.aborted) break
           row = { url, error: err.message }
         }
-        if (!controller.signal.aborted) setRows(previous => [...previous, row])
+        if (!signal.aborted) setRows(previous => [...previous, row])
       }
-    } finally {
-      if (request.current === controller) request.current = null
-      if (!controller.signal.aborted) setPending(false)
-    }
+    })
   }
   function cancel() {
-    request.current?.abort()
-    setPending(false)
+    cancelRequest()
     setCancelled(true)
   }
   const differences = corsDifferences(rows)

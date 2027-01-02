@@ -1,3 +1,4 @@
+import { canImportObservation } from '../../utils/analysisRequestIdentity'
 import { hostEvidence, EVIDENCE_LABELS } from '../../utils/discoveryResearch'
 import { useReportRun } from '../../hooks/useReportRun'
 import { useCheckAll, useCheckAllStep } from '../../hooks/useCheckAll'
@@ -93,10 +94,11 @@ function Subdomains({ domain, marked = [], onMark }) {
   const [manual, setManual] = useState('')
   const requestRef = useRef(null)
   const transfer = useReportRun()?.transfer
-  const [seenTransfer, setSeenTransfer] = useState(null)
-  if (seenTransfer !== transfer && !busy) {
-    setSeenTransfer(transfer)
-    if (transfer?.scope === scope && transfer.discovery) {
+  const importedDiscovery = transfer?.scope === scope ? transfer.discovery : null
+  const [seenDiscovery, setSeenDiscovery] = useState(null)
+  if (seenDiscovery !== importedDiscovery && !busy) {
+    setSeenDiscovery(importedDiscovery)
+    if (canImportObservation(importedDiscovery)) {
       setHideDynamic(true); setSearch(''); setProvider(''); setFilter('all'); setPage(1); setRefreshVersion(0)
     }
   }
@@ -155,7 +157,7 @@ function Subdomains({ domain, marked = [], onMark }) {
     checkedAt: lastAnalysisTime(checked.map(item => item.verified_at || item.checked_at)),
     detail: checked.length ? checked.length + ' checked · ' + resolvedCount + ' resolved' + (unverified ? ' · ' + unverified + ' not checked' : '') : null
   })
-  useAnalysisCheck('discovery', 'wildcard', wildcard.report, { loading: wildcard.loading, error: wildcard.error })
+  useAnalysisCheck('discovery', 'wildcard', wildcard.report, { loading: wildcard.loading, error: wildcard.error, failure: wildcard.failure })
   const cnameSummary = summarizeStoredReports(cnameReports, checkable.length)
   useAnalysisCheck('discovery', 'cname', null, { ...cnameSummary, ...(busy && !['all', 'page', 'export'].includes(busy) ? { status: 'checking' } : {}), detail: cnameSummary.detail || (cnameCount ? cnameCount + ' inspected' : null) })
 

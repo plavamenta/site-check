@@ -1,3 +1,4 @@
+import { canImportObservation } from './analysisRequestIdentity.js'
 import { CHECKS, reportStatus, lastAnalysisTime, panelCoverage } from './analysisStatus.js'
 import { reportFindings } from './reportExport.js'
 import { statusReason } from './retry.js'
@@ -17,7 +18,8 @@ export function summaryChecks(checks, report, domain, scope) {
     if (original && original.status !== 'not_checked') {
       const identical = !!original.target && !!result.target && address(original.target) === address(result.target)
       const completed = COMPLETE.has(reportStatus(result))
-      if (original.status === 'checking' || !identical || !completed || time(result.checked_at) <= time(original.checkedAt)) continue
+      if (original.status === 'checking' || !identical || !completed || !canImportObservation(result) ||
+          time(result.checked_at) <= time(original.checkedAt)) continue
     }
     merged[result.tab] = { ...merged[result.tab], [id]: {
       status: reportStatus(result), checkedAt: result.checked_at, cached: result.cached, target: result.target,
@@ -91,7 +93,7 @@ export function mergeFindings({ checks = {}, overview = {}, report = null, domai
     return { ...finding, tab, target, ids, observed, checkedAt: lastAnalysisTime(observed.map(entry => entry.row.checkedAt), observed.length ? null : evidence.checkedAt) }
   }))
   const current = collected.filter(finding => !finding.observed.length || !finding.observed.every(({ id, row }) =>
-    rows.some(other => other.tab === finding.tab && checkId(other) === id && ['ok', 'no_data'].includes(other.status) &&
+    rows.some(other => canImportObservation(other) && other.tab === finding.tab && checkId(other) === id && ['ok', 'no_data'].includes(other.status) &&
       address(other.target) === address(row.target) && time(other.checked_at) > time(row.checkedAt))))
 
   const fromReport = usableReport ? reportFindings({ ...usableReport, results: rows }).flatMap(finding => {
@@ -100,7 +102,7 @@ export function mergeFindings({ checks = {}, overview = {}, report = null, domai
     const id = checkId(row)
     const observation = live(row.tab, id)
     if (observation && COMPLETE.has(observation.status) && address(observation.target) === address(row.target) &&
-        time(observation.checkedAt) >= time(row.checked_at)) return []
+        (!canImportObservation(row) || time(observation.checkedAt) >= time(row.checked_at))) return []
     const duplicate = current.some(other => other.tab === row.tab && other.title === finding.title &&
       other.ids.includes(id) && address(other.target) === address(row.target))
     return duplicate ? [] : [{ ...finding, tab: 'report', panel: 'report-' + finding.key, detail: finding.evidence,

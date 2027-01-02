@@ -1,6 +1,6 @@
-import { noteAvailability } from '../utils/siteAvailability.js'
-import { collectedEpoch, rememberCollectedResponse, rememberCollectedFailure } from '../utils/collectedEvidence.js'
-import { rememberReportRequest, reportCacheGeneration, forgetReportRequest } from '../utils/reportRequestCache.js'
+import { beginAnalysisRequest } from '../utils/analysisResults.js'
+import { isRefreshRequest, withRefresh } from '../utils/analysisRequestIdentity.js'
+
 export class ApiError extends Error {
   constructor(message, { code = 'API_ERROR', status = null, apiStatus = null, cause } = {}) {
     super(message, { cause })
@@ -97,123 +97,100 @@ export function requestTimeoutMs(url, method = 'GET') {
 
 export async function apiRequest(
   url,
-  { errorMessage = 'Request failed', keepReport = false, timeoutMs,
+  { errorMessage = 'Request failed', keepReport = false, timeoutMs, refresh = false,
     signal: callerSignal, ...options } = {}
 ) {
-  const generation = reportCacheGeneration()
-  const evidenceEpoch = collectedEpoch()
-  const cacheable = !options.method || options.method.toUpperCase() === 'GET'
-  const duration = timeoutMs ?? requestTimeoutMs(url, options.method)
-  const controller = new AbortController()
-  let timedOut = false
-  const onCallerAbort = () => controller.abort(callerSignal.reason)
-  if (callerSignal?.aborted) onCallerAbort()
-  else callerSignal?.addEventListener('abort', onCallerAbort, { once: true })
+  callerSignal?.throwIfAborted()
+  const method = options.method || 'GET'
+  const requestURL = method.toUpperCase() === 'GET' ? withRefresh(url, refresh) : url
+  const observation = beginAnalysisRequest(requestURL, method)
+  const transportOptions = method.toUpperCase() === 'GET' && isRefreshRequest(requestURL)
+    ? { ...options, cache: 'no-store' } : options
+  const deadline = new AbortController()
+  const signal = callerSignal
+    ? AbortSignal.any([callerSignal, deadline.signal])
+    : deadline.signal
+  const timeoutReason = new DOMException('Request timed out', 'TimeoutError')
+  const timer = setTimeout(
+    () => deadline.abort(timeoutReason),
+    timeoutMs ?? requestTimeoutMs(url, options.method)
+  )
 
   let onAbort
-  const cancelled = new Promise((_, reject) => {
-    onAbort = () => reject(controller.signal.reason ?? new DOMException('Aborted', 'AbortError'))
-    if (controller.signal.aborted) onAbort()
-    else controller.signal.addEventListener('abort', onAbort, { once: true })
-  })
-  const timer = setTimeout(() => {
-    timedOut = true
-    controller.abort(new DOMException('Request timed out', 'TimeoutError'))
-  }, duration)
-
+  let report
   try {
-    return await Promise.race([
-      cancelled,
-      performRequest(url, { errorMessage, keepReport, ...options, signal: controller.signal },
-        generation, evidenceEpoch, cacheable)
-    ])
-  } catch (error) {
-    if (!timedOut || callerSignal?.aborted) throw error
-    if (cacheable && generation === reportCacheGeneration()) forgetReportRequest(url)
-    const failure = new ApiError('The backend did not respond in time. Please try again.', {
-      code: 'TIMEOUT', apiStatus: 'unavailable', cause: error
+    // Bound the whole fetch/parse operation even if the transport ignores abort.
+    const cancelled = new Promise((_, reject) => {
+      onAbort = () => reject(signal.reason)
+      if (signal.aborted) onAbort()
+      else signal.addEventListener('abort', onAbort, { once: true })
     })
-    rememberCollectedFailure(url, failure, evidenceEpoch)
+    report = await Promise.race([
+      cancelled,
+      fetchReport(requestURL, errorMessage, { ...transportOptions, signal })
+    ])
+    signal.throwIfAborted()
+  } catch (error) {
+    const timedOut = signal.reason === timeoutReason
+    if (!timedOut && isCancelled(error, signal)) {
+      observation.cancel()
+      throw signal.aborted ? signal.reason : error
+    }
+    const failure = timedOut
+      ? new ApiError('The backend did not respond in time. Please try again.', {
+        code: 'TIMEOUT', apiStatus: 'unavailable', cause: error
+      })
+      : error
+    observation.fail(failure)
     throw failure
   } finally {
     clearTimeout(timer)
-    controller.signal.removeEventListener('abort', onAbort)
-    callerSignal?.removeEventListener('abort', onCallerAbort)
+    signal.removeEventListener('abort', onAbort)
   }
+
+  // Publish only after the deadline race succeeds. A late answer cannot write
+  // to the cache, journal or availability store once the request has settled.
+  observation.publish(report)
+  if (FAILED.has(report.api.status) && !keepReport) {
+    throw new ApiError(report.api.error.message, { code: report.api.error.code, apiStatus: report.api.status })
+  }
+  return report
 }
 
-async function performRequest(
-  url, { errorMessage, keepReport, ...options }, generation, evidenceEpoch, cacheable
-) {
-  options.signal.throwIfAborted()
-  if (cacheable && /[?&]refresh=true(?:&|$)/.test(url)) forgetReportRequest(url)
+// Transport and envelope validation only; no result-state mutations.
+async function fetchReport(url, errorMessage, options) {
   let response
-
   try {
+    options.signal.throwIfAborted()
     response = await fetch(url, options)
     options.signal.throwIfAborted()
   } catch (error) {
-    if (isCancelled(error, options.signal)) {
-      throw error
-    }
-
-    if (cacheable && generation === reportCacheGeneration()) forgetReportRequest(url)
-    const failure = new ApiError('Unable to connect to the backend. Please try again.', {
+    if (isCancelled(error, options.signal)) throw error
+    throw new ApiError('Unable to connect to the backend. Please try again.', {
       code: 'NETWORK_ERROR', cause: error
     })
-    rememberCollectedFailure(url, failure, evidenceEpoch)
-    throw failure
   }
 
   let data = null
-
   if (isJsonResponse(response)) {
     try {
       data = await response.json()
       options.signal.throwIfAborted()
     } catch (error) {
-      if (isCancelled(error, options.signal)) {
-        throw error
-      }
-
+      if (isCancelled(error, options.signal)) throw error
       if (response.ok) {
-        const failure = new ApiError('Backend returned invalid JSON.', {
+        throw new ApiError('Backend returned invalid JSON.', {
           code: 'INVALID_RESPONSE', status: response.status, cause: error
         })
-        rememberCollectedFailure(url, failure, evidenceEpoch)
-        throw failure
       }
     }
   } else if (response.ok) {
-    const failure = new ApiError('Backend returned an unexpected response format.', {
+    throw new ApiError('Backend returned an unexpected response format.', {
       code: 'INVALID_RESPONSE', status: response.status
     })
-    if (!options.signal?.aborted) rememberCollectedFailure(url, failure, evidenceEpoch)
-    throw failure
   }
 
   options.signal.throwIfAborted()
-  if (!response.ok) {
-    if (cacheable && generation === reportCacheGeneration()) forgetReportRequest(url)
-    const failure = getHttpError(response, data, errorMessage)
-    if (!options.signal?.aborted) rememberCollectedFailure(url, failure, evidenceEpoch)
-    throw failure
-  }
-
-  let report
-  try { report = unpackReport(data, { keepReport: true }) } catch (error) {
-    if (cacheable && generation === reportCacheGeneration()) forgetReportRequest(url)
-    if (!options.signal?.aborted) rememberCollectedFailure(url, error, evidenceEpoch)
-    throw error
-  }
-  if (!options.signal?.aborted) {
-    rememberCollectedResponse(url, report, evidenceEpoch)
-    noteAvailability(url, report)
-  }
-  if (FAILED.has(report.api.status) && !keepReport) {
-    if (cacheable && generation === reportCacheGeneration()) forgetReportRequest(url)
-    throw new ApiError(report.api.error.message, { code: report.api.error.code, apiStatus: report.api.status })
-  }
-  if (cacheable && !options.signal?.aborted && generation === reportCacheGeneration()) rememberReportRequest(url, report)
-  return report
+  if (!response.ok) throw getHttpError(response, data, errorMessage)
+  return unpackReport(data, { keepReport: true })
 }

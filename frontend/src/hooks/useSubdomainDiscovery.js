@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { useReportRun } from './useReportRun'
 import { transferredDiscoveryPage } from '../utils/reportTransfer'
 import { getDiscoveryPage } from '../api/subdomains'
+import { canImportObservation } from '../utils/analysisRequestIdentity'
 
 export function useSubdomainDiscovery(scope, discovery, setDiscovery, {
   enabled, page, search, provider, hideDynamic, interesting, refreshVersion
 }) {
   const transfer = useReportRun()?.transfer
-  const imported = transfer?.scope === scope ? transfer.discovery : null
+  const imported = transfer?.scope === scope && canImportObservation(transfer.discovery) ? transfer.discovery : null
   const snapshotRef = useRef(discovery?.domain === scope ? discovery.data?.snapshot_id : null)
   const finishedRefresh = useRef(0)
   const [result, setResult] = useState(null)

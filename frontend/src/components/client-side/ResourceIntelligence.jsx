@@ -1,5 +1,6 @@
+import { useId, useState } from 'react'
 import { useAnalysisError } from '../../hooks/useAnalysisError'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useAnalysisRequest } from '../../hooks/useAnalysisRequest'
 import { apiRequest } from '../../api/client'
 import { useWebSectionCheck } from '../../hooks/useAnalysisStatus'
 import { useCheckAllStep } from '../../hooks/useCheckAll'
@@ -155,9 +156,9 @@ export default function ResourceIntelligence({ domain, targetURL, clientReport }
   const [lookup, setLookup] = useState(false)
   const [report, setReport] = useState(null)
   const [session, setSession] = useState([])
-  const [pending, setPending] = useState(false)
+  const { pending: requestPending, run, cancel } = useAnalysisRequest(domain + ':' + targetURL)
+  const pending = Boolean(requestPending)
   const [error, setError, failure] = useAnalysisError('')
-  const request = useRef(null)
   const history = useLocalResearch('script-monitoring', domain, { snapshots: [] }, cleanScriptSnapshots)
 
   function accept(data) {
@@ -170,41 +171,28 @@ export default function ResourceIntelligence({ domain, targetURL, clientReport }
       setThirdParty(false); setLookup(false); accept(data); setError('')
     }
   }, pending)
-  useEffect(() => () => request.current?.abort(), [])
   useWebSectionCheck('client-side', 'resource-intelligence', report, { loading: pending, error, failure })
   useCheckAllStep('resource-intelligence', () => collect(false), { retry: () => collect(true), busy: pending })
 
-  async function collect(refresh) {
-    if (request.current) return
-    let selected
-    try { selected = validateClientTarget(targetURL, domain) } catch (err) { setError(err); return }
-    const controller = new AbortController()
-    request.current = controller
-    setPending(true); setError('')
-    try {
-      const params = new URLSearchParams({ path: selected.path, scheme: selected.scheme })
-      if (thirdParty) params.set('include_third_party', 'true')
-      if (lookup) params.set('lookup_advisories', 'true')
-      if (refresh) params.set('refresh', 'true')
-      const data = await apiRequest('/api/client-side/resources/' + encodeURIComponent(domain) + '?' + params,
-        { signal: controller.signal, cache: 'no-store', keepReport: true, errorMessage: 'Resource analysis failed' })
-      if (!controller.signal.aborted) {
+  function collect(refresh) {
+    return run(true, async signal => {
+      let selected
+      try { selected = validateClientTarget(targetURL, domain) } catch (err) { setError(err); return }
+      setError('')
+      try {
+        const params = new URLSearchParams({ path: selected.path, scheme: selected.scheme })
+        if (thirdParty) params.set('include_third_party', 'true')
+        if (lookup) params.set('lookup_advisories', 'true')
+        const data = await apiRequest('/api/client-side/resources/' + encodeURIComponent(domain) + '?' + params,
+          { signal, refresh, cache: 'no-store', keepReport: true, errorMessage: 'Resource analysis failed' })
+        signal.throwIfAborted()
         if (!Array.isArray(data.scripts) || data.target_url !== selected.url || data.hostname !== domain)
           throw new Error('Unexpected resource analysis result.')
         accept(data)
+      } catch (err) {
+        if (!signal.aborted) { setError(err); setReport(null) }
       }
-    } catch (err) {
-      if (!controller.signal.aborted) { setError(err); setReport(null) }
-    } finally {
-      if (request.current === controller) request.current = null
-      if (!controller.signal.aborted) setPending(false)
-    }
-  }
-  function cancel() {
-    const controller = request.current
-    request.current = null
-    controller?.abort()
-    setPending(false)
+    })
   }
   const current = scriptSnapshot(report)
   const observations = cleanScriptSnapshots({ snapshots: [...history.data.snapshots, ...session] }).snapshots

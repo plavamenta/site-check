@@ -4,9 +4,12 @@ import ssl
 import unittest
 from unittest.mock import Mock, patch
 
+from schemas.api import APIStatus as S
 from services.client_side import document_client as document
 from services.client_side import page_analysis as page
+from services.client_side.outcomes import client_outcome
 from services.common import http_client
+from services.common.api_result import respond
 from services.common.network import DestinationBlocked
 
 HOST = "example.com"
@@ -142,6 +145,16 @@ class PageProtocolTests(unittest.TestCase):
         self.assertEqual(
             [c.args[1] for c in self.robots.call_args_list], ["https", "http"]
         )
+
+    def test_failed_fallback_keeps_a_typed_connection_failure(self):
+        self.fetch.side_effect = ConnectionRefusedError()
+        result = page.analyze_page(HOST)
+        self.assertTrue(result["http_fallback"])
+        self.assertEqual(result["failure_stage"], "page")
+        result["error"] = "The wording has changed"
+        reply = respond(HTTPS, "Static HTML analysis", result, client_outcome)
+        self.assertEqual(reply["status"], S.UNAVAILABLE.value)
+        self.assertEqual(reply["error"]["code"], "CONNECTION_FAILED")
 
     def test_http_to_https_redirect(self):
         self.fetch.side_effect = [

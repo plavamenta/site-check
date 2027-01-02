@@ -134,6 +134,10 @@ def _fetch_security_headers(domain, path="/", scheme="https"):
             if http_status in {401, 403, 407, 451} or is_challenge(response)
             else S.UNAVAILABLE
         )
+        selected = redirect_security.get(scheme, {})
+        transport_failure = (
+            getattr(selected, "failure", None) if response is None else None
+        )
         return ServiceReport(
             {
                 **result,
@@ -147,7 +151,7 @@ def _fetch_security_headers(domain, path="/", scheme="https"):
                 "cookie_security": None,
                 "analysis_warning": access_warning,
             },
-            failure=Failure(failure, failure.value.upper()),
+            failure=transport_failure or Failure(failure, failure.value.upper()),
         )
 
     headers = response["headers"]

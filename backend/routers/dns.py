@@ -22,12 +22,12 @@ router = APIRouter(responses=API_ERROR_RESPONSES, prefix="/api")
 
 
 @router.get("/dns-comparison/{domain}", response_model=APIResponse[DNSComparisonData])
-def dns_comparison(domain: str):
+def dns_comparison(domain: str, refresh: bool = False):
     domain = validate_domain(domain)
     return respond(
         domain,
         "Multi-resolver DNS",
-        compare_dns_resolvers(domain),
+        compare_dns_resolvers(domain, refresh=refresh),
         dns_comparison_outcome,
     )
 

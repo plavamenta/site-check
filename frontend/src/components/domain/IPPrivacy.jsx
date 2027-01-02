@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { useAnalysisError } from '../../hooks/useAnalysisError'
+import { useAnalysisRequest } from '../../hooks/useAnalysisRequest'
 import { useCheckAll, useCheckAllStep } from '../../hooks/useCheckAll'
 import AnalysisState from '../shared/AnalysisState'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
@@ -6,17 +8,17 @@ import ErrorNotice from '../shared/ErrorNotice'
 import { useReportHydration } from '../../hooks/useReportTransfer'
 import { apiRequest } from '../../api/client'
 import { formatDateTime } from '../../utils/formatters'
-import { useState } from 'react'
 
 function IPPrivacy({ addresses = [] }) {
 
   const [selectedIP, setSelectedIP] = useState('')
   const batch = useCheckAll()
   const [result, setResult] = useState(null)
-  const [loading, setLoading] = useState(false)
   const [error, setError, failure] = useAnalysisError()
   const uniqueAddresses = [...new Set(addresses)]
   const currentIP = uniqueAddresses.includes(selectedIP) ? selectedIP : uniqueAddresses[0] || ''
+  const { pending, run } = useAnalysisRequest(currentIP, Boolean(currentIP))
+  const loading = Boolean(pending)
   useReportHydration(uniqueAddresses.map(ip => '/api/ip-privacy/' + encodeURIComponent(ip)), values => {
     const match = values.find(raw => raw?.ip && uniqueAddresses.includes(raw.ip))
     if (match) setSelectedIP(match.ip)
@@ -33,30 +35,23 @@ function IPPrivacy({ addresses = [] }) {
 
   useCheckAllStep('privacy', handleLookup, { busy: loading, skipReason: !currentIP ? 'No public IP available' : null })
 
-  async function handleLookup() {
-  if (!currentIP || loading) return
-
-  setLoading(true)
-  setError(null)
-  setResult(null)
-
-  try {
-    const data = await apiRequest(
-      `/api/ip-privacy/${encodeURIComponent(currentIP)}`,
-      { errorMessage: 'IP privacy lookup failed' }
-    )
-
-    if (data.error) {
-      throw new Error(data.error)
-    }
-
-    setResult(data)
-  } catch (err) {
-    setError(err)
-  } finally {
-    setLoading(false)
+  function handleLookup() {
+    return run(true, async signal => {
+      setError(null)
+      setResult(null)
+      try {
+        const data = await apiRequest(
+          `/api/ip-privacy/${encodeURIComponent(currentIP)}`,
+          { signal, errorMessage: 'IP privacy lookup failed' }
+        )
+        signal.throwIfAborted()
+        if (data.error) throw new Error(data.error)
+        setResult(data)
+      } catch (err) {
+        if (!signal.aborted) setError(err)
+      }
+    })
   }
-}
 
   function displayStatus(value) {
 

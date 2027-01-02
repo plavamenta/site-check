@@ -91,9 +91,31 @@ monotonic budget checks; individual Requests/OS calls may still block until
 they return or reach their own timeout. WHOIS, DNS query lifetimes, TLS-only
 probes and subprocesses have protocol-specific limits.
 
-Frontend timeouts surface as `TIMEOUT` / `unavailable`, distinct from user
-cancellation. Late results cannot populate the report cache. The backend
+The frontend combines caller cancellation and a clearable deadline with
+`AbortSignal.any()`. A guard races the complete fetch/parse operation against
+cancellation so even a transport that ignores abort cannot keep the request
+pending. A local deadline surfaces as `TIMEOUT` / `unavailable`, distinct
+from caller cancellation. Publication of a returned report to the cache,
+journal and availability store occurs only after the guard succeeds; late
+transport results cannot publish observations. A failed GET invalidates
+short-lived report reuse, and an explicit refresh invalidates it before
+fetching. Neither removes historical evidence from the journal. The backend
 observes ASGI disconnects, abandons queued work and terminates active analysis
 subprocesses; cache lookups share work while an interested caller remains.
+Manual single-operation analyses use a shared request owner for loading,
+duplicate prevention, cancellation and cleanup. This covers header and CORS
+checks, client HTML and resource analysis, script collection, DNS and
+certificate history, DNS security and comparison, wildcard/CNAME checks,
+cloud storage, IP privacy, BGP and reputation lookups. Unmounting a panel
+or changing its request scope cancels pending work; switching between
+persistent tabs does not. Editing a web target cancels the corresponding
+analysis, and withdrawing reputation consent cancels its pending lookups.
+Explicitly cancelled CORS comparisons retain completed observations. A
+retired request cannot publish panel state or clear a newer request's loading
+indicator. AbuseIPDB cancellation stops waiting for address discovery without
+cancelling a shared DNS lookup. Automatic paginated discovery and
+multi-target inventory batches manage their own request lifecycle.
+Coverage snapshots use the same status classifier and retain typed provider
+failures separately from the display message and report metadata.
 See [request lifecycle](architecture.md#backend-structure-and-lifecycle).
 There is no universal end-to-end backend hard deadline or rate limiter.

@@ -12,7 +12,7 @@ import SiteWarning from '../components/shared/SiteWarning'
 
 import { ANALYSIS_TABS, WORKSPACE_TABS, URL_TABS } from '../utils/workspaceSections'
 import StatusMark from '../components/shared/StatusMark'
-import { setCollectedInvestigation } from '../utils/collectedEvidence'
+import { setAnalysisInvestigation } from '../utils/analysisResults'
 import { useReportRun } from '../hooks/useReportRun'
 import { useNetworkInventory } from '../hooks/useNetworkInventory'
 import { openPanel } from '../utils/openPanel'
@@ -184,7 +184,7 @@ function DashboardWorkspace({ domain }) {
 export default function Dashboard() {
   const { domain } = useParams()
   const valid = isHostname(domain.toLowerCase().replace(/\.$/, ''))
-  useLayoutEffect(() => { if (valid) setCollectedInvestigation(domain) }, [domain, valid])
+  useLayoutEffect(() => { setAnalysisInvestigation(valid ? domain : null) }, [domain, valid])
   if (!valid) return <NotFound />
   return <InvestigationProvider><AnalysisStatusProvider key={domain}>
     <ReportRunProvider key={domain}><DashboardWorkspace domain={domain} /></ReportRunProvider>

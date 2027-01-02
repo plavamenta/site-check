@@ -30,6 +30,7 @@ from services.common.outcomes import mark_failure
 from services.discovery.content_discovery import new_report as new_content_report
 from services.discovery.dangling_dns import new_report as new_dangling_report
 from services.discovery.wildcard_dns import new_report as new_wildcard_report
+from services.dns import dns_comparison as comparison_service
 from services.dns.dns_comparison import create_comparison_cache
 from services.dns.outcomes import dns_comparison_outcome
 
@@ -190,6 +191,50 @@ def test_dns_and_discovery_distinguish_absence_and_failure(errors, ips, expected
             assert result["error"] is None
         if expected == "partial":
             assert result["warnings"]
+
+
+@pytest.mark.parametrize(
+    "router,path",
+    [
+        (dns, "/api/dns-comparison/example.com"),
+        (discovery, "/api/discovery/example.com"),
+    ],
+)
+@pytest.mark.parametrize(
+    "query,refresh", [("", False), ("?refresh=true", True), ("?refresh=false", False)]
+)
+def test_dns_routes_forward_refresh(router, path, query, refresh):
+    with patch.object(
+        router, "compare_dns_resolvers", return_value=dns_report(ips=["8.8.8.8"])
+    ) as compare:
+        http, body = request(path + query)
+    assert http == 200
+    assert body["status"] == "ok"
+    compare.assert_called_once_with("example.com", refresh=refresh)
+
+
+def test_dns_refresh_replaces_shared_backend_snapshot():
+    with (
+        patch.object(
+            comparison_service, "_comparison_cache", create_comparison_cache()
+        ),
+        patch.object(
+            comparison_service,
+            "_compare_dns_resolvers",
+            side_effect=[dns_report(ips=["8.8.8.8"]), dns_report(ips=["1.1.1.1"])],
+        ) as compare,
+    ):
+        _, initial = request("/api/discovery/example.com")
+        _, cached = request("/api/dns-comparison/example.com")
+        _, refreshed = request("/api/dns-comparison/example.com?refresh=true")
+        _, shared = request("/api/discovery/example.com")
+    assert initial["data"]["public_addresses"] == ["8.8.8.8"]
+    assert cached["cached"] is True
+    assert refreshed["cached"] is False
+    assert refreshed["data"]["unique_ipv4"] == ["1.1.1.1"]
+    assert shared["cached"] is True
+    assert shared["data"]["public_addresses"] == ["1.1.1.1"]
+    assert compare.call_count == 2
 
 
 def test_non_public_dns_addresses_do_not_become_public_targets():

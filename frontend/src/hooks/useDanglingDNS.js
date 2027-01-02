@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import { useAnalysisRequest } from './useAnalysisRequest'
 import { apiRequest } from '../api/client'
 
 export const STATUSES = {
@@ -15,86 +16,55 @@ function normalize(value) {
 }
 
 function initialState(scope, hostname = scope) {
-  return { scope, hostname, report: null, error: null, loading: false }
+  return { scope, hostname, report: null, failure: null }
 }
 
 export function useDanglingDNS(domain) {
   const scope = normalize(domain)
   const [state, setState] = useState(() => initialState(scope))
-  const requestRef = useRef(null)
+  const { pending, run, cancel } = useAnalysisRequest(scope)
+  const loading = Boolean(pending)
   const current = state.scope === scope ? state : initialState(scope)
 
-  useEffect(() => {
-    return () => {
-      const request = requestRef.current
-      if (request?.scope === scope) {
-        request.controller.abort()
-        requestRef.current = null
-      }
-    }
-  }, [scope])
-
   function changeHostname(value) {
-    if (requestRef.current?.scope === scope) return
+    if (loading) return
+    cancel()
     setState(initialState(scope, value))
   }
 
-  async function checkHostname(value = current.hostname) {
-    if (requestRef.current?.scope === scope) return
-    // An outstanding request must not publish results for another domain.
-    requestRef.current?.controller.abort()
-    requestRef.current = null
+  function checkHostname(value = current.hostname) {
+    return run(true, async signal => {
+      const target = normalize(value)
+      const next = initialState(scope, target)
 
-    const target = normalize(value)
-    const next = initialState(scope, target)
+      if (!scope || !target ||
+          (target !== scope && !target.endsWith('.' + scope))) {
+        setState({ ...next, failure: new Error('Enter the selected domain or one of its subdomains.') })
+        return
+      }
+      setState(next)
 
-    if (!scope || !target ||
-        (target !== scope && !target.endsWith('.' + scope))) {
-      setState({
-        ...next,
-        error: 'Enter the selected domain or one of its subdomains.'
-      })
-      return
-    }
+      try {
+        const query = new URLSearchParams({ hostname: target })
+        const data = await apiRequest(
+          `/api/dangling-dns/${encodeURIComponent(scope)}?${query}`,
+          { signal, keepReport: true, errorMessage: 'DNS audit failed' }
+        )
+        signal.throwIfAborted()
 
-    const controller = new AbortController()
-    const request = { scope, controller }
-    requestRef.current = request
-    setState({ ...next, loading: true })
-
-    try {
-      const query = new URLSearchParams({ hostname: target })
-      const data = await apiRequest(
-        `/api/dangling-dns/${encodeURIComponent(scope)}?${query}`,
-        {
-          signal: controller.signal,
-          keepReport: true, errorMessage: 'DNS audit failed'
+        if (!data || data.hostname !== target || data.domain !== scope ||
+            !Object.hasOwn(STATUSES, data.status) ||
+            !Array.isArray(data.cname_chain) ||
+            !Array.isArray(data.resolvers) ||
+            data.resolvers.some(item => !Array.isArray(item.chain))) {
+          throw new Error('Backend returned an unexpected DNS audit result.')
         }
-      )
-
-      if (
-        !data || data.hostname !== target || data.domain !== scope ||
-        !Object.hasOwn(STATUSES, data.status) ||
-        !Array.isArray(data.cname_chain) ||
-        !Array.isArray(data.resolvers) ||
-        data.resolvers.some(item => !Array.isArray(item.chain))
-      ) {
-        throw new Error('Backend returned an unexpected DNS audit result.')
-      }
-
-      if (requestRef.current === request && !controller.signal.aborted) {
         setState({ ...next, report: data })
+      } catch (err) {
+        if (!signal.aborted) setState({ ...next, failure: err })
       }
-    } catch (err) {
-      if (requestRef.current === request && !controller.signal.aborted) {
-        setState({ ...next, error: err.message || 'DNS audit failed.' })
-      }
-    } finally {
-      if (requestRef.current === request) {
-        requestRef.current = null
-      }
-    }
+    })
   }
 
-  return { ...current, changeHostname, checkHostname }
+  return { ...current, loading, error: current.failure ? current.failure.message || 'DNS audit failed.' : null, changeHostname, checkHostname }
 }

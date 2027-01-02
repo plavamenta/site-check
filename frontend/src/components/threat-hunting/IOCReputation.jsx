@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useAnalysisRequest } from '../../hooks/useAnalysisRequest'
 import IOCPivotActions from './IOCPivotActions'
 import AnalysisState from '../shared/AnalysisState'
 import { ExportButtons } from '../shared/ExportButtons'
@@ -23,12 +24,10 @@ export default function IOCReputation({ report, loading, selectedId, onSelect, o
   const [providerChoice, setProvider] = useState('')
   const [consentKey, setConsentKey] = useState(null)
   const [results, setResults] = useState({})
-  const [pending, setPending] = useState(null)
+  const { pending, run } = useAnalysisRequest(snapshot?.snapshot_id, !loading && Boolean(snapshot?.snapshot_id))
   const [expired, setExpired] = useState(false)
   const [page, setPage] = useState(1)
   const [search, setSearch] = useState('')
-  const active = useRef(null)
-  useEffect(() => () => active.current?.abort(), [])
   useEffect(() => { onResultsChange?.(snapshot?.snapshot_id, results) }, [snapshot?.snapshot_id, results, onResultsChange])
   const coverage = reputationCoverage(results, Boolean(pending))
   const count = Object.keys(results).length
@@ -54,35 +53,33 @@ export default function IOCReputation({ report, loading, selectedId, onSelect, o
   const consent = selectionKey !== null && consentKey === selectionKey
   const current = candidate && provider ? results[resultKey(candidate.indicator_id, provider)] : null
 
-  async function check(refresh = false) {
-    if (!candidate || !provider || !consent || active.current || expired || !snapshot.snapshot_id) return
+  function check(refresh = false) {
+    if (!candidate || !provider || !consent || expired || !snapshot.snapshot_id) return
     const key = resultKey(candidate.indicator_id, provider)
-    const controller = new AbortController()
-    active.current = controller
-    setPending(key)
-    setConsentKey(null)
-    try {
-      const data = await apiRequest('/api/threat-hunting/ioc-reputation/' + encodeURIComponent(report.hostname), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ snapshot_id: snapshot.snapshot_id, indicator_id: candidate.indicator_id,
-          provider, consent: true, refresh }),
-        signal: controller.signal, cache: 'no-store', keepReport: true, errorMessage: 'IOC lookup failed'
-      })
-      if (!resultMatches(data, snapshot.snapshot_id, candidate, provider)) throw new Error('Unexpected IOC reputation response.')
-      if (!controller.signal.aborted) {
+    return run(key, async signal => {
+      setConsentKey(null)
+      try {
+        const data = await apiRequest('/api/threat-hunting/ioc-reputation/' + encodeURIComponent(report.hostname), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ snapshot_id: snapshot.snapshot_id, indicator_id: candidate.indicator_id,
+            provider, consent: true, refresh }),
+          signal, cache: 'no-store', keepReport: true, errorMessage: 'IOC lookup failed'
+        })
+        signal.throwIfAborted()
+        if (!resultMatches(data, snapshot.snapshot_id, candidate, provider)) throw new Error('Unexpected IOC reputation response.')
         setResults(previous => ({ ...previous, [key]: { candidate, provider, report: data } }))
         setPage(1)
+      } catch (error) {
+        if (!signal.aborted) {
+          if (error.status === 409) setExpired(true)
+          setResults(previous => ({ ...previous, [key]: {
+            candidate, provider, error: error.message || 'IOC lookup failed',
+            failure: { apiStatus: error.apiStatus, code: error.code, message: error.message || 'IOC lookup failed' }
+          } }))
+          setPage(1)
+        }
       }
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        if (error.status === 409) setExpired(true)
-        setResults(previous => ({ ...previous, [key]: { candidate, provider, error: error.message || 'IOC lookup failed' } }))
-        setPage(1)
-      }
-    } finally {
-      if (active.current === controller) active.current = null
-      if (!controller.signal.aborted) setPending(null)
-    }
+    })
   }
 
   return <>
@@ -138,7 +135,7 @@ export default function IOCReputation({ report, loading, selectedId, onSelect, o
           return <tr key={resultKey(entry.candidate.indicator_id, entry.provider)}>
             <td className="ioc-value">{entry.candidate.value}<div className="data-source">{candidateLabel(entry.candidate)}</div></td>
             <td>{entry.provider}</td>
-            <td>{STATUS_LABELS[reportStatus(data, { error: entry.error })]}
+            <td>{STATUS_LABELS[reportStatus(data, { error: entry.error, failure: entry.failure })]}
               {entry.error && <div className="data-source">{entry.error}</div>}
               {data?.api?.error && <div className="data-source">{data.api.error.message}</div>}
               {data?.api?.warnings?.map(warning => <div key={warning} className="data-source">{warning}</div>)}</td>

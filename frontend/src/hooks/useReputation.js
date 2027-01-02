@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useAnalysisRequest } from './useAnalysisRequest'
 import { useReportRun } from './useReportRun'
 import { useReportHydration, useTransferredResponse } from './useReportTransfer'
 import { apiRequest } from '../api/client'
@@ -7,8 +8,8 @@ import { getDiscovery } from '../api/discovery'
 const providerReport = report => ({ ...report, status: report.api.status, error: report.api.error?.message || report.error })
 
 // Preserve provider metadata even when its lookup fails.
-async function getReputationReport(url, errorMessage) {
-  const report = await apiRequest(url, { errorMessage, keepReport: true })
+async function getReputationReport(url, errorMessage, signal, refresh) {
+  const report = await apiRequest(url, { signal, refresh, errorMessage, keepReport: true })
   return providerReport(report)
 }
 
@@ -16,7 +17,7 @@ function useVirusTotal(domain, consent) {
   const [url, setUrl] = useState('https://' + domain + '/')
   const [reports, setReports] = useState({})
   const [active, setActive] = useState('domain')
-  const [pending, setPending] = useState(null)
+  const { pending, run } = useAnalysisRequest(domain, consent)
 
   const transferred = useReportRun()?.transfer
   const reportURL = transferred?.domain === domain ? transferred.targetURL : null
@@ -26,57 +27,44 @@ function useVirusTotal(domain, consent) {
     setReports(previous => ({ ...previous, ...(domainReport ? {domain: providerReport(domainReport)} : {}),
       ...(urlReport ? {url: providerReport(urlReport)} : {}) }))
   }, Boolean(pending))
-  async function lookup(kind, refresh = false) {
-    if (pending || !consent) return
+  function lookup(kind, refresh = false) {
+    return run(kind, async signal => {
+      const targetURL = refresh
+        ? reports.url?.target || url.trim()
+        : url.trim()
 
-    const targetURL = refresh
-      ? reports.url?.target || url.trim()
-      : url.trim()
+      setActive(kind)
+      setReports(previous => ({ ...previous, [kind]: null }))
 
-    setActive(kind)
-    setPending(kind)
-    setReports(previous => ({
-      ...previous,
-      [kind]: null
-    }))
+      try {
+        const params = new URLSearchParams()
+        if (kind === 'url') params.set('url', targetURL)
 
-    try {
-      const params = new URLSearchParams()
+        const query = params.size ? '?' + params.toString() : ''
+        const data = await getReputationReport(
+          `/api/reputation/virustotal/${encodeURIComponent(domain)}${query}`,
+          'Lookup failed', signal, refresh
+        )
+        signal.throwIfAborted()
 
-      if (kind === 'url') {
-        params.set('url', targetURL)
+        setReports(previous => ({ ...previous, [kind]: data }))
+      } catch (err) {
+        if (!signal.aborted) {
+          setReports(previous => ({
+            ...previous,
+            [kind]: { status: err.apiStatus || 'error', error: err.message }
+          }))
+        }
       }
-
-      if (refresh) {
-        params.set('refresh', 'true')
-      }
-
-      const query = params.size ? '?' + params.toString() : ''
-
-      const data = await getReputationReport(
-        `/api/reputation/virustotal/${encodeURIComponent(domain)}${query}`,
-        'Lookup failed'
-      )
-
-      setReports(previous => ({
-        ...previous,
-        [kind]: data
-      }))
-    } catch (err) {
-      setReports(previous => ({
-        ...previous,
-        [kind]: { status: err.apiStatus || 'error', error: err.message }
-      }))
-    } finally {
-      setPending(null)
-    }
+    })
   }
 
   return { url, setUrl, reports, active, setActive, pending, lookup }
 }
 
 function useAbuseIPDB(domain, consent) {
-  const [pending, setPending] = useState(false)
+  const { pending: requestPending, run } = useAnalysisRequest(domain, consent)
+  const pending = Boolean(requestPending)
   const [addresses, setAddresses] = useState([])
   const [selectedIP, setSelectedIP] = useState('')
   const [report, setReport] = useState(null)
@@ -92,46 +80,42 @@ function useAbuseIPDB(domain, consent) {
   useReportHydration([importedIP ? '/api/reputation/abuseipdb/' + encodeURIComponent(importedIP) : null], ([data]) => {
     if (data) { setAddresses(importedAddresses); setSelectedIP(importedIP); setReport(providerReport(data)) }
   }, pending)
-  async function lookup(ip = '', refresh = false) {
-    if (pending || !consent) return
+  function lookup(ip = '', refresh = false) {
+    return run(true, async signal => {
+      setReport(null)
 
-    setPending(true)
-    setReport(null)
-
-    try {
-      let target = ip
-
-      if (!target) {
-        const data = await getDiscovery(domain, { refresh })
-
-        const ips = [...new Set(data.public_addresses || [])]
-        setAddresses(ips)
-
-        target = ips.includes(selectedIP) ? selectedIP : ips[0]
+      try {
+        let target = ip
 
         if (!target) {
-          setSelectedIP('')
-          setReport({
-            status: 'no_data',
-            error: 'No public IP addresses found'
-          })
-          return
+          const data = await getDiscovery(domain, { refresh, signal })
+          signal.throwIfAborted()
+
+          const ips = [...new Set(data.public_addresses || [])]
+          setAddresses(ips)
+
+          target = ips.includes(selectedIP) ? selectedIP : ips[0]
+
+          if (!target) {
+            setSelectedIP('')
+            setReport({ status: 'no_data', error: 'No public IP addresses found' })
+            return
+          }
         }
+
+        setSelectedIP(target)
+
+        const data = await getReputationReport(
+          `/api/reputation/abuseipdb/${encodeURIComponent(target)}`,
+          'AbuseIPDB lookup failed', signal, refresh
+        )
+        signal.throwIfAborted()
+
+        setReport(data)
+      } catch (err) {
+        if (!signal.aborted) setReport({ status: err.apiStatus || 'error', error: err.message })
       }
-
-      setSelectedIP(target)
-
-      const data = await getReputationReport(
-        `/api/reputation/abuseipdb/${encodeURIComponent(target)}${refresh ? '?refresh=true' : ''}`,
-        'AbuseIPDB lookup failed'
-      )
-
-      setReport(data)
-    } catch (err) {
-      setReport({ status: err.apiStatus || 'error', error: err.message })
-    } finally {
-      setPending(false)
-    }
+    })
   }
 
   return { report, pending, addresses, selectedIP, setSelectedIP, lookup }
@@ -139,56 +123,59 @@ function useAbuseIPDB(domain, consent) {
 
 function useDomainProvider(domain, consent, provider, errorMessage) {
   const [report, setReport] = useState(null)
-  const [pending, setPending] = useState(false)
+  const { pending: requestPending, run } = useAnalysisRequest(domain, consent)
+  const pending = Boolean(requestPending)
 
   useReportHydration(['/api/reputation/' + provider + '/' + encodeURIComponent(domain)], ([data]) => {
     if (data) setReport(providerReport(data))
   }, pending)
-  async function lookup(refresh = false) {
-    if (pending || !consent) return
+  function lookup(refresh = false) {
+    return run(true, async signal => {
+      setReport(null)
 
-    setPending(true)
-    setReport(null)
+      try {
+        const data = await getReputationReport(
+          `/api/reputation/${provider}/${encodeURIComponent(domain)}`,
+          errorMessage, signal, refresh
+        )
+        signal.throwIfAborted()
 
-    try {
-      const data = await getReputationReport(
-        `/api/reputation/${provider}/${encodeURIComponent(domain)}${refresh ? '?refresh=true' : ''}`,
-        errorMessage
-      )
-
-      setReport(data)
-    } catch (err) {
-      setReport({ status: err.apiStatus || 'error', error: err.message })
-    } finally {
-      setPending(false)
-    }
+        setReport(data)
+      } catch (err) {
+        if (!signal.aborted) setReport({ status: err.apiStatus || 'error', error: err.message })
+      }
+    })
   }
 
   return { report, pending, lookup }
 }
 
 function useThreatFoxIP(domain, consent) {
-  const [pending, setPending] = useState(false)
+  const { pending: requestPending, run } = useAnalysisRequest(domain, consent)
+  const pending = Boolean(requestPending)
   const [report, setReport] = useState(null)
 
   const importedIP = useTransferredResponse('/api/discovery/' + encodeURIComponent(domain))?.public_addresses?.[0]
   useReportHydration([importedIP ? '/api/reputation/threatfox/' + encodeURIComponent(importedIP) : null], ([data]) => {
     if (data) setReport(providerReport(data))
   }, pending)
-  async function lookup(ip, refresh = false) {
-    if (!ip || pending || !consent) return
-    setPending(true)
-    setReport(null)
-    try {
-      setReport(await getReputationReport(
-        `/api/reputation/threatfox/${encodeURIComponent(ip)}${refresh ? '?refresh=true' : ''}`,
-        'ThreatFox IP lookup failed'
-      ))
-    } catch (err) {
-      setReport({ target: ip, status: err.apiStatus || 'error', error: err.message })
-    } finally {
-      setPending(false)
-    }
+  function lookup(ip, refresh = false) {
+    if (!ip) return
+    return run(true, async signal => {
+      setReport(null)
+
+      try {
+        const data = await getReputationReport(
+          `/api/reputation/threatfox/${encodeURIComponent(ip)}`,
+          'ThreatFox IP lookup failed', signal, refresh
+        )
+        signal.throwIfAborted()
+
+        setReport(data)
+      } catch (err) {
+        if (!signal.aborted) setReport({ target: ip, status: err.apiStatus || 'error', error: err.message })
+      }
+    })
   }
 
   return { report, pending, lookup }

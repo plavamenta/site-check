@@ -1,9 +1,11 @@
+import { isSupersededEvidence } from './collectedEvidence.js'
+
 const list = value => Array.isArray(value) ? value : []
 
 // Compare only recorded URLs, not script execution, redirects of resources,
 // nonce/hash content, or browser behavior.
 export function collectedClientPage(snapshot, target, finalURL) {
-  const rows = snapshot.results.filter(row => row.tab === 'client-side' && row.base_key !== 'client-side:resource-intelligence' && row.target === target)
+  const rows = snapshot.results.filter(row => !isSupersededEvidence(row) && row.tab === 'client-side' && row.base_key !== 'client-side:resource-intelligence' && row.target === target)
   if (!rows.length) return null
   const last = Math.max(...rows.map(row => row.observation))
   const latest = rows.filter(row => row.observation === last)
@@ -106,7 +108,7 @@ export function correlateCSP(server, client) {
 }
 
 export function collectedServerPage(snapshot, target, finalURL) {
-  const latest = snapshot.results.filter(row => row.base_key === 'server-side:headers' && row.target === target)
+  const latest = snapshot.results.filter(row => !isSupersededEvidence(row) && row.base_key === 'server-side:headers' && row.target === target)
     .sort((a, b) => b.observation - a.observation)[0]
   if (!latest || latest.provider_status !== 'ok' || latest.data?.url !== finalURL ||
       !Array.isArray(latest.data?.security_headers)) return null

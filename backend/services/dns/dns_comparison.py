@@ -139,7 +139,7 @@ def _compare_dns_resolvers(domain):
     }
 
 
-def compare_dns_resolvers(domain):
+def compare_dns_resolvers(domain, *, refresh=False):
     return _comparison_cache.get_or_fetch(
-        domain, lambda: _compare_dns_resolvers(domain)
+        domain, lambda: _compare_dns_resolvers(domain), refresh=refresh
     )

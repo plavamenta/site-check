@@ -100,6 +100,21 @@ export function reportTime(report) {
   return lastAnalysisTime(report?.api?.checked_at, report?.checked_at)
 }
 
+export function analysisCheckSnapshot(report, options = {}) {
+  const status = options.status ?? reportStatus(report, options)
+  return {
+    status,
+    checkedAt: options.checkedAt ?? reportTime(report),
+    detail: options.detail ?? null,
+    findingsJSON: JSON.stringify(options.findings || []),
+    cached: options.cached ?? report?.api?.cached ?? report?.cached ?? null,
+    target: options.target ?? report?.api?.target ?? null,
+    reason: needsRetry(status) ? options.reason ?? statusReason(status, {
+      report, error: options.failure || options.error
+    }) : null
+  }
+}
+
 export function summarizeChecks(rows) {
   const total = rows.filter(row => row.status !== 'not_available').length
   const observed = rows.filter(row => USABLE.has(row.status)).length
@@ -166,11 +181,15 @@ export function panelCoverage(anchor, checks) {
 // several targets is never presented as a completed section.
 export function summarizeStoredReports(entries, expected = 0) {
   const values = Object.values(entries || {})
-  const rows = values.map(entry => entry ? {
-    status: reportStatus(entry.report, { error: entry.error }),
-    reason: statusReason(reportStatus(entry.report, { error: entry.error }), entry),
-    checkedAt: reportTime(entry.report)
-  } : { status: 'not_checked' })
+  const rows = values.map(entry => {
+    if (!entry) return { status: 'not_checked' }
+    const status = reportStatus(entry.report, { error: entry.error, failure: entry.failure })
+    return {
+      status,
+      reason: statusReason(status, { report: entry.report, error: entry.failure || entry.error }),
+      checkedAt: reportTime(entry.report)
+    }
+  })
   const done = rows.filter(row => row.status !== 'not_checked').length
   while (done && rows.length < expected) rows.push({ status: 'not_checked' })
   const summary = summarizeChecks(rows)

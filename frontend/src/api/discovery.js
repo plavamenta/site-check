@@ -1,31 +1,25 @@
 import { ApiError, apiRequest } from './client.js'
+import { copyNativeResponse } from '../utils/analysisRequestIdentity.js'
+import { discoveryRequestState } from '../utils/analysisResults.js'
 
-const CACHE_TTL = 30_000
-const MAX_ENTRIES = 64
-
-const cache = new Map()
-const pending = new Map()
-
-function waitForResult(request, signal) {
-  if (!signal) return request
-
+// The shared operation survives an individual cancellation, but not the
+// departure of its final waiter. Always observe its rejection.
+function waitForResult(entry, signal, onIdle) {
+  entry.waiters++
   return new Promise((resolve, reject) => {
-    const onAbort = () => reject(signal.reason)
-
-    signal.addEventListener('abort', onAbort, { once: true })
-
-    request.then(
-      data => {
-        signal.removeEventListener('abort', onAbort)
-        resolve(data)
-      },
-      error => {
-        signal.removeEventListener('abort', onAbort)
-        reject(error)
-      }
-    )
-
-    if (signal.aborted) onAbort()
+    let finished = false
+    const finish = (deliver, value) => {
+      if (finished) return
+      finished = true
+      signal?.removeEventListener('abort', onAbort)
+      entry.waiters--
+      if (!entry.waiters && !entry.settled) onIdle()
+      deliver(value)
+    }
+    const onAbort = () => finish(reject, signal.reason)
+    signal?.addEventListener('abort', onAbort, { once: true })
+    entry.request.then(data => finish(resolve, data), error => finish(reject, error))
+    if (signal?.aborted) onAbort()
   })
 }
 
@@ -35,22 +29,24 @@ export async function getDiscovery(
 ) {
   signal?.throwIfAborted()
 
+  const { cache, pending } = discoveryRequestState()
   const key = domain.trim().toLowerCase()
 
-  let request = pending.get(key)
+  let entry = pending.get(key)
 
-  if (!request) {
+  if (!entry || (refresh && !entry.refresh)) {
     const cached = cache.get(key)
-
     if (!refresh && cached && cached.expiresAt > Date.now()) {
-      return structuredClone(cached.data)
+      return copyNativeResponse(cached.data)
     }
-
     cache.delete(key)
 
-    request = apiRequest(
-      `/api/discovery/${encodeURIComponent(domain)}`,
-      { errorMessage: 'IP discovery failed' }
+    // Refresh must bypass an old normal waiter and reach the backend's
+    // refresh policy. Concurrent refreshes themselves can share the work.
+    entry = { refresh, controller: new AbortController(), waiters: 0, settled: false }
+    entry.request = apiRequest(
+      `/api/discovery/${encodeURIComponent(key)}`,
+      { refresh, signal: entry.controller.signal, errorMessage: 'IP discovery failed' }
     )
       .then(data => {
         if (data.api.status === 'partial' && !data.public_addresses?.length) {
@@ -58,27 +54,18 @@ export async function getDiscovery(
             code: 'DNS_INCOMPLETE', apiStatus: 'partial'
           })
         }
-        if (data.api.status === 'ok' &&
-          !data?.error &&
-          Array.isArray(data?.public_addresses) &&
-          data.public_addresses.length > 0
-        ) {
-          cache.set(key, {
-            data,
-            expiresAt: Date.now() + CACHE_TTL
-          })
-
-          if (cache.size > MAX_ENTRIES) {
-            cache.delete(cache.keys().next().value)
-          }
-        }
-
         return data
       })
-      .finally(() => pending.delete(key))
+      .finally(() => {
+        entry.settled = true
+        if (pending.get(key) === entry) pending.delete(key)
+      })
 
-    pending.set(key, request)
+    pending.set(key, entry)
   }
 
-  return structuredClone(await waitForResult(request, signal))
+  return copyNativeResponse(await waitForResult(entry, signal, () => {
+    if (pending.get(key) === entry) pending.delete(key)
+    entry.controller.abort()
+  }))
 }

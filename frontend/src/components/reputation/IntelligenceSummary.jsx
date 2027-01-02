@@ -1,65 +1,6 @@
 import StatusMark from '../shared/StatusMark'
 import { reportStatus } from '../../utils/analysisStatus'
-import { formatEvidenceDate, isUsableReport, providerEvents } from '../../utils/reputationEvidence'
-
-const STATES = {
-  no_data: 'No data',
-  unavailable: 'Unavailable',
-  blocked: 'Access blocked',
-  rate_limited: 'Rate limited',
-  error: 'Lookup failed',
-  partial: 'Partial result'
-}
-
-function summarize(provider, report) {
-  if (!report) return ['—', 'Not checked']
-  if (!isUsableReport(report)) {
-    const status = report.status
-    if (provider === 'threatfox' && report.provider_status === 'illegal_search_term' && status === 'blocked') {
-      return ['No verdict', 'Search term rejected']
-    }
-    if (status === 'no_data' && report.error) return [report.error, 'Not checked']
-    return [
-      status === 'no_data' ? 'No matching records' : '—',
-      status === 'unavailable' && report.error?.includes('key not configured')
-        ? 'Not configured' : STATES[status] || 'Lookup failed'
-    ]
-  }
-
-  let result, status
-  switch (provider) {
-    case 'virustotal': {
-      const stats = report.stats || {}
-      const flagged = (stats.malicious || 0) + (stats.suspicious || 0)
-      const evaluated = (stats.harmless || 0) + (stats.undetected || 0) + flagged
-      result = flagged + ' / ' + report.total_engines + ' flagged'
-      status = flagged > 0 ? 'Flagged' : evaluated > 0 ? 'No detections' : 'Inconclusive'
-      break
-    }
-    case 'abuseipdb':
-      result = typeof report.abuse_confidence_score === 'number'
-        ? report.abuse_confidence_score + '% abuse confidence' : 'Score unavailable'
-      status = report.total_reports > 0 ? 'Reports found' : report.total_reports === 0 ? 'No reports' : 'Unknown'
-      break
-    case 'urlhaus':
-      result = (report.url_count ?? 'Unknown number of') + ' recorded URLs'
-      status = 'Listed'
-      break
-    case 'urlscan':
-      result = (report.total_scans == null ? 'Count unavailable' : report.total_scans +
-        (report.total_capped ? '+' : '') + ' scans') +
-        (report.malicious_count > 0 ? ' · ' + report.malicious_count + ' flagged (returned)' : '')
-      status = report.malicious_count > 0 ? 'Flagged scans' : 'Historical scans'
-      break
-    case 'threatfox':
-      result = report.returned_count + ' matching IOC records'
-      status = report.returned_count > 0 ? 'Listed indicators' : 'Inconclusive'
-      break
-    default:
-      return ['—', 'Unknown']
-  }
-  return [result, report.status === 'partial' ? 'Partial · ' + status : status]
-}
+import { formatEvidenceDate, isUsableReport, providerEvents, summarizeProvider } from '../../utils/reputationEvidence'
 
 export default function IntelligenceSummary({
   reports, pending, onOpen,
@@ -92,7 +33,7 @@ export default function IntelligenceSummary({
         </tr></thead>
         <tbody>
           {rows.map(row => {
-            const [result, status] = summarize(row.provider, row.report)
+            const [result, status] = summarizeProvider(row.provider, row.report)
             const events = providerEvents(row.provider, row.report)
             return (
               <tr key={row.id} className={'summary-' + row.provider}>

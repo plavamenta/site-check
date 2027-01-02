@@ -1,5 +1,4 @@
-import { setCollectedInvestigation } from '../utils/collectedEvidence'
-import { clearReportRequests } from '../utils/reportRequestCache'
+import { setAnalysisInvestigation } from '../utils/analysisResults'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { parseAnalysisTarget, omittedURLNotice } from '../utils/analysisTarget'
@@ -26,8 +25,7 @@ function Home() {
     try {
       const { hostname, targetURL, omittedQuery, omittedFragment } = parseAnalysisTarget(value)
       clearInventorySession()
-      clearReportRequests()
-      setCollectedInvestigation(null)
+      setAnalysisInvestigation(null, { reset: true })
       navigate('/scan/' + encodeURIComponent(hostname) + '/summary', {
         state: { initialTargetURL: targetURL, omittedQuery, omittedFragment }
       })

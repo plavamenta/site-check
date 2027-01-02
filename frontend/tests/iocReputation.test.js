@@ -31,3 +31,12 @@ test('provider coverage reflects only manual attempts and preserves failures', (
   assert.equal(reputationExportRows(entries)[1].error, 'Rejected')
   assert.equal(reputationExportRows(entries)[0].event_at, report.event_at)
 })
+
+test('typed IOC provider failure agrees across panel coverage and export', () => {
+  const failure = { apiStatus: 'rate_limited', code: 'RATE_LIMITED', message: 'Quota exceeded' }
+  const entries = { [resultKey('id', 'VirusTotal')]: { candidate, provider: 'VirusTotal', error: failure.message, failure } }
+  assert.equal(reputationCoverage(entries).status, 'rate_limited')
+  assert.equal(reputationCoverage(entries).incomplete, 1)
+  assert.equal(reputationExportRows(entries)[0].status, 'rate_limited')
+  assert.equal(reputationExportRows(entries)[0].error, failure.message)
+})

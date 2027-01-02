@@ -1,3 +1,4 @@
+import { inheritObservationOrder } from './analysisRequestIdentity.js'
 import { parseAnalysisTarget } from './analysisTarget.js'
 import { buildSecurityFindings } from './securityFindings.js'
 import { webSectionStatus } from './webSectionStatus.js'
@@ -238,9 +239,11 @@ export function projectResult(item, raw, reused = false) {
   // Preserve the provider envelope even if a section projection lacks data.
   const error = ['unavailable','blocked','rate_limited','error','cancelled'].includes(status)
     ? api.error || { code: 'SECTION_UNAVAILABLE', message: sectionReason(item, raw) || 'Selected evidence unavailable.' } : null
-  return { key: item.key, tab: item.tab, label: item.label, status, target: safeReportTarget(api.target), source: api.source,
+  return inheritObservationOrder(raw, {
+    key: item.key, tab: item.tab, label: item.label, status, target: safeReportTarget(api.target), source: api.source,
     checked_at: api.checked_at, cached: api.cached, reused, provider_status: api.status, warnings: safeEvidence(warnings),
-    error: safeEvidence(error), data }
+    error: safeEvidence(error), data
+  })
 }
 export function unavailable(item, target, message, status = 'unavailable') {
   return { key: item.key, tab: item.tab, label: item.label, status, target, source: 'Report Builder', checked_at: null,

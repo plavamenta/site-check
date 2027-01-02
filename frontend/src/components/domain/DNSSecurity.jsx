@@ -1,16 +1,18 @@
+import { useState } from 'react'
 import { useAnalysisError } from '../../hooks/useAnalysisError'
+import { useAnalysisRequest } from '../../hooks/useAnalysisRequest'
 import { useCheckAllStep } from '../../hooks/useCheckAll'
 import { useAnalysisCheck } from '../../hooks/useAnalysisStatus'
 import APIOutcomeNotice from '../shared/APIOutcomeNotice'
 import ErrorNotice from '../shared/ErrorNotice'
 import { useReportHydration } from '../../hooks/useReportTransfer'
 import { apiRequest } from '../../api/client'
-import { useState } from 'react'
 
 function DNSSecurity({ domain }) {
 
   const [result, setResult] = useState(null)
-  const [loading, setLoading] = useState(false)
+  const { pending, run } = useAnalysisRequest(domain)
+  const loading = Boolean(pending)
   const [error, setError, failure] = useAnalysisError()
   const [selector, setSelector] = useState('')
   useReportHydration(['/api/dns-security/' + encodeURIComponent(domain)], ([data]) => { if (data) setSelector('') }, loading)
@@ -24,33 +26,24 @@ function DNSSecurity({ domain }) {
     })
   })
 
-  async function handleCheck(dkimSelector = '') {
-  if (loading) return
-
-  setLoading(true)
-  setError(null)
-
-  try {
-    const params = new URLSearchParams()
-
-    if (dkimSelector) {
-      params.set('selector', dkimSelector)
-    }
-
-    const query = params.toString()
-
-    const data = await apiRequest(
-      `/api/dns-security/${encodeURIComponent(domain)}${query ? `?${query}` : ''}`,
-      { keepReport: true, errorMessage: 'DNS security failed' }
-    )
-
-    setResult(data)
-  } catch (err) {
-    setError(err)
-  } finally {
-    setLoading(false)
+  function handleCheck(dkimSelector = '') {
+    return run(true, async signal => {
+      setError(null)
+      try {
+        const params = new URLSearchParams()
+        if (dkimSelector) params.set('selector', dkimSelector)
+        const query = params.toString()
+        const data = await apiRequest(
+          `/api/dns-security/${encodeURIComponent(domain)}${query ? `?${query}` : ''}`,
+          { signal, keepReport: true, errorMessage: 'DNS security failed' }
+        )
+        signal.throwIfAborted()
+        setResult(data)
+      } catch (err) {
+        if (!signal.aborted) setError(err)
+      }
+    })
   }
-}
 
 
   function statusClass(status) {

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  evidenceDate, newestEvidence, providerEvents, defangedIndicator, collectRelatedIndicators
+  evidenceDate, newestEvidence, providerEvents, summarizeProvider, defangedIndicator, collectRelatedIndicators
 } from '../src/utils/reputationEvidence.js'
 
 const time = '2026-12-01T11:00:00Z'
@@ -101,4 +101,14 @@ test('redacted URLs may correlate as related evidence but not as exact direct ma
   assert.equal(rows[0].directProviders.length, 0)
   assert.equal(rows[0].lastFlagged, null)
   assert.ok(!JSON.stringify(rows).includes('secret'))
+})
+
+test('provider configuration status uses the error code rather than message wording', () => {
+  const report = { status: 'unavailable', error: 'Credentials unavailable', api: {
+    status: 'unavailable', error: { code: 'NOT_CONFIGURED', message: 'Credentials unavailable' }
+  } }
+  assert.deepEqual(summarizeProvider('virustotal', report), ['—', 'Not configured'])
+  assert.deepEqual(summarizeProvider('virustotal', {
+    ...report, error: 'API key not configured', api: { status: 'unavailable', error: { code: 'NETWORK_ERROR' } }
+  }), ['—', 'Unavailable'])
 })

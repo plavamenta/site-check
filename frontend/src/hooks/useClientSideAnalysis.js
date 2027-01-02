@@ -1,6 +1,7 @@
-import { useAnalysisError } from './useAnalysisError'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useLocation } from 'react-router'
+import { useAnalysisError } from './useAnalysisError'
+import { useAnalysisRequest } from './useAnalysisRequest'
 import { useReportHydration, useReportTarget } from './useReportTransfer'
 import { targetRequest } from '../utils/reportTransfer'
 import { apiRequest, ApiError } from '../api/client'
@@ -90,9 +91,9 @@ export function useClientSideAnalysis(domain) {
   const { state } = useLocation()
   const [targetURL, setTargetURL] = useState(() => getInitialTargetURL(domain, state?.initialTargetURL))
   const [report, setReport] = useState(null)
-  const [loading, setLoading] = useState(false)
+  const { pending, run, cancel } = useAnalysisRequest(domain)
+  const loading = Boolean(pending)
   const [error, setError, failure] = useAnalysisError()
-  const requestRef = useRef(null)
   const [selectedScheme, setSelectedScheme] = useState(() => targetURL.startsWith('http://') ? 'http' : 'https')
 
   useReportTarget(domain, ['/api/client-side/', '/api/client-side/resources/'], value => {
@@ -103,11 +104,8 @@ export function useClientSideAnalysis(domain) {
   }, loading)
   useReportHydration([targetRequest('/api/client-side/', domain, targetURL)], ([data]) => { if (isValidReport(data, domain, targetURL)) { setReport(data); setError(null) } }, loading)
 
-  useEffect(() => {
-    return () => requestRef.current?.abort()
-  }, [])
-
   function changeTarget(value) {
+    cancel()
     if (/^https?:\/\//i.test(value.trim())) {
       setSelectedScheme(value.trim().toLowerCase().startsWith('http://') ? 'http' : 'https')
     }
@@ -116,68 +114,45 @@ export function useClientSideAnalysis(domain) {
     setError(null)
   }
 
-  async function analyzePage(refresh = false) {
-    if (requestRef.current || !domain) return
-
-    const hostname = normalizeClientHostname(domain)
-    if (!hostname) {
-      setError('Invalid hostname.')
-      return
-    }
-    let target
-    try {
-      target = validateClientTarget(targetURL, hostname, selectedScheme)
-    } catch (err) {
-      setError(err)
-      return
-    }
-
-    setSelectedScheme(target.scheme)
-    setTargetURL(target.url)
-    const controller = new AbortController()
-    requestRef.current = controller
-
-    setLoading(true)
-    setError(null)
-    setReport(null)
-
-    try {
-      const params = new URLSearchParams({
-        path: target.path,
-        scheme: target.scheme
-      })
-      if (refresh) params.set('refresh', 'true')
-
-      const data = await apiRequest(
-        `/api/client-side/${encodeURIComponent(hostname)}?${params}`,
-        {
-          signal: controller.signal,
-          cache: 'no-store',
-          keepReport: true, errorMessage: 'Client-side analysis failed'
-        }
-      )
-
-      if (!isValidReport(data, hostname, target.url)) {
-        if (data.api?.error) throw new ApiError(data.api.error.message, { code: data.api.error.code, apiStatus: data.api.status })
-        throw new Error('Backend returned an unexpected analysis result.')
+  function analyzePage(refresh = false) {
+    if (!domain) return
+    return run(true, async signal => {
+      const hostname = normalizeClientHostname(domain)
+      if (!hostname) {
+        setError('Invalid hostname.')
+        return
       }
-
-      if (!controller.signal.aborted) {
-        setReport(data)
-      }
-    } catch (err) {
-      if (!controller.signal.aborted) {
+      let target
+      try {
+        target = validateClientTarget(targetURL, hostname, selectedScheme)
+      } catch (err) {
         setError(err)
-      }
-    } finally {
-      if (requestRef.current === controller) {
-        requestRef.current = null
+        return
       }
 
-      if (!controller.signal.aborted) {
-        setLoading(false)
+      setSelectedScheme(target.scheme)
+      setTargetURL(target.url)
+      setError(null)
+      setReport(null)
+
+      try {
+        const params = new URLSearchParams({ path: target.path, scheme: target.scheme })
+
+        const data = await apiRequest(
+          `/api/client-side/${encodeURIComponent(hostname)}?${params}`,
+          { signal, refresh, cache: 'no-store', keepReport: true, errorMessage: 'Client-side analysis failed' }
+        )
+        signal.throwIfAborted()
+
+        if (!isValidReport(data, hostname, target.url)) {
+          if (data.api?.error) throw new ApiError(data.api.error.message, { code: data.api.error.code, apiStatus: data.api.status })
+          throw new Error('Backend returned an unexpected analysis result.')
+        }
+        setReport(data)
+      } catch (err) {
+        if (!signal.aborted) setError(err)
       }
-    }
+    })
   }
 
   return { report, loading, error, failure, targetURL, changeTarget, analyzePage }

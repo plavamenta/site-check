@@ -3,7 +3,7 @@ import AnalysisState from '../shared/AnalysisState'
 import { useState, useSyncExternalStore } from 'react'
 import { collectRelatedIndicators, formatEvidenceDate, evidenceAge } from '../../utils/reputationEvidence'
 
-import { collectedSnapshot, subscribeCollected, collectedRevision } from '../../utils/collectedEvidence'
+import { collectedSnapshot, subscribeCollected, collectedRevision } from '../../utils/analysisResults'
 
 const PAGE_SIZE = 15
 
